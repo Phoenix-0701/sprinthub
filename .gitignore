@@ -1,0 +1,35 @@
+﻿# Dependencies and build output
+**/node_modules/
+**/dist/
+**/build/
+**/.next/
+**/out/
+**/coverage/
+**/.nyc_output/
+*.tsbuildinfo
+
+# Local configuration and generated mail
+**/.env*
+!**/.env.example
+**/.local-mail/
+*.log
+*.pem
+
+# Local documentation and working files
+**/docs/
+*.md
+*.pdf
+*.docx
+*.xlsx
+*.pptx
+*.drawio
+**/.agents/
+**/.codex/
+/tmp/
+
+# Editor and OS files
+**/.idea/
+**/.vscode/
+**/.vercel/
+.DS_Store
+Thumbs.db

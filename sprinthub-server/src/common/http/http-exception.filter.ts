@@ -1,0 +1,86 @@
+import {
+  ArgumentsHost,
+  Catch,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import type { ExceptionFilter } from '@nestjs/common';
+import type { Response } from 'express';
+import { randomUUID } from 'node:crypto';
+
+@Catch()
+export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const res = host.switchToHttp().getResponse<Response>();
+    this.reply(exception, res);
+  }
+
+  reply(exception: unknown, res: Response) {
+    if (res.headersSent) return;
+    let status = HttpStatus.INTERNAL_SERVER_ERROR;
+    let businessCode: string | undefined;
+    let message: string | string[] = 'Internal server error';
+    if (exception instanceof HttpException) {
+      status = exception.getStatus();
+      const payload = exception.getResponse();
+      if (
+        typeof payload === 'object' &&
+        'code' in payload &&
+        typeof payload.code === 'string' &&
+        /^[A-Z0-9_]+$/.test(payload.code)
+      )
+        businessCode = payload.code;
+      const candidate =
+        typeof payload === 'string'
+          ? payload
+          : (payload as { message?: unknown }).message;
+      message =
+        typeof candidate === 'string' ||
+        (Array.isArray(candidate) &&
+          candidate.every((v) => typeof v === 'string'))
+          ? candidate
+          : exception.message;
+    } else if (
+      typeof exception === 'object' &&
+      exception !== null &&
+      'type' in exception
+    ) {
+      // Express body-parser errors are not Nest HttpExceptions.
+      if (exception.type === 'entity.parse.failed') {
+        status = 400;
+        message = 'Malformed JSON body';
+      }
+      if (exception.type === 'entity.too.large') {
+        status = 413;
+        message = 'Request body too large';
+      }
+    }
+    const requestId =
+      typeof res.locals.requestId === 'string'
+        ? res.locals.requestId
+        : randomUUID();
+    if (status >= 500) {
+      message =
+        status === 503 ? 'Service unavailable' : 'Internal server error';
+      // Exception messages/stacks can contain DB credentials or tokens.
+      this.logger.error({
+        requestId,
+        statusCode: status,
+        errorType: exception instanceof Error ? exception.name : 'UnknownError',
+      });
+    }
+    res.status(status).json({
+      statusCode: status,
+      code:
+        status < 500 && businessCode
+          ? businessCode
+          : (HttpStatus[status] ?? 'HTTP_ERROR'),
+      message,
+      requestId,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}

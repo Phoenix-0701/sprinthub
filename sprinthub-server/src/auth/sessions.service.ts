@@ -1,0 +1,230 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { PasswordService } from './password.service.js';
+import { TokenService, opaqueToken, tokenHash } from './token.service.js';
+import type { AuthIdentity } from './token.service.js';
+import {
+  assertSession,
+  authTransaction,
+  findEmail,
+  lockUser,
+} from './auth.database.js';
+import { authError, normalizeEmail } from './auth.errors.js';
+import { profile, profileSelect } from '../users/profile.js';
+import type { LoginDto, LogoutDto } from './auth.dto.js';
+
+export const permissionNames = {
+  VIEW_PROVISIONAL_RESULTS: 'VIEW_PROVISIONAL',
+  VERIFY_ANOMALIES: 'VERIFY_ANOMALY',
+  CONFIRM_DNS_DNF_DSQ: 'CONFIRM_DNS_DNF_DSQ',
+  HANDLE_COMPLAINTS: 'HANDLE_DISPUTE',
+  VIEW_STATISTICS: 'VIEW_STATS',
+};
+@Injectable()
+export class SessionsService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(PasswordService) private readonly passwords: PasswordService,
+    @Inject(TokenService) private readonly tokens: TokenService,
+  ) {}
+  async login(dto: LoginDto) {
+    const id = await findEmail(this.prisma, normalizeEmail(dto.email));
+    const initial = id
+      ? await this.prisma.user.findUnique({
+          where: { id },
+          select: { id: true, passwordHash: true },
+        })
+      : null;
+    const valid = await this.passwords.verify(
+      dto.password,
+      initial?.passwordHash ?? null,
+    );
+    if (!initial || !valid)
+      return authError(
+        401,
+        'INVALID_CREDENTIALS',
+        'Email hoặc mật khẩu không chính xác.',
+      );
+    const raw = opaqueToken();
+    const result = await authTransaction(this.prisma, async (tx) => {
+      const current = await lockUser(tx, initial.id);
+      if (current.passwordHash !== initial.passwordHash)
+        return authError(
+          401,
+          'INVALID_CREDENTIALS',
+          'Thông tin đăng nhập đã thay đổi.',
+        );
+      if (['LOCKED', 'INACTIVE'].includes(current.accountStatus))
+        return authError(
+          403,
+          'ACCOUNT_UNAVAILABLE',
+          'Tài khoản không được phép đăng nhập.',
+        );
+      if (current.accountStatus !== 'ACTIVE' || !current.emailVerifiedAt)
+        return authError(
+          403,
+          'EMAIL_NOT_VERIFIED',
+          'Bạn cần xác thực email trước khi đăng nhập.',
+        );
+      const session = await tx.authSession.create({
+        data: {
+          userId: current.id,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60_000),
+        },
+      });
+      await tx.refreshToken.create({
+        data: {
+          sessionId: session.id,
+          tokenHash: tokenHash(raw),
+          expiresAt: session.expiresAt,
+        },
+      });
+      const row = await tx.user.findUniqueOrThrow({
+        where: { id: current.id },
+        select: profileSelect,
+      });
+      const assignments = await tx.staffAssignment.findMany({
+        where: { staffId: current.id, permissionStatus: 'ACTIVE' },
+        include: {
+          raceStaff: { select: { title: true } },
+          checkpointAssignments: { select: { checkpointId: true } },
+        },
+      });
+      return {
+        session,
+        user: profile(row),
+        assignedRaces: assignments.map((a) => ({
+          maGiai: a.raceId,
+          chucDanh:
+            a.raceStaff.title === 'TECHNICAL_SPECIALIST' ? 'PTCM' : 'STAFF',
+          quyenChuyenMon: a.grantedRights.map(
+            (right) => permissionNames[right],
+          ),
+          loaiNhiemVu: a.dutyType,
+          assignedCheckpointIds: a.checkpointAssignments.map(
+            (cp) => cp.checkpointId,
+          ),
+          redirectUrl: `/races/${encodeURIComponent(a.raceId)}/operations`,
+        })),
+      };
+    });
+    return {
+      accessToken: await this.tokens.sign(
+        { userId: initial.id, sessionId: result.session.id },
+        result.session.expiresAt,
+      ),
+      refreshToken: raw,
+      tokenType: 'Bearer',
+      expiresIn: 900,
+      user: result.user,
+      assignedRaces: result.assignedRaces,
+    };
+  }
+  async refresh(raw: string) {
+    const newRaw = opaqueToken();
+    const result = await authTransaction<
+      | { failure: string }
+      | { userId: string; sessionId: string; expiresAt: Date }
+    >(this.prisma, async (tx) => {
+      const initial = await tx.refreshToken.findUnique({
+        where: { tokenHash: tokenHash(raw) },
+        include: { session: { select: { userId: true } } },
+      });
+      if (!initial) return { failure: 'INVALID_REFRESH_TOKEN' } as const;
+      const user = await lockUser(tx, initial.session.userId);
+      const session = await tx.authSession.findUniqueOrThrow({
+        where: { id: initial.sessionId },
+      });
+      const token = await tx.refreshToken.findUniqueOrThrow({
+        where: { id: initial.id },
+      });
+      const now = new Date();
+      if (
+        session.revokedAt ||
+        session.expiresAt <= now ||
+        user.accountStatus !== 'ACTIVE' ||
+        !user.emailVerifiedAt
+      )
+        return { failure: 'SESSION_INVALID' } as const;
+      if (token.consumedAt) {
+        // Return the failure, don't throw inside the transaction: revocation must commit.
+        await tx.authSession.update({
+          where: { id: session.id },
+          data: { revokedAt: now, revokeReason: 'REFRESH_TOKEN_REUSE' },
+        });
+        await tx.auditLog.create({
+          data: {
+            entityType: 'AUTH_SESSION',
+            entityId: session.id,
+            action: 'REFRESH_TOKEN_REUSE',
+            actorUserId: user.id,
+          },
+        });
+        return { failure: 'REFRESH_TOKEN_REUSED' } as const;
+      }
+      if (token.revokedAt || token.expiresAt <= now)
+        return { failure: 'INVALID_REFRESH_TOKEN' } as const;
+      await tx.refreshToken.update({
+        where: { id: token.id },
+        data: { consumedAt: now },
+      });
+      await tx.refreshToken.create({
+        data: {
+          sessionId: session.id,
+          tokenHash: tokenHash(newRaw),
+          expiresAt: session.expiresAt,
+        },
+      });
+      await tx.authSession.update({
+        where: { id: session.id },
+        data: { lastUsedAt: now },
+      });
+      return {
+        userId: user.id,
+        sessionId: session.id,
+        expiresAt: session.expiresAt,
+      };
+    });
+    if ('failure' in result)
+      return authError(
+        401,
+        result.failure,
+        'Refresh token hoặc phiên đăng nhập không còn hiệu lực.',
+      );
+    return {
+      accessToken: await this.tokens.sign(result, result.expiresAt),
+      refreshToken: newRaw,
+      tokenType: 'Bearer',
+      expiresIn: Math.min(
+        900,
+        Math.floor((result.expiresAt.getTime() - Date.now()) / 1000),
+      ),
+    };
+  }
+  async logout(identity: AuthIdentity, dto: LogoutDto) {
+    await authTransaction(this.prisma, async (tx) => {
+      await assertSession(tx, identity);
+      const token = await tx.refreshToken.findUnique({
+        where: { tokenHash: tokenHash(dto.refreshToken) },
+      });
+      if (!token || token.sessionId !== identity.sessionId)
+        return authError(
+          401,
+          'INVALID_REFRESH_TOKEN',
+          'Refresh token không thuộc phiên hiện tại.',
+        );
+      await tx.authSession.updateMany({
+        where: {
+          userId: identity.userId,
+          ...(dto.allDevices ? {} : { id: identity.sessionId }),
+          revokedAt: null,
+        },
+        data: {
+          revokedAt: new Date(),
+          revokeReason: dto.allDevices ? 'LOGOUT_ALL' : 'LOGOUT',
+        },
+      });
+    });
+    return { message: 'Đã đăng xuất.' };
+  }
+}

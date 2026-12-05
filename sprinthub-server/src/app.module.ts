@@ -1,3 +1,10 @@
+import { ReportingModule } from './reporting/reporting.module.js';
+import { ResultsModule } from './results/results.module.js';
+import { TimingModule } from './timing/timing.module.js';
+import { OperationsModule } from './operations/operations.module.js';
+import { RegistrationModule } from './registrations/registration.module.js';
+import { ConfigurationModule } from './configuration/configuration.module.js';
+import { RacesModule } from './races/races.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { Module } from '@nestjs/common';
@@ -23,6 +30,13 @@ import { PrismaModule } from './prisma/prisma.module.js';
     HealthModule,
     AuthModule,
     UsersModule,
+    RacesModule,
+    ConfigurationModule,
+    RegistrationModule,
+    OperationsModule,
+    TimingModule,
+    ResultsModule,
+    ReportingModule,
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Environment, true>) => [

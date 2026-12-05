@@ -32,7 +32,12 @@ export async function setupApp(app: NestExpressApplication) {
   app.enableCors({
     origin: config.get('CORS_ORIGINS', { infer: true }),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Idempotency-Key',
+      'X-Station-Api-Key',
+    ],
     exposedHeaders: ['X-Request-Id', 'Retry-After'],
   });
   app.use(json({ limit: '1mb' }));
@@ -61,6 +66,10 @@ export async function setupApp(app: NestExpressApplication) {
         'API nền tảng của Sprinthub. Mở một endpoint, chọn Try it out rồi Execute để gọi thử. Có 11 API tài khoản/xác thực. Dùng Authorize với accessToken để thử API hồ sơ và nhận lời mời.',
       )
       .setVersion('1.0.0')
+      .addApiKey(
+        { type: 'apiKey', in: 'header', name: 'X-Station-Api-Key' },
+        'stationKey',
+      )
       .addBearerAuth()
       .build();
     const document = SwaggerModule.createDocument(app, options);

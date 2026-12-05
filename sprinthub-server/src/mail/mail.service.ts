@@ -9,7 +9,7 @@ import type { Environment } from '../config/environment.js';
 export interface AuthMail {
   to: string;
   token: string;
-  purpose: AuthTokenPurpose;
+  purpose: AuthTokenPurpose | 'STAFF_INVITE';
 }
 @Injectable()
 export class MailService {
@@ -70,12 +70,27 @@ export class MailService {
     if (
       typeof mail.to !== 'string' ||
       typeof mail.token !== 'string' ||
-      !['VERIFY_EMAIL', 'RESET_PASSWORD'].includes(mail.purpose)
+      !['VERIFY_EMAIL', 'RESET_PASSWORD', 'STAFF_INVITE'].includes(mail.purpose)
     )
       throw new Error('Invalid mail payload');
     return { ...mail, tokenId };
   }
   async send(id: string, mail: AuthMail) {
+    if (mail.purpose === 'STAFF_INVITE') {
+      const link = new URL(
+        '/accept-invitation',
+        this.config.get('FRONTEND_URL', { infer: true }),
+      );
+      link.hash = new URLSearchParams({ token: mail.token }).toString();
+      return this.deliver(
+        id,
+        mail.to,
+        'Sprinthub – Lời mời nhân sự giải',
+        'Bạn được mời tham gia nhân sự giải. Đăng nhập bằng email nhận lời mời rồi xác nhận: ' +
+          link.href,
+        link.href,
+      );
+    }
     const verify = mail.purpose === 'VERIFY_EMAIL';
     const link = new URL(
       verify ? '/verify-email' : '/reset-password',
@@ -87,16 +102,21 @@ export class MailService {
       ? 'Xác thực tài khoản Sprinthub'
       : 'Đặt lại mật khẩu Sprinthub';
     const text = `${subject}\n\nMở liên kết sau và xác nhận thao tác trên giao diện:\n${link.href}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này. Không chia sẻ liên kết cho người khác.`;
+    return this.deliver(id, mail.to, subject, text, link.href);
+  }
+  async deliver(
+    id: string,
+    to: string,
+    subject: string,
+    text: string,
+    link?: string,
+  ) {
     if (this.config.get('MAIL_MODE', { infer: true }) === 'local') {
       const directory = resolve('.local-mail');
       await mkdir(directory, { recursive: true });
       await writeFile(
         resolve(directory, `${id}.json`),
-        JSON.stringify(
-          { to: mail.to, subject, text, link: link.href },
-          null,
-          2,
-        ),
+        JSON.stringify({ to, subject, text, link }, null, 2),
         { mode: 0o600 },
       );
       return;
@@ -114,7 +134,7 @@ export class MailService {
           name: this.config.get('MAIL_FROM_NAME', { infer: true }),
           email: this.config.get('MAIL_FROM_EMAIL', { infer: true }),
         },
-        to: [{ email: mail.to }],
+        to: [{ email: to }],
         subject,
         textContent: text,
       }),

@@ -1,0 +1,525 @@
+import { Inject, Injectable, BadRequestException } from '@nestjs/common';
+import type { CompetitionStatus, Prisma } from '@prisma/client';
+import type { Tx } from '../auth/auth.database.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { conflict, absent, transact } from '../registrations/transactions.js';
+import { editableBoard, recalculate } from '../timing/results.js';
+import { heartbeatView } from '../timing/heartbeat.js';
+import { scope, boardScope, audit, viewRights, json } from './scope.js';
+import {
+  parseChange,
+  type AnomalyQuery,
+  type Finalize,
+  type ResolveAnomaly,
+} from './inputs.js';
+import { applyChange } from './changes.js';
+export async function completeResults(tx: Tx, boardId: string) {
+  const where: Prisma.LeaderboardEntryWhereInput = {
+    leaderboardVersionId: boardId,
+    athleteResult: {
+      competitionStatus: {
+        notIn: ['FINISHED', 'DNS', 'DNF', 'DSQ', 'WAVE_CANCELED'],
+      },
+    },
+  };
+  const incomplete = await tx.leaderboardEntry.count({ where });
+  if (incomplete) {
+    const sample = await tx.leaderboardEntry.findMany({
+      where,
+      select: {
+        registrationId: true,
+        registrationOrder: { select: { bibNumber: true } },
+      },
+      orderBy: { registrationId: 'asc' },
+      take: 10,
+    });
+    const bibs = sample.map(
+      (e) => e.registrationOrder.bibNumber ?? e.registrationId,
+    );
+    conflict(
+      'UNRESOLVED_ANOMALIES_REMAIN',
+      'Còn ' +
+        incomplete +
+        ' kết quả cần xác minh. BIB/đơn: ' +
+        bibs.join(', ') +
+        (incomplete > sample.length ? ', …' : '.'),
+    );
+  }
+
+  // Older boards can already contain a confirmed rank based on a temporary
+  // start or the previous wave gun. Check the saved version before sealing it.
+  const [invalid] = await tx.$queryRaw<{ bib: string }[]>`
+    SELECT coalesce(o.bib_number, o.id) AS bib
+    FROM leaderboard_entries e
+    JOIN athlete_results a ON a.id = e.athlete_result_id
+    JOIN registration_orders o ON o.id = e.registration_id
+    LEFT JOIN start_waves w ON w.id = o.wave_id
+    WHERE e.leaderboard_version_id = ${boardId} AND a.competition_status = 'FINISHED'
+      AND (a.wave_id_snapshot IS DISTINCT FROM o.wave_id
+        OR a.gun_start_time_snapshot IS DISTINCT FROM w.gun_start_time
+        OR a.timing_evidence->>'temporaryStart' IS NOT NULL
+        OR a.timing_evidence->'flags' IS DISTINCT FROM '[]'::jsonb
+        OR EXISTS (
+          SELECT 1 FROM checkpoints cp
+          WHERE cp.distance_id = w.distance_id
+            AND (cp.is_mandatory OR cp.checkpoint_type IN ('START', 'FINISH'))
+            AND NOT coalesce((a.timing_evidence->'passages') @>
+              jsonb_build_array(jsonb_build_object('checkpointId', cp.id)), false)
+        ))
+    LIMIT 1
+  `;
+  if (invalid)
+    conflict(
+      'FINISH_TIMING_REQUIRED',
+      'Cần rà soát mốc cá nhân và giờ súng của VĐV ' +
+        invalid.bib +
+        ' trước khi duyệt bảng.',
+    );
+}
+export async function queueNews(
+  tx: Tx,
+  version: string,
+  race: string,
+  users: string[],
+  message: string,
+  event: string,
+) {
+  if (users.length)
+    await tx.outboxJob.create({
+      data: {
+        type: 'SEND_AFFECTED_NOTIFICATIONS',
+        leaderboardVersionId: version,
+        deduplicationKey: event + ':' + version,
+        payload: { raceId: race, userIds: [...new Set(users)], message, event },
+      },
+    });
+}
+@Injectable()
+export class BoardsService {
+  constructor(@Inject(PrismaService) private db: PrismaService) {}
+  calculate(user: string, id: string) {
+    return transact(this.db, async (tx) => {
+      await scope(tx, user, id, ['VERIFY_ANOMALIES']);
+      const summary = await recalculate(tx, id);
+      const rows = await tx.leaderboardEntry.findMany({
+        where: {
+          leaderboardVersionId: summary.maPhienBan,
+          athleteResult: { competitionStatus: 'FINISHED' },
+        },
+        select: {
+          registrationId: true,
+          registrationOrder: { select: { bibNumber: true } },
+          athleteResult: {
+            select: {
+              genderCategorySnapshot: true,
+              ageGroupIdSnapshot: true,
+              genderRank: true,
+              ageGroupRank: true,
+              gunTimeSeconds: true,
+              chipTimeSeconds: true,
+            },
+          },
+        },
+        orderBy: [
+          { registrationOrder: { bibNumber: 'asc' } },
+          { registrationId: 'asc' },
+        ],
+      });
+      const items = rows.map((e) => ({
+        maDangKy: e.registrationId,
+        soBIB: e.registrationOrder.bibNumber,
+        ...e.athleteResult,
+      }));
+      const gender = (a: (typeof items)[number], b: typeof a) =>
+        String(a.genderCategorySnapshot).localeCompare(
+          String(b.genderCategorySnapshot),
+        );
+      return {
+        ...summary,
+        bangGioiTinh: [...items].sort(
+          (a, b) => gender(a, b) || a.genderRank! - b.genderRank!,
+        ),
+        bangNhomTuoi: items.sort(
+          (a, b) =>
+            gender(a, b) ||
+            String(a.ageGroupIdSnapshot).localeCompare(
+              String(b.ageGroupIdSnapshot),
+            ) ||
+            a.ageGroupRank! - b.ageGroupRank!,
+        ),
+      };
+    });
+  }
+  anomalies(user: string, id: string, q: AnomalyQuery) {
+    return transact(this.db, async (tx) => {
+      const d = await scope(tx, user, id, viewRights);
+      const stations = await tx.checkpoint.findMany({
+        where: { distanceId: id },
+        orderBy: { sequenceOrder: 'asc' },
+        select: { id: true, heartbeats: true },
+      });
+      const now = new Date();
+      const tramChuaDongBo = stations
+        .filter(
+          (p) =>
+            !p.heartbeats.length ||
+            p.heartbeats.some(
+              (h) => !heartbeatView(h, now, d.timingClosedAt).allDataSynced,
+            ),
+        )
+        .map((p) => p.id);
+      if (!d.currentLeaderboardVersionId)
+        return {
+          items: [],
+          total: 0,
+          page: q.page,
+          limit: q.limit,
+          tramChuaDongBo,
+        };
+      const state: CompetitionStatus | undefined =
+        q.ttThiDau === 'PROPOSED_DNS'
+          ? 'DNS_PROPOSED'
+          : q.ttThiDau === 'PROPOSED_DNF'
+            ? 'DNF_PROPOSED'
+            : q.ttThiDau;
+      const where: Prisma.LeaderboardEntryWhereInput = {
+        leaderboardVersionId: d.currentLeaderboardVersionId,
+        athleteResult: {
+          OR: [
+            {
+              competitionStatus: {
+                in: ['NEEDS_VERIFICATION', 'DNS_PROPOSED', 'DNF_PROPOSED'],
+              },
+            },
+            {
+              competitionStatus: 'STARTED',
+              timingEvidence: {
+                path: ['flags'],
+                array_contains: ['COT_EXCEEDED'],
+              },
+            },
+          ],
+          competitionStatus: state,
+          ...(q.flagType
+            ? {
+                timingEvidence: {
+                  path: ['flags'],
+                  array_contains: [q.flagType],
+                },
+              }
+            : {}),
+        },
+      };
+      const rows = await tx.leaderboardEntry.findMany({
+        where,
+        orderBy: [
+          { registrationOrder: { bibNumber: 'asc' } },
+          { registrationId: 'asc' },
+        ],
+        skip: (q.page - 1) * q.limit,
+        take: q.limit,
+        include: {
+          athleteResult: true,
+          registrationOrder: { select: { bibNumber: true } },
+        },
+      });
+      return {
+        tramChuaDongBo,
+        items: rows.map((e) => ({
+          maKQ_VDV: e.athleteResultId,
+          maDangKy: e.registrationId,
+          soBIB: e.registrationOrder.bibNumber,
+          ttThiDau: e.athleteResult.competitionStatus
+            .replace('DNS_PROPOSED', 'PROPOSED_DNS')
+            .replace('DNF_PROPOSED', 'PROPOSED_DNF'),
+          timingEvidence: e.athleteResult.timingEvidence,
+        })),
+        page: q.page,
+        limit: q.limit,
+        total: await tx.leaderboardEntry.count({ where }),
+      };
+    });
+  }
+  logs(user: string, id: string) {
+    return transact(this.db, async (tx) => {
+      const entry = await tx.registrationEntry.findUnique({
+        where: { registrationId: id },
+      });
+      if (!entry) return absent();
+      await scope(tx, user, entry.distanceId, viewRights);
+      const o = await tx.registrationOrder.findUniqueOrThrow({
+        where: { id },
+        include: {
+          chipAssignment: true,
+          bibChangeHistories: { orderBy: { changedAt: 'desc' } },
+          leaderboardEntries: {
+            select: {
+              athleteResultId: true,
+              athleteResult: { select: { timingEvidence: true } },
+            },
+          },
+        },
+      });
+      const history = await tx.auditLog.findMany({
+        where: {
+          OR: [
+            { entityType: 'REGISTRATION_ORDER', entityId: id },
+            {
+              entityType: 'ATHLETE_RESULT',
+              entityId: {
+                in: o.leaderboardEntries.map((e) => e.athleteResultId),
+              },
+            },
+          ],
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      const chips = new Set<string>();
+      if (o.chipAssignment) chips.add(o.chipAssignment.chipId);
+      for (const data of [
+        ...history.flatMap((h) => [h.beforeData, h.afterData]),
+        ...o.leaderboardEntries.map((e) => e.athleteResult.timingEvidence),
+      ]) {
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          for (const key of ['chipId', 'maChip'])
+            if (typeof data[key] === 'string') chips.add(data[key]);
+        }
+      }
+      const filter = {
+        chipId: { in: [...chips] },
+        checkpoint: { distanceId: entry.distanceId },
+      };
+      const points = await tx.checkpoint.findMany({
+        where: { distanceId: entry.distanceId },
+        select: { id: true },
+      });
+      const bibs = [
+        o.bibNumber,
+        ...o.bibChangeHistories.map((h) => h.oldBibNumber),
+      ].filter((v): v is string => !!v);
+      const notes = await tx.auditLog.findMany({
+        where: {
+          action: 'STATION_BACKUP_NOTE',
+          entityType: 'CHECKPOINT',
+          entityId: { in: points.map((p) => p.id) },
+          OR: bibs.map((b) => ({
+            afterData: { path: ['soBibQuanSat'], equals: b },
+          })),
+        },
+        orderBy: { createdAt: 'asc' },
+      });
+      return {
+        maDangKy: id,
+        luotDocGoc: await tx.rawChipRead.findMany({
+          where: filter,
+          orderBy: { deviceTimestamp: 'asc' },
+        }),
+        mocQuaTram: await tx.checkpointScan.findMany({
+          where: filter,
+          orderBy: { rawTimestamp: 'asc' },
+        }),
+        phieuDuPhong: notes.filter((n) => {
+          const data = json(n.afterData);
+          if (typeof data.thoiDiemQuanSat !== 'string') return false;
+          const at = Date.parse(data.thoiDiemQuanSat);
+          if (!Number.isFinite(at)) return false;
+          let bib = o.bibNumber;
+          for (const h of o.bibChangeHistories)
+            if (+h.changedAt > at) bib = h.oldBibNumber;
+          return bib === data.soBibQuanSat;
+        }),
+        auditLog: history,
+      };
+    });
+  }
+  resolve(user: string, id: string, d: ResolveAnomaly) {
+    return transact(this.db, async (tx) => {
+      const e = await tx.leaderboardEntry.findUnique({
+        where: { athleteResultId: id },
+        include: { leaderboardVersion: true, athleteResult: true },
+      });
+      if (!e) return absent();
+      const distance = e.leaderboardVersion.distanceId;
+      await scope(tx, user, distance, [
+        [
+          'CONFIRM_DNS',
+          'CONFIRM_DNF',
+          'SET_DSQ',
+          'CONFIRM_WAVE_CANCELED',
+        ].includes(d.action)
+          ? 'CONFIRM_DNS_DNF_DSQ'
+          : 'VERIFY_ANOMALIES',
+      ]);
+      const board = await editableBoard(tx, distance);
+      if (board?.id !== e.leaderboardVersionId)
+        conflict(
+          'RESULT_BOARD_VERSION_CONFLICT',
+          'Kết quả thuộc phiên bản cũ.',
+        );
+      const station = d.action.endsWith('STATION_TIME');
+      if (
+        !station &&
+        (d.maTram !== undefined || d.timestampBoSung !== undefined)
+      )
+        throw new BadRequestException(
+          'Quyết định trạng thái không nhận mốc trạm.',
+        );
+      const c = parseChange(
+        station
+          ? {
+              action: d.action,
+              maDangKy: e.registrationId,
+              maTram: d.maTram,
+              timestampMoi: d.timestampBoSung,
+            }
+          : {
+              action: 'UPDATE_COMPETITION_STATUS',
+              maDangKy: e.registrationId,
+              ttThiDauMoi: d.action.replace(/^(CONFIRM_|SET_)/, ''),
+            },
+      );
+      await applyChange(tx, distance, board.id, user, c, d.lyDo);
+      const after = await tx.athleteResult.findUniqueOrThrow({ where: { id } });
+      await audit(
+        tx,
+        user,
+        'ATHLETE_RESULT',
+        id,
+        d.action,
+        e.athleteResult,
+        after,
+        d.lyDo,
+      );
+      return {
+        maKQ_VDV: id,
+        ttThiDau: after.competitionStatus,
+        ttBang: 'PROVISIONAL',
+      };
+    });
+  }
+  verify(user: string, id: string) {
+    return transact(this.db, async (tx) => {
+      const { board } = await boardScope(tx, user, id, ['VERIFY_ANOMALIES']);
+      if (!['PROVISIONAL', 'VERIFIED'].includes(board.status))
+        conflict('RESULT_BOARD_LOCKED_USE_CORRECTION', 'Bảng đã chốt.');
+      await completeResults(tx, id);
+      if (board.status !== 'VERIFIED') {
+        await tx.leaderboardVersion.update({
+          where: { id },
+          data: { status: 'VERIFIED' },
+        });
+        await audit(
+          tx,
+          user,
+          'LEADERBOARD_VERSION',
+          id,
+          'VERIFY',
+          { status: board.status },
+          { status: 'VERIFIED' },
+        );
+      }
+      return { maPhienBan: id, ttBang: 'VERIFIED' };
+    });
+  }
+  finalize(user: string, id: string, d: Finalize) {
+    return transact(this.db, async (tx) => {
+      const { board, distance } = await boardScope(tx, user, id);
+      if (board.status !== 'VERIFIED')
+        conflict(
+          'RESULT_BOARD_NOT_VERIFIED',
+          'Cần xác minh bảng trước khi chốt.',
+        );
+      if (d.chotBatChap && !d.lyDoChotBatChap?.trim())
+        throw new BadRequestException('Cần lý do chốt bất chấp.');
+      if (!distance.timingClosedAt)
+        conflict('DISTANCE_NOT_CLOSED', 'Cần đóng cự ly trước khi chốt.');
+      await completeResults(tx, id);
+      const points = await tx.checkpoint.findMany({
+        where: { distanceId: distance.id },
+        include: { heartbeats: true },
+      });
+      const missing = points
+        .filter(
+          (p) =>
+            !p.heartbeats.length ||
+            p.heartbeats.some(
+              (h) =>
+                !heartbeatView(h, new Date(), distance.timingClosedAt)
+                  .allDataSynced,
+            ),
+        )
+        .map((p) => p.id);
+      if (missing.length && !d.chotBatChap)
+        conflict(
+          'INCOMPLETE_STATION_SYNC',
+          'Trạm chưa xác nhận đồng bộ: ' + missing.join(', '),
+        );
+      await tx.leaderboardVersion.update({
+        where: { id },
+        data: {
+          status: 'FINAL',
+          isForceFinalized: d.chotBatChap ?? false,
+          finalizeReason: d.lyDoChotBatChap,
+        },
+      });
+      await audit(
+        tx,
+        user,
+        'LEADERBOARD_VERSION',
+        id,
+        'FINALIZE',
+        { status: 'VERIFIED' },
+        { status: 'FINAL', missing },
+        d.lyDoChotBatChap,
+      );
+      return { maPhienBan: id, ttBang: 'FINAL' };
+    });
+  }
+  publish(user: string, id: string) {
+    return transact(this.db, async (tx) => {
+      const { board, distance } = await boardScope(tx, user, id);
+      if (board.status !== 'FINAL')
+        conflict('RESULT_BOARD_NOT_FINAL', 'Cần chốt bảng trước khi công bố.');
+      await completeResults(tx, id);
+      const published = await tx.leaderboardVersion.update({
+        where: { id },
+        data: { status: 'PUBLISHED' },
+      });
+      const runners = await tx.registrationEntry.findMany({
+        where: {
+          registrationOrder: {
+            leaderboardEntries: { some: { leaderboardVersionId: id } },
+          },
+        },
+        select: { runnerId: true },
+      });
+      await queueNews(
+        tx,
+        id,
+        distance.raceId,
+        runners.map((r) => r.runnerId),
+        'Đã công bố kết quả ' +
+          distance.name +
+          ' tại ' +
+          distance.race.name +
+          '.',
+        'RESULT_PUBLISHED',
+      );
+      await audit(
+        tx,
+        user,
+        'LEADERBOARD_VERSION',
+        id,
+        'PUBLISH',
+        { status: 'FINAL' },
+        { status: 'PUBLISHED', publishedAt: published.publishedAt },
+      );
+      return {
+        maPhienBan: id,
+        ttBang: 'PUBLISHED',
+        thoiDiemCongBo: published.publishedAt,
+        firstPublishedAt: distance.firstPublishedAt ?? published.publishedAt,
+      };
+    });
+  }
+}

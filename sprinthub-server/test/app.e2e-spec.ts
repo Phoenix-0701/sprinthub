@@ -2,7 +2,7 @@ import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { ApiExcludeController } from '@nestjs/swagger';
+import { ApiExcludeController, type OpenAPIObject } from '@nestjs/swagger';
 import { IsEmail, IsInt, Min } from 'class-validator';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -69,6 +69,66 @@ describe('Foundation HTTP integration (no real database)', () => {
     expect(res.body.paths['/api/v1/health/ready'].get).toBeDefined();
     expect(res.body.paths['/api/v1/health/live'].get).toBeDefined();
     expect(res.body.paths['/api/v1/__test/validate']).toBeUndefined();
+  });
+  it('publishes a response schema for each numbered operation and each supported success format', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/docs-json')
+      .expect(200);
+    const document: OpenAPIObject = response.body;
+    const operations = Object.values(document.paths)
+      .flatMap((path) => [
+        path.get,
+        path.post,
+        path.patch,
+        path.put,
+        path.delete,
+      ])
+      .filter((op) => !!op && /^API-\d+\b/.test(op.summary ?? ''));
+    expect(operations.length).toBeGreaterThanOrEqual(91);
+    for (const op of operations) {
+      if (!op) continue;
+      const successes = Object.entries(op.responses).filter(([code]) =>
+        /^2\d\d$/.test(code),
+      );
+      expect(successes.length, op.summary).toBeGreaterThan(0);
+      for (const [code, result] of successes) {
+        if (code === '204') continue;
+        const media =
+          result && 'content' in result
+            ? Object.values(result.content ?? {})
+            : [];
+        expect(media.length, `${op.summary} (HTTP ${code})`).toBeGreaterThan(0);
+        for (const format of media) {
+          expect(format.schema, op.summary).toBeDefined();
+          expect(Object.keys(format.schema ?? {}), op.summary).not.toHaveLength(
+            0,
+          );
+        }
+      }
+    }
+
+    function content(id: number, code = '200') {
+      const op = operations.find((item) =>
+        item?.summary?.startsWith(`API-${id} `),
+      );
+      const result = op?.responses[code];
+      expect(result, `API-${id} (HTTP ${code})`).toBeDefined();
+      return result && 'content' in result ? result.content : undefined;
+    }
+    const binary = { schema: { type: 'string', format: 'binary' } };
+    expect(content(83)).toEqual({
+      'application/pdf': binary,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+        binary,
+    });
+    expect(content(85)).toEqual({ 'application/pdf': binary });
+    expect(content(86, '202')?.['application/json'].schema).toMatchObject({
+      required: expect.arrayContaining(['batchJobId', 'maPhienBan']),
+    });
+    expect(content(88)).toMatchObject({
+      'application/pdf': binary,
+      'application/json': { schema: { oneOf: expect.any(Array) } },
+    });
   });
   it('disables both Swagger UI and JSON when configured off', async () => {
     await app.close();

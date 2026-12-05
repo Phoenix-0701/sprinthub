@@ -18,6 +18,8 @@
 # Local documentation and working files
 **/docs/
 *.md
+!/README.md
+!/sprinthub-server/README.md
 *.pdf
 *.docx
 *.xlsx

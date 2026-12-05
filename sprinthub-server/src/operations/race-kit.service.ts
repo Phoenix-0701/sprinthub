@@ -1,0 +1,297 @@
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import type { RegistrationOrder } from '@prisma/client';
+import type { Tx } from '../auth/auth.database.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { absent, conflict, transact } from '../registrations/transactions.js';
+import { notify } from './notifications.js';
+import { years } from '../registrations/registration.service.js';
+import { kitAccess, audit, scopedOrder, waitingWave } from './scope.js';
+import type {
+  LookupQuery,
+  BindInput,
+  ReplaceInput,
+  HandoverInput,
+} from './operations.dto.js';
+
+async function runnerAge(tx: Tx, o: RegistrationOrder, event: Date | null) {
+  if (o.ageOnRaceDaySnapshot !== null) return o.ageOnRaceDaySnapshot;
+  const entry = await tx.registrationEntry.findUnique({
+    where: { registrationId: o.id },
+    select: { runner: { select: { user: { select: { dateOfBirth: true } } } } },
+  });
+  const birth = entry?.runner.user.dateOfBirth;
+  return birth && event ? years(birth, event) : null;
+}
+function blockers(
+  o: RegistrationOrder,
+  status: string,
+  age: number | null,
+  checkCollected = true,
+) {
+  const reasons: string[] = [];
+  if (['CANCELED', 'COMPLETED'].includes(status))
+    reasons.push('RACE_OPERATIONS_CLOSED');
+  if (o.paymentStatus !== 'PAID') reasons.push('PAYMENT_REQUIRED');
+  if (o.approvalStatus !== 'APPROVED') reasons.push('APPROVAL_REQUIRED');
+  if (checkCollected && o.raceKitStatus === 'RACE_KIT_COLLECTED')
+    reasons.push('KIT_ALREADY_COLLECTED');
+  if (age === null) reasons.push('AGE_UNVERIFIED');
+  else if (age < 18) {
+    if (!(o.guardianName && o.guardianPhone && o.guardianRelation))
+      reasons.push('GUARDIAN_INCOMPLETE');
+    if (!o.guardianConsentVerifiedAt)
+      reasons.push('GUARDIAN_VERIFICATION_REQUIRED');
+  }
+  return reasons;
+}
+function assertEligible(reasons: string[]) {
+  if (reasons.length)
+    conflict(
+      reasons[0],
+      'Chưa đủ điều kiện thao tác tại quầy: ' + reasons.join(', '),
+    );
+}
+async function claim(tx: Tx, chipId: string, now: Date) {
+  await tx.rfidChip.createMany({ data: [{ chipId }], skipDuplicates: true });
+  const result = await tx.rfidChip.updateMany({
+    where: { chipId, status: 'AVAILABLE', chipAssignment: null },
+    data: { status: 'ASSIGNED', assignedAt: now },
+  });
+  if (result.count !== 1)
+    conflict('CHIP_UNAVAILABLE', 'Thẻ đã được gán hoặc không còn dùng được.');
+}
+@Injectable()
+export class RaceKitService {
+  constructor(@Inject(PrismaService) private db: PrismaService) {}
+  lookup(user: string, q: LookupQuery) {
+    if (Boolean(q.maQR) === Boolean(q.soBIB))
+      throw new BadRequestException(
+        'Nhập đúng một trong hai trường maQR và soBIB.',
+      );
+    return transact(this.db, async (tx) => {
+      const race = await kitAccess(tx, user, q.maGiai);
+      const o = await tx.registrationOrder.findFirst({
+        where: { raceId: q.maGiai, qrCode: q.maQR, bibNumber: q.soBIB },
+        include: {
+          race: { select: { eventDate: true } },
+          chipAssignment: { include: { chip: true } },
+          registrationEntry: {
+            select: {
+              distanceId: true,
+              distance: { select: { timingCanceledAt: true } },
+              runner: { select: { user: { select: { fullName: true } } } },
+            },
+          },
+        },
+      });
+      if (!o) return absent();
+      const age = await runnerAge(tx, o, o.race.eventDate),
+        reasons = blockers(o, race.status, age);
+      if (o.registrationEntry?.distance.timingCanceledAt)
+        reasons.push('DISTANCE_CANCELED');
+      const active =
+        o.chipAssignment?.chip.status === 'ASSIGNED' &&
+        !o.chipAssignment.unassignedAt;
+      return {
+        maDangKy: o.id,
+        maCuLy: o.registrationEntry?.distanceId,
+        hoTen: o.registrationEntry?.runner.user.fullName,
+        soBib: o.bibNumber,
+        coAo: o.shirtSize,
+        maWave: o.waveId,
+        giamHo: {
+          batBuoc: age === null ? null : age < 18,
+          hoTen: o.guardianName,
+          sdt: o.guardianPhone,
+          quanHe: o.guardianRelation,
+          kiemTraLuc: o.guardianConsentVerifiedAt,
+        },
+        chip: o.chipAssignment
+          ? {
+              maChip: o.chipAssignment.chipId,
+              trangThai: o.chipAssignment.chip.status,
+            }
+          : null,
+        duDieuKienGanChip: !reasons.length && !o.chipAssignment,
+        duDieuKienBanGiao: !reasons.length && active,
+        lyDoChuaTheBanGiao: active
+          ? reasons
+          : [...reasons, 'ACTIVE_CHIP_REQUIRED'],
+        ttNhanRaceKit: o.raceKitStatus,
+        banGiaoLuc: o.kitCollectedAt,
+      };
+    });
+  }
+  bind(user: string, d: BindInput) {
+    return transact(this.db, async (tx) => {
+      const { order: o, distance } = await scopedOrder(
+          tx,
+          user,
+          d.maDangKy,
+          true,
+        ),
+        now = new Date();
+      const age = await runnerAge(tx, o, distance.race.eventDate);
+      const verify =
+        age !== null &&
+        age < 18 &&
+        !o.guardianConsentVerifiedAt &&
+        d.daKiemTraGiamHo === true;
+      assertEligible(
+        blockers(
+          {
+            ...o,
+            guardianConsentVerifiedAt: verify
+              ? now
+              : o.guardianConsentVerifiedAt,
+          },
+          distance.race.status,
+          age,
+        ),
+      );
+      if (await tx.chipAssignment.count({ where: { registrationId: o.id } }))
+        conflict(
+          'ORDER_ALREADY_HAS_CHIP',
+          'Đơn đã có chip. Dùng chức năng thay chip.',
+        );
+      await claim(tx, d.maChip, now);
+      await tx.chipAssignment.create({
+        data: {
+          registrationId: o.id,
+          chipId: d.maChip,
+          assignedByStaffId: user,
+          assignedAt: now,
+        },
+      });
+      if (verify)
+        await tx.registrationOrder.update({
+          where: { id: o.id },
+          data: { guardianConsentVerifiedAt: now },
+        });
+      await audit(
+        tx,
+        user,
+        o.id,
+        'CHIP_BOUND',
+        { maChip: null },
+        { maChip: d.maChip, kiemTraGiamHo: verify },
+      );
+      return { maDangKy: o.id, maChip: d.maChip, trangThai: 'ASSIGNED' };
+    });
+  }
+  replace(user: string, d: ReplaceInput) {
+    return transact(this.db, async (tx) => {
+      const { order: o, distance } = await scopedOrder(
+          tx,
+          user,
+          d.maDangKy,
+          true,
+        ),
+        now = new Date();
+      assertEligible(
+        blockers(
+          o,
+          distance.race.status,
+          await runnerAge(tx, o, distance.race.eventDate),
+          false,
+        ),
+      );
+      await waitingWave(tx, o.waveId, distance.id);
+      const old = await tx.chipAssignment.findUnique({
+        where: { registrationId: o.id },
+        include: { chip: true },
+      });
+      if (!old || old.unassignedAt)
+        conflict(
+          'ACTIVE_ASSIGNMENT_REQUIRED',
+          'Đơn chưa có liên kết chip hiện hành.',
+        );
+      if (old.chipId === d.maChipMoi)
+        conflict('CHIP_UNCHANGED', 'Cần quét chip mới.');
+      await claim(tx, d.maChipMoi, now);
+      await tx.rfidChip.update({
+        where: { chipId: old.chipId },
+        data: { status: 'REPLACED' },
+      });
+      await tx.chipAssignment.update({
+        where: { registrationId: o.id },
+        data: { chipId: d.maChipMoi, assignedByStaffId: user, assignedAt: now },
+      });
+      await audit(
+        tx,
+        user,
+        o.id,
+        'CHIP_REPLACED',
+        { maChip: old.chipId, trangThai: old.chip.status },
+        { maChip: d.maChipMoi, trangThai: 'ASSIGNED' },
+        d.lyDoThayChip,
+      );
+      return { maDangKy: o.id, maChipCu: old.chipId, maChip: d.maChipMoi };
+    });
+  }
+  handover(user: string, d: HandoverInput) {
+    return transact(this.db, async (tx) => {
+      const { order: o, distance } = await scopedOrder(
+        tx,
+        user,
+        d.maDangKy,
+        true,
+      );
+      assertEligible(
+        blockers(
+          o,
+          distance.race.status,
+          await runnerAge(tx, o, distance.race.eventDate),
+        ),
+      );
+      const chip = await tx.chipAssignment.findUnique({
+        where: { registrationId: o.id },
+        include: { chip: true },
+      });
+      if (!chip || chip.unassignedAt || chip.chip.status !== 'ASSIGNED')
+        conflict(
+          'ACTIVE_CHIP_REQUIRED',
+          'Gán chip đang hoạt động trước khi bàn giao.',
+        );
+      const now = new Date();
+      await tx.registrationOrder.update({
+        where: { id: o.id },
+        data: {
+          raceKitStatus: 'RACE_KIT_COLLECTED',
+          kitIssuedByStaffId: user,
+          kitCollectedAt: now,
+        },
+      });
+      await audit(
+        tx,
+        user,
+        o.id,
+        'KIT_HANDED_OVER',
+        { ttNhanRaceKit: o.raceKitStatus },
+        {
+          ttNhanRaceKit: 'RACE_KIT_COLLECTED',
+          maChip: chip.chipId,
+          banGiaoLuc: now.toISOString(),
+        },
+        d.ghiChuBanGiao,
+      );
+      await notify(
+        tx,
+        o.id,
+        o.raceId,
+        'KIT_HANDED_OVER',
+        'Đã xác nhận bàn giao race-kit cho BIB ' +
+          o.bibNumber +
+          ' tại ' +
+          distance.race.name +
+          '.',
+      );
+      return {
+        maDangKy: o.id,
+        ttNhanRaceKit: 'RACE_KIT_COLLECTED',
+        nguoiBanGiao: user,
+        banGiaoLuc: now,
+      };
+    });
+  }
+}

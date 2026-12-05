@@ -5,6 +5,7 @@ import type { Request, Response, NextFunction } from 'express';
 export function requestContext(logEnabled: boolean) {
   const logger = new Logger('HTTP');
   return (req: Request, res: Response, next: NextFunction) => {
+    res.locals.receivedAt = new Date();
     const started = performance.now();
     const requestId = randomUUID();
     res.locals.requestId = requestId;

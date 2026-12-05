@@ -13,4 +13,7 @@ process.env.AUTH_JWT_SECRET = 'a'.repeat(64);
 process.env.AUTH_MAIL_KEY = 'b'.repeat(64);
 process.env.MAIL_MODE = 'local';
 process.env.MAIL_WORKER_ENABLED = 'false';
+process.env.VNP_TMN_CODE = 'TESTUC05';
+process.env.VNP_HASH_SECRET = 'uc05_only_for_tests_0123456789ABCDEF';
+process.env.VNP_RETURN_URL = 'http://localhost:3000/payments/return';
 process.env.FRONTEND_URL = 'http://localhost:3000';

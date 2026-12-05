@@ -514,6 +514,8 @@ test("Existing data survives additive migrations without invented snapshots", as
       COMMIT;`,
     );
     await apply(db, names.slice(2));
+    assert.deepEqual((await db.query('SELECT live_tracking_enabled FROM races ORDER BY id')).rows,
+      [{live_tracking_enabled:false},{live_tracking_enabled:false}]);
     const orderRow = (
       await db.query(
         "SELECT amount_due,snapshot_state,reservation_status FROM registration_orders WHERE id='old-order'",
@@ -553,6 +555,57 @@ test("Existing data survives additive migrations without invented snapshots", as
   } finally {
     await db.close();
   }
+});
+
+test("Race operations migration repairs a completed race and its editable DNS queue only", async () => {
+  const db = new PGlite();
+  const migration = '20261203000100_race_operations_review';
+  try {
+    await apply(db, names.filter(name => name < migration));
+    await db.exec('BEGIN;' + base + order() +
+      `UPDATE races SET status='IN_PROGRESS';
+       UPDATE registration_orders SET wave_id='wave' WHERE id='o';
+       INSERT INTO leaderboard_versions(id,distance_id,version_number,updated_at) VALUES ('v1','d',1,now());` +
+      result('res','v1','o','DNS_PROPOSED') +
+      `UPDATE race_distances SET timing_closed_at=now(),current_leaderboard_version_id='v1' WHERE id='d'; COMMIT;`);
+    await apply(db,[migration]);
+    assert.deepEqual((await db.query('SELECT status FROM races ORDER BY id')).rows.map(r=>r.status),['COMPLETED','IN_PROGRESS']);
+    assert.deepEqual((await db.query("SELECT timing_evidence->'flags' AS flags FROM athlete_results WHERE id='res'")).rows[0].flags,['NO_READS_ON_COURSE']);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM audit_logs WHERE action='COMPLETE_RACE'")).rows[0].n,1);
+    await assert.rejects(db.exec("UPDATE race_distances SET timing_canceled_at=now() WHERE id='d'"),/race_distance_closed_or_canceled/);
+  } finally { await db.close(); }
+});
+
+test("09–11 upgrade repairs editable results and preserves unknown historical lock times", async () => {
+  const db = new PGlite();
+  const first = '20261204000100_race_review_enums';
+  try {
+    await apply(db,names.filter(n=>n<first));
+    await db.exec('BEGIN;'+base+order()+order('o2','runner2')+payment()+
+      `UPDATE races SET status='CLOSED_REGISTRATION' WHERE id='race';
+       INSERT INTO start_waves(id,distance_id,status) VALUES ('waveB','d','CANCELED');
+       UPDATE registration_orders SET wave_id=CASE WHEN id='o' THEN 'waveB' ELSE 'wave' END;
+       INSERT INTO checkpoints(id,distance_id,checkpoint_type,sequence_order,cumulative_distance_km) VALUES ('st','d','START',0,0);
+       INSERT INTO leaderboard_versions(id,distance_id,version_number,updated_at) VALUES ('v1','d',1,now());`+
+      result('lost','v1','o','DNS_PROPOSED')+result('onCourse','v1','o2','DNF_PROPOSED')+
+      `UPDATE athlete_results SET timing_evidence='{"flags":["COT_EXCEEDED"],"passages":[{"checkpointId":"st"}]}' WHERE id='onCourse';
+       UPDATE race_distances SET current_leaderboard_version_id='v1' WHERE id='d';
+       UPDATE leaderboard_versions SET status='VERIFIED' WHERE id='v1';COMMIT;`);
+    await apply(db,names.filter(n=>n>=first));
+    assert.deepEqual((await db.query('SELECT id,competition_status FROM athlete_results ORDER BY id')).rows,[
+      {id:'lost',competition_status:'WAVE_CANCELED'},{id:'onCourse',competition_status:'STARTED'}]);
+    assert.equal((await db.query("SELECT gun_start_time_snapshot FROM athlete_results WHERE id='lost'")).rows[0].gun_start_time_snapshot,null);
+    assert.equal((await db.query("SELECT status FROM leaderboard_versions WHERE id='v1'")).rows[0].status,'PROVISIONAL');
+    assert.equal((await db.query("SELECT seat_allocation_locked_at AS stamp FROM races WHERE id='race'")).rows[0].stamp,null);
+    assert.equal((await db.query("SELECT hold_expires_at_snapshot FROM payment_transactions WHERE id='p'")).rows[0].hold_expires_at_snapshot,null);
+    await assert.rejects(db.exec("UPDATE payment_transactions SET transaction_time=transaction_time+interval '10 seconds' WHERE id='p'"),/immutable/);
+    await assert.rejects(db.exec("UPDATE payment_transactions SET hold_expires_at_snapshot=now() WHERE id='p'"),/immutable/);
+    await db.exec("UPDATE races SET status='APPROVED' WHERE id='race';UPDATE races SET status='CLOSED_REGISTRATION' WHERE id='race'");
+    const lockTime=async()=>(await db.query("SELECT seat_allocation_locked_at::text AS stamp FROM races WHERE id='race'")).rows[0].stamp;
+    const stamp=await lockTime(); assert.ok(stamp);
+    await db.exec("UPDATE races SET status='IN_PROGRESS' WHERE id='race'");
+    assert.equal(await lockTime(),stamp);
+  } finally { await db.close(); }
 });
 
 test("Applied migrations match Prisma columns, indexes and foreign keys", async () => {

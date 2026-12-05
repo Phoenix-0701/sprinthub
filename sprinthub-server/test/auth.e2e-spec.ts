@@ -1,3 +1,6 @@
+import { registrationScenarios } from './registration.scenarios.js';
+import { configurationScenarios } from './configuration.scenarios.js';
+import { raceScenarios } from './races.scenarios.js';
 import { readFile, readdir } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { randomUUID } from 'node:crypto';
@@ -126,6 +129,9 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
       .expect(200);
     return { user, session: await login(email) };
   }
+  registrationScenarios(() => ({ app, prisma }), active);
+  configurationScenarios(() => ({ app, prisma }), active);
+  raceScenarios(() => ({ app, prisma }), active);
   it('registers pending User + Runner + encrypted mail atomically, normalizes email, hides secrets', async () => {
     const res = await post('register')
       .send({
@@ -537,6 +543,32 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
         })
       ).status,
     ).toBe('COMPLETED');
+  });
+  it('publishes UC06 operations, authenticated routes and optional BIB bounds in Swagger', async () => {
+    const doc = (
+      await request(app.getHttpServer()).get('/docs-json').expect(200)
+    ).body;
+    const operations = Object.values(
+      doc.paths as Record<
+        string,
+        Record<
+          string,
+          { summary: string; tags?: string[]; security?: unknown[] }
+        >
+      >,
+    )
+      .flatMap(Object.values)
+      .filter((op) => op.tags?.includes('Đối soát, BIB & Race-kit'));
+    expect(
+      operations
+        .map((op) => op.summary.split(' ')[0])
+        .sort((a, b) => a.localeCompare(b)),
+    ).toEqual(Array.from({ length: 11 }, (_, i) => 'API-' + (45 + i)));
+    expect(operations.every((op) => op.security?.length)).toBe(true);
+    const distance = doc.components.schemas.DistanceInput;
+    expect(distance.properties.bibTu.default).toBe(1);
+    expect(distance.required).not.toContain('bibTu');
+    expect(distance.required).not.toContain('bibDen');
   });
   it('Swagger publishes all 11 operations and protects only authenticated routes', async () => {
     const doc = (

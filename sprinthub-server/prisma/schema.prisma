@@ -124,6 +124,7 @@ enum TransactionStatus {
   REJECTED
   AMOUNT_MISMATCH_HOLD
   PAID_OVER_CAPACITY
+  PAID_AFTER_CUTOFF
   OVERPAID_REFUND_REQUIRED
 }
 
@@ -133,6 +134,7 @@ enum RfidChipStatus {
   LOST
   DAMAGED
   RETIRED
+  REPLACED
 }
 
 enum ScanSyncSource {
@@ -162,6 +164,7 @@ enum CompetitionStatus {
   STARTED
   FINISHED
   NEEDS_VERIFICATION
+  WAVE_CANCELED
   DNS_PROPOSED
   DNF_PROPOSED
   DNS
@@ -190,26 +193,30 @@ enum ComplaintStatus {
 
 /// Bảng gốc: NGUOI_DUNG
 model User {
-  id                       String        @id @default(uuid()) @map("id")
-  email                    String        @unique @map("email")
+  chipAssignments          ChipAssignment[]
+  issuedKits               RegistrationOrder[] @relation("KitIssuedByStaff")
+  submittedOrders          RegistrationOrder[] @relation("SubmittedOrders")
+  id                       String              @id @default(uuid()) @map("id")
+  email                    String              @unique @map("email")
   /// Null only for legacy/provisioned accounts; password login must reject null.
-  passwordHash             String?       @map("password_hash")
-  passwordChangedAt        DateTime?     @map("password_changed_at")
-  emailVerifiedAt          DateTime?     @map("email_verified_at")
-  fullName                 String        @map("full_name")
-  gender                   Gender?       @map("gender")
-  dateOfBirth              DateTime?     @map("date_of_birth") @db.Date
-  phone                    String?       @map("phone")
-  accountStatus            AccountStatus @default(PENDING_VERIFICATION) @map("account_status")
-  emergencyContactName     String?       @map("emergency_contact_name")
-  emergencyContactPhone    String?       @map("emergency_contact_phone")
-  emergencyContactRelation String?       @map("emergency_contact_relation")
-  createdAt                DateTime      @default(now()) @map("created_at")
-  updatedAt                DateTime      @updatedAt @map("updated_at")
+  passwordHash             String?             @map("password_hash")
+  passwordChangedAt        DateTime?           @map("password_changed_at")
+  emailVerifiedAt          DateTime?           @map("email_verified_at")
+  fullName                 String              @map("full_name")
+  gender                   Gender?             @map("gender")
+  dateOfBirth              DateTime?           @map("date_of_birth") @db.Date
+  phone                    String?             @map("phone")
+  accountStatus            AccountStatus       @default(PENDING_VERIFICATION) @map("account_status")
+  emergencyContactName     String?             @map("emergency_contact_name")
+  emergencyContactPhone    String?             @map("emergency_contact_phone")
+  emergencyContactRelation String?             @map("emergency_contact_relation")
+  createdAt                DateTime            @default(now()) @map("created_at")
+  updatedAt                DateTime            @updatedAt @map("updated_at")
 
   authSessions          AuthSession[]
   authTokens            AuthToken[]
   acceptedInvitations   StaffInvitation[]    @relation("InvitationAcceptedBy")
+  raceNotifications     RaceNotification[]
   organizer             Organizer?
   runner                Runner?
   raceStaff             RaceStaff?
@@ -235,9 +242,10 @@ model Organizer {
 
 /// Bảng gốc: VAN_DONG_VIEN
 model Runner {
-  id          String  @id @map("id")
-  nationality String? @map("nationality")
-  club        String? @map("club")
+  groupAuthorizations RaceGroupRepresentative[]
+  id                  String                    @id @map("id")
+  nationality         String?                   @map("nationality")
+  club                String?                   @map("club")
 
   user                User                @relation(fields: [id], references: [id], onDelete: Restrict)
   registrationEntries RegistrationEntry[]
@@ -286,9 +294,7 @@ model FieldStaff {
   assignedZone String? @map("assigned_zone")
 
   raceStaff             RaceStaff                   @relation(fields: [id], references: [id], onDelete: Cascade)
-  chipAssignments       ChipAssignment[]
   checkpointAssignments StaffCheckpointAssignment[]
-  issuedKits            RegistrationOrder[]         @relation("KitIssuedByStaff")
 
   @@map("field_staff")
 }
@@ -299,29 +305,39 @@ model FieldStaff {
 
 /// Bảng gốc: GIAI_CHAY
 model Race {
-  id                   String     @id @default(uuid()) @map("id")
-  name                 String     @map("name")
-  description          String?    @map("description")
-  location             String?    @map("location")
-  eventDate            DateTime?  @map("event_date")
-  registrationDeadline DateTime?  @map("registration_deadline")
-  organizationUnit     String?    @map("organization_unit")
-  status               RaceStatus @default(DRAFT) @map("status")
-  protestDeadline      DateTime?  @map("protest_deadline")
-  complaintWindowHours Int        @default(48) @map("complaint_window_hours")
-  organizerId          String     @map("organizer_id")
-  sourceRaceId         String?    @map("source_race_id")
-  createdAt            DateTime   @default(now()) @map("created_at")
-  updatedAt            DateTime   @updatedAt @map("updated_at")
+  seatAllocationLockedAt DateTime? @map("seat_allocation_locked_at")
+  liveTrackingEnabled Boolean @default(false) @map("live_tracking_enabled")
+  groupRepresentatives RaceGroupRepresentative[]
+  certificateTemplate  CertificateTemplate?
+  id                   String                    @id @default(uuid()) @map("id")
+  name                 String                    @map("name")
+  description          String?                   @map("description")
+  location             String?                   @map("location")
+  eventDate            DateTime?                 @map("event_date")
+  registrationDeadline DateTime?                 @map("registration_deadline")
+  organizationUnit     String?                   @map("organization_unit")
+  status               RaceStatus                @default(DRAFT) @map("status")
+  protestDeadline      DateTime?                 @map("protest_deadline")
+  complaintWindowHours Int                       @default(48) @map("complaint_window_hours")
+  organizerId          String                    @map("organizer_id")
+  sourceRaceId         String?                   @map("source_race_id")
+  createdAt            DateTime                  @default(now()) @map("created_at")
+  updatedAt            DateTime                  @updatedAt @map("updated_at")
 
-  organizer          Organizer           @relation(fields: [organizerId], references: [id], onDelete: Restrict)
-  sourceRace         Race?               @relation("RaceCloneConfig", fields: [sourceRaceId], references: [id], onDelete: SetNull)
-  clonedRaces        Race[]              @relation("RaceCloneConfig")
-  approvalDossier    ApprovalDossier?
-  staffAssignments   StaffAssignment[]
-  staffInvitations   StaffInvitation[]
-  distances          RaceDistance[]
-  registrationOrders RegistrationOrder[]
+  rulesUrl             String?             @map("rules_url")
+  rulesVersion         String?             @map("rules_version")
+  registrationOpensAt  DateTime?           @map("registration_opens_at")
+  expectedParticipants Int?                @map("expected_participants")
+  contactInfo          String?             @map("contact_info")
+  notifications        RaceNotification[]
+  organizer            Organizer           @relation(fields: [organizerId], references: [id], onDelete: Restrict)
+  sourceRace           Race?               @relation("RaceCloneConfig", fields: [sourceRaceId], references: [id], onDelete: SetNull)
+  clonedRaces          Race[]              @relation("RaceCloneConfig")
+  approvalDossier      ApprovalDossier?
+  staffAssignments     StaffAssignment[]
+  staffInvitations     StaffInvitation[]
+  distances            RaceDistance[]
+  registrationOrders   RegistrationOrder[]
 
   @@map("races")
 }
@@ -332,6 +348,9 @@ model ApprovalDossier {
   dossierCode       String                @map("dossier_code")
   status            ApprovalDossierStatus @default(PENDING) @map("status")
   wordFileUrl       String?               @map("word_file_url")
+  wordContent       Bytes?                @map("word_content")
+  proofContent      Bytes?                @map("proof_content")
+  proofType         String?               @map("proof_type")
   stampedFileUrl    String?               @map("stamped_file_url")
   isCommitted100    Boolean               @default(false) @map("is_committed_100")
   confirmedByUserId String?               @map("confirmed_by_user_id")
@@ -389,14 +408,20 @@ model StaffCheckpointAssignment {
 
 /// Bảng gốc: CU_LY_THI_DAU
 model RaceDistance {
-  id         String  @id @default(uuid()) @map("id")
-  name       String  @map("name")
-  distanceKm Decimal @map("distance_km") @db.Decimal(7, 4)
-  entryFee   Decimal @map("entry_fee") @db.Decimal(12, 2)
-  capacity   Int?    @map("capacity")
-  minAge     Int?    @map("min_age")
-  gpxFileUrl String? @map("gpx_file_url")
-  raceId     String  @map("race_id")
+  timingClosedAt DateTime? @map("timing_closed_at")
+  timingCanceledAt DateTime? @map("timing_canceled_at")
+  shirtChangeDeadline DateTime? @map("shirt_change_deadline")
+  bibStart       Int       @default(1) @map("bib_start")
+  bibEnd         Int       @default(99999) @map("bib_end")
+  bibPrefix      String?   @map("bib_prefix")
+  id             String    @id @default(uuid()) @map("id")
+  name           String    @map("name")
+  distanceKm     Decimal   @map("distance_km") @db.Decimal(7, 4)
+  entryFee       Decimal   @map("entry_fee") @db.Decimal(12, 2)
+  capacity       Int?      @map("capacity")
+  minAge         Int?      @map("min_age")
+  gpxFileUrl     String?   @map("gpx_file_url")
+  raceId         String    @map("race_id")
 
   race                        Race                 @relation(fields: [raceId], references: [id], onDelete: Cascade)
   ageGroups                   AgeGroup[]
@@ -446,15 +471,46 @@ model StartWave {
 /// Bảng gốc: TRAM_KIEM_SOAT (Start / CP / Finish)
 /// Đã đổi cutoffTime DateTime? -> cutoffDurationSeconds Int? theo BR-08 (Mục 5)
 /// Đã thêm @@unique([distanceId, sequenceOrder]) theo Mục 8
+model StationCredential {
+  checkpointId String     @id @map("checkpoint_id")
+  keyHash      String     @unique @map("key_hash") @db.VarChar(64)
+  checkpoint   Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+
+  @@map("station_credentials")
+}
+
+model StationHeartbeat {
+  checkpointId       String     @map("checkpoint_id")
+  readerId           String     @map("reader_id")
+  clientSentAt       DateTime   @map("client_sent_at")
+  receivedAt         DateTime   @map("received_at")
+  transmittedAt      DateTime   @map("transmitted_at")
+  isReady            Boolean    @map("is_ready")
+  clockOffsetMs      Float?     @map("clock_offset_ms")
+  roundTripDelayMs   Float?     @map("round_trip_delay_ms")
+  pendingBufferCount Int        @map("pending_buffer_count")
+  lastCapturedSeq    Int        @map("last_captured_seq")
+  lastAckedSeq       Int        @map("last_acked_seq")
+  checkpoint         Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+
+  @@id([checkpointId, readerId])
+  @@map("station_heartbeats")
+}
+
 model Checkpoint {
-  id                    String         @id @default(uuid()) @map("id")
-  name                  String?        @map("name")
-  sequenceOrder         Int            @map("sequence_order")
-  cumulativeDistanceKm  Decimal        @map("cumulative_distance_km") @db.Decimal(7, 4)
-  checkpointType        CheckpointType @map("checkpoint_type")
-  cutoffDurationSeconds Int?           @map("cutoff_duration_seconds") // Giây tính từ GunStartTime của Wave
-  isMandatory           Boolean        @default(true) @map("is_mandatory")
-  distanceId            String         @map("distance_id")
+  credential            StationCredential?
+  heartbeats            StationHeartbeat[]
+  latitude              Float?
+  longitude             Float?
+  debounceWindowSeconds Int                @default(10) @map("debounce_window_seconds")
+  id                    String             @id @default(uuid()) @map("id")
+  name                  String?            @map("name")
+  sequenceOrder         Int                @map("sequence_order")
+  cumulativeDistanceKm  Decimal            @map("cumulative_distance_km") @db.Decimal(7, 4)
+  checkpointType        CheckpointType     @map("checkpoint_type")
+  cutoffDurationSeconds Int?               @map("cutoff_duration_seconds") // Giây tính từ GunStartTime của Wave
+  isMandatory           Boolean            @default(true) @map("is_mandatory")
+  distanceId            String             @map("distance_id")
 
   distance              RaceDistance                @relation(fields: [distanceId], references: [id], onDelete: Restrict)
   rawChipReads          RawChipRead[]
@@ -473,6 +529,10 @@ model Checkpoint {
 /// Bảng gốc: DON_DANG_KY
 /// Đã thêm raceId và @@unique([raceId, bibNumber]) theo BR-01 & FR-18 (Mục 4)
 model RegistrationOrder {
+  acceptedRulesVersion String? @map("accepted_rules_version")
+  submittedByUserId    String? @map("submitted_by_user_id")
+  submittedBy          User?   @relation("SubmittedOrders", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+
   id                        String              @id @default(uuid()) @map("id")
   raceId                    String              @map("race_id")
   shirtSize                 String?             @map("shirt_size")
@@ -494,7 +554,7 @@ model RegistrationOrder {
 
   race                        Race                 @relation(fields: [raceId], references: [id], onDelete: Restrict)
   wave                        StartWave?           @relation(fields: [waveId], references: [id], onDelete: SetNull)
-  kitIssuedByStaff            FieldStaff?          @relation("KitIssuedByStaff", fields: [kitIssuedByStaffId], references: [id], onDelete: SetNull)
+  kitIssuedByStaff            User?                @relation("KitIssuedByStaff", fields: [kitIssuedByStaffId], references: [id], onDelete: SetNull)
   registrationEntry           RegistrationEntry?
   bibChangeHistories          BibChangeHistory[]
   paymentTransactions         PaymentTransaction[] @relation("OrderAttempts")
@@ -523,6 +583,16 @@ model RegistrationOrder {
 }
 
 /// Bảng gốc: DANG_KY (Quan hệ 3 ngôi: DON_DANG_KY - VAN_DONG_VIEN - CU_LY_THI_DAU)
+model RaceGroupRepresentative {
+  raceId String @map("race_id")
+  userId String @map("user_id")
+  race   Race   @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  runner Runner @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([raceId, userId])
+  @@map("race_group_representatives")
+}
+
 model RegistrationEntry {
   registrationId String @unique @map("registration_id")
   runnerId       String @map("runner_id")
@@ -554,6 +624,7 @@ model BibChangeHistory {
 
 /// Bảng gốc: GIAO_DICH_THANH_TOAN
 model PaymentTransaction {
+  holdExpiresAtSnapshot DateTime? @map("hold_expires_at_snapshot")
   id              String            @id @default(uuid()) @map("id")
   amount          Decimal           @map("amount") @db.Decimal(12, 2)
   transactionTime DateTime          @default(now()) @map("transaction_time")
@@ -589,6 +660,9 @@ model OnlinePayment {
 
 /// Bảng gốc: CHUYEN_KHOAN_THU_CONG
 model ManualBankTransfer {
+  receiptContent  Bytes?    @map("receipt_content")
+  receiptMime     String?   @map("receipt_mime")
+  transferNote    String?   @map("transfer_note")
   transactionId   String    @id @map("transaction_id")
   receiptImageUrl String    @map("receipt_image_url")
   reconciledBy    String?   @map("reconciled_by")
@@ -626,7 +700,7 @@ model ChipAssignment {
 
   chip              RfidChip          @relation(fields: [chipId], references: [chipId], onDelete: Restrict)
   registrationOrder RegistrationOrder @relation(fields: [registrationId], references: [id], onDelete: Restrict)
-  assignedByStaff   FieldStaff        @relation(fields: [assignedByStaffId], references: [id], onDelete: Restrict)
+  assignedByStaff   User              @relation(fields: [assignedByStaffId], references: [id], onDelete: Restrict)
 
   @@id([chipId, registrationId])
   @@map("chip_assignments")
@@ -634,6 +708,8 @@ model ChipAssignment {
 
 /// Bảng tách lưu từng lượt đọc RFID gốc phục vụ chống dội, đồng bộ offline & bằng chứng (Mục 6 - BR-10, BR-22)
 model RawChipRead {
+  evidenceOnly Boolean @default(false) @map("evidence_only")
+  seqNo            Int?           @map("seq_no")
   id               String         @id @default(uuid()) @map("id")
   scanCode         String         @unique @map("scan_code") // Bắt buộc UNIQUE NOT NULL chống gửi lặp
   chipId           String         @map("chip_id")
@@ -681,6 +757,7 @@ model CheckpointScan {
 /// Bảng gốc: PHIEN_BAN_BANG_KET_QUA
 /// Đã thêm @@unique([distanceId, versionNumber]) theo Mục 8 & onDelete: Restrict theo BR-16
 model LeaderboardVersion {
+  certificateBatch CertificateBatch?
   id               String            @id @default(uuid()) @map("id")
   versionNumber    Int               @map("version_number")
   status           LeaderboardStatus @default(PROVISIONAL) @map("status")
@@ -763,6 +840,7 @@ model LeaderboardEntry {
 
 /// Bảng gốc: CHUNG_NHAN_DIEN_TU
 model ECertificate {
+  pdfContent      Bytes?            @map("pdf_content")
   id              String            @id @default(uuid()) @map("id")
   pdfFileUrl      String?           @map("pdf_file_url")
   validityStatus  CertificateStatus @default(VALID) @map("validity_status")
@@ -785,6 +863,7 @@ model ECertificate {
 
 /// Bảng gốc: DON_KHIEU_NAI
 model ComplaintOrder {
+  proposedChange   Json?           @map("proposed_change")
   id               String          @id @default(uuid()) @map("id")
   complaintType    String          @map("complaint_type")
   description      String?         @map("description")
@@ -817,6 +896,8 @@ model ComplaintResolution {
 
 /// Bảng gốc: KHIEU_NAI_TEP_MINH_CHUNG
 model ComplaintEvidence {
+  fileContent     Bytes?   @map("file_content")
+  originalName    String?  @map("original_name")
   complaintId     String   @map("complaint_id")
   evidenceFileUrl String   @map("evidence_file_url")
   uploadedAt      DateTime @default(now()) @map("uploaded_at")
@@ -828,6 +909,43 @@ model ComplaintEvidence {
 }
 
 /// Bảng lưu vết kiểm toán (Audit Log) cho mọi thay đổi quan trọng theo BR-15, BR-16, BR-20 (Mục 8)
+model CertificateBatch {
+  id         String             @id @default(uuid())
+  versionId  String             @unique @map("version_id")
+  version    LeaderboardVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  background Bytes
+  layout     Json
+
+  @@map("certificate_batches")
+}
+
+model CertificateTemplate {
+  raceId     String   @id @map("race_id")
+  background Bytes
+  layout     Json
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  race       Race     @relation(fields: [raceId], references: [id], onDelete: Restrict)
+
+  @@map("certificate_templates")
+}
+
+model RaceNotification {
+  title     String?
+  eventKey  String    @default("CANCEL") @map("event_key")
+  id        String    @id @default(uuid())
+  raceId    String    @map("race_id")
+  userId    String    @map("user_id")
+  message   String
+  createdAt DateTime  @default(now()) @map("created_at")
+  readAt    DateTime? @map("read_at")
+  race      Race      @relation(fields: [raceId], references: [id], onDelete: Restrict)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([raceId, userId, eventKey])
+  @@index([userId, readAt, createdAt])
+  @@map("race_notifications")
+}
+
 model AuditLog {
   id          String   @id @default(uuid()) @map("id")
   entityType  String   @map("entity_type") // 'RACE' | 'START_WAVE' | 'CHECKPOINT_SCAN' | 'ATHLETE_RESULT' | 'LEADERBOARD_VERSION' | 'COMPLAINT'
@@ -910,6 +1028,7 @@ enum RefundStatus {
 
 enum RefundReason {
   LATE_PAYMENT_NO_CAPACITY
+  LATE_PAYMENT_REGISTRATION_LOCKED
   OVERPAYMENT
   REGISTRATION_REJECTED
   RACE_CANCELED

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131f35">
+  <title>Điều khiển thảm RFID · SprintHub</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="mast"><div class="mast-in">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SprintHub</div>
+    <span class="product">RFID Simulator</span>
+    <div class="connection"><i id="led"></i><span id="link-status" role="status">Đang kết nối</span></div>
+  </div></header>
+  <main>
+    <div class="titlebar"><div><h1>Điều khiển thảm RFID</h1>
+      <p>Chọn thảm để chuyển chế độ, quét thẻ và kiểm tra dữ liệu từ decoder.</p></div>
+      <div class="clock"><span>Giờ máy demo · UTC+07</span><time id="clock">--:--:--</time></div>
+    </div>
+    <section aria-label="Chọn thảm" class="stations" id="stations"></section>
+    <div id="network-error" role="alert" hidden></div>
+    <div class="operation-grid">
+      <section class="panel controls">
+        <div class="panel-top"><h2>Điều khiển <b id="control-station">START</b></h2><span id="control-id" class="id-tag"></span></div>
+        <fieldset id="mode-controls" disabled><legend>Chế độ thiết bị</legend>
+          <div class="segmented"><button type="button" id="mode-test" aria-pressed="false">TEST</button>
+          <button type="button" id="mode-operation" aria-pressed="false">OPERATION</button></div>
+        </fieldset>
+        <label class="relative-clock"><input type="checkbox" id="relative-clock" disabled> Đếm giờ từ 0 khi bắt đầu OPERATION</label>
+        <p id="mode-hint" class="hint"></p>
+        <form id="scan-form"><label for="bib">BIB / mã thẻ</label>
+          <div class="scan-row"><input id="bib" name="bib" list="demo-bibs" value="0125" maxlength="80"
+            pattern="[A-Za-z0-9_\-]+" autocomplete="off" spellcheck="false" required>
+            <datalist id="demo-bibs"><option value="0125"></option><option value="0314"></option></datalist>
+            <button type="submit" class="primary" id="scan" disabled>Quét thẻ</button></div>
+          <label for="bib-set">Mã bộ BIB</label>
+          <input id="bib-set" list="demo-sets" inputmode="numeric" pattern="[0-9]*" value="8801" maxlength="24">
+          <datalist id="demo-sets"><option value="8801"></option><option value="8802"></option><option value="0"></option></datalist>
+        </form>
+        <div class="device-actions">
+          <button type="button" class="secondary" id="new-file" disabled>Mở tệp mới</button>
+          <span id="lan-controls" hidden><button type="button" class="secondary" id="toggle-lan" disabled>Ngắt LAN CP1</button>
+            <span id="lan-status" role="status"></span></span>
+        </div>
+        <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+      </section>
+      <section class="wire-panel" aria-labelledby="wire-title">
+        <div class="wire-head"><h2 id="wire-title">Bản ghi TCP</h2><span>RACE RESULT 2.9</span></div>
+        <div class="wire-body"><small id="wire-label">DỮ LIỆU DECODER</small>
+          <code id="raw-record">Đang đọc thiết bị…</code><small id="delivery-info" hidden></small></div>
+        <div class="wire-foot"><span id="wire-endpoint">TCP · —</span><span id="wire-eol"></span></div>
+      </section>
+    </div>
+    <section class="panel history">
+      <div class="history-top"><div><h2>Lịch sử qua thảm</h2><p id="history-label">START</p></div>
+        <div class="pager"><button type="button" id="prev" disabled aria-label="Trang mới hơn">←</button>
+          <span id="page-label">Trang 1</span><button type="button" id="next" disabled aria-label="Trang cũ hơn">→</button></div>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Tệp / lượt</th><th>BIB / mã thẻ</th><th>Qua thảm · giờ thiết bị</th><th>Bridge nhận · UTC+07</th><th>Đầu nhận thử</th><th>SprintHub</th><th><span class="sr-only">Bản ghi TCP</span></th></tr></thead>
+        <tbody id="rows"></tbody></table></div>
+      <div id="empty">Đang tải lịch sử…</div>
+    </section>
+  </main>
+</body>
+</html>

@@ -4,7 +4,7 @@ import type { Tx } from '../auth/auth.database.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { conflict, absent, transact } from '../registrations/transactions.js';
 import { editableBoard, recalculate } from '../timing/results.js';
-import { heartbeatView } from '../timing/heartbeat.js';
+import { heartbeatView, storedBridgeSequences } from '../timing/heartbeat.js';
 import { scope, boardScope, audit, viewRights, json } from './scope.js';
 import {
   parseChange,
@@ -94,6 +94,31 @@ export async function queueNews(
       },
     });
 }
+async function unsyncedStations(
+  tx: Tx,
+  distanceId: string,
+  closed: Date | null,
+) {
+  const stations = await tx.checkpoint.findMany({
+    where: { distanceId },
+    orderBy: { sequenceOrder: 'asc' },
+    select: { id: true, heartbeats: true, bridgeReaderId: true },
+  });
+  const stored = await storedBridgeSequences(tx, closed ? stations : []);
+  const now = new Date();
+  return stations
+    .filter(
+      (p) =>
+        !p.heartbeats.length ||
+        p.heartbeats.some(
+          (h) =>
+            !heartbeatView(h, now, closed, p.bridgeReaderId, stored.get(p.id))
+              .allDataSynced,
+        ),
+    )
+    .map((p) => p.id);
+}
+
 @Injectable()
 export class BoardsService {
   constructor(@Inject(PrismaService) private db: PrismaService) {}
@@ -153,21 +178,7 @@ export class BoardsService {
   anomalies(user: string, id: string, q: AnomalyQuery) {
     return transact(this.db, async (tx) => {
       const d = await scope(tx, user, id, viewRights);
-      const stations = await tx.checkpoint.findMany({
-        where: { distanceId: id },
-        orderBy: { sequenceOrder: 'asc' },
-        select: { id: true, heartbeats: true },
-      });
-      const now = new Date();
-      const tramChuaDongBo = stations
-        .filter(
-          (p) =>
-            !p.heartbeats.length ||
-            p.heartbeats.some(
-              (h) => !heartbeatView(h, now, d.timingClosedAt).allDataSynced,
-            ),
-        )
-        .map((p) => p.id);
+      const tramChuaDongBo = await unsyncedStations(tx, id, d.timingClosedAt);
       if (!d.currentLeaderboardVersionId)
         return {
           items: [],
@@ -434,21 +445,11 @@ export class BoardsService {
       if (!distance.timingClosedAt)
         conflict('DISTANCE_NOT_CLOSED', 'Cần đóng cự ly trước khi chốt.');
       await completeResults(tx, id);
-      const points = await tx.checkpoint.findMany({
-        where: { distanceId: distance.id },
-        include: { heartbeats: true },
-      });
-      const missing = points
-        .filter(
-          (p) =>
-            !p.heartbeats.length ||
-            p.heartbeats.some(
-              (h) =>
-                !heartbeatView(h, new Date(), distance.timingClosedAt)
-                  .allDataSynced,
-            ),
-        )
-        .map((p) => p.id);
+      const missing = await unsyncedStations(
+        tx,
+        distance.id,
+        distance.timingClosedAt,
+      );
       if (missing.length && !d.chotBatChap)
         conflict(
           'INCOMPLETE_STATION_SYNC',

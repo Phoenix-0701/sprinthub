@@ -1,4 +1,5 @@
 import { resultScenarios } from './results.scenarios.js';
+import { rfidBridgeScenario } from './rfid-bridge.scenario.js';
 import { timingScenarios } from './timing.scenarios.js';
 import { operationsScenarios } from './operations.scenarios.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -137,6 +138,7 @@ export function registrationScenarios(
   const setup = registrationFixture(env, active);
   operationsScenarios(setup);
   timingScenarios(setup);
+  rfidBridgeScenario(setup, env);
   resultScenarios(setup, env, active);
   it('38/40/41/42/43: immutable price, private orders, idempotency, signed settlement, replay and overpayment', async () => {
     const s = await setup(),

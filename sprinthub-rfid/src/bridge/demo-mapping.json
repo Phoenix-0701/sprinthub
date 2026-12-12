@@ -1,0 +1,14 @@
+{
+  "assignments": [
+    { "race": "DEMO", "box": "D-7001", "station": "START", "fromFile": 7, "offset": "+07:00" },
+    { "race": "DEMO", "box": "D-7002", "station": "CP1", "fromFile": 7, "offset": "+07:00" },
+    { "race": "DEMO", "box": "D-7003", "station": "FINISH", "fromFile": 7, "offset": "+07:00" }
+  ],
+  "tags": [
+    { "race": "DEMO", "bibSet": "8801", "code": "125", "chip": "CHIP-A125" },
+    { "race": "DEMO", "bibSet": "8802", "code": "125", "chip": "CHIP-B125" },
+    { "race": "DEMO", "bibSet": "8801", "code": "0125", "chip": "CHIP-A0125" },
+    { "race": "DEMO", "bibSet": "8801", "code": "0314", "chip": "CHIP-A0314" },
+    { "race": "DEMO", "code": "TEAM-0098", "chip": "CHIP-TEAM-0098" }
+  ]
+}

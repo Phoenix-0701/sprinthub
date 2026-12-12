@@ -27,7 +27,9 @@ import {
   ApiExcludeController,
   ApiOkResponse,
   ApiCreatedResponse,
+  ApiConflictResponse,
 } from '@nestjs/swagger';
+import { ErrorResponseDto } from '../common/http/error-response.dto.js';
 import { resultResponses } from './results.responses.js';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
@@ -114,7 +116,11 @@ export class ResultsController {
       'Trang kết quả cần xác minh cùng bằng chứng tính giờ và các trạm chưa đồng bộ.',
     schema: resultResponses.anomalies,
   })
-  @ApiOperation({ summary: 'API-66 · Danh sách bất thường' })
+  @ApiOperation({
+    summary: 'API-66 · Danh sách bất thường',
+    description:
+      'tramChuaDongBo gồm cả trạm bridge thiếu xác nhận cho đúng mốc đóng cự ly hoặc vừa nhận thêm lượt gốc và cần đối soát lại.',
+  })
   anomalies(
     @Req() r: AuthRequest,
     @Param('maCuLy') id: string,
@@ -165,7 +171,16 @@ export class ResultsController {
     description: 'Mã phiên bản và trạng thái FINAL sau khi BTC chốt bảng.',
     schema: resultResponses.finalized,
   })
-  @ApiOperation({ summary: 'API-70 · Chốt bảng' })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description:
+      'INCOMPLETE_STATION_SYNC nếu còn trạm thiếu xác nhận đồng bộ khi chốt thường. Bảng cần được xác minh và cự ly đã đóng.',
+  })
+  @ApiOperation({
+    summary: 'API-70 · Chốt bảng',
+    description:
+      'Chốt thường yêu cầu trạm bridge đối soát đúng lần đóng, kể cả lượt gốc đến sau lần xác nhận trước. Chốt bất chấp cần lý do.',
+  })
   @HttpCode(200)
   finalize(
     @Req() r: AuthRequest,

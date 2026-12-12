@@ -1,3 +1,4 @@
+import { Type } from 'class-transformer';
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -8,6 +9,9 @@ import {
   Min,
   Max,
   IsBoolean,
+  IsNumber,
+  ValidateNested,
+  IsObject,
   IsIn,
   IsArray,
   ArrayMaxSize,
@@ -46,7 +50,60 @@ const counter = () =>
 export class DashboardQuery {
   @ApiPropertyOptional() @optional() @IsString() @Matches(/\S/) maCuLy?: string;
 }
+export class DecoderObservation {
+  @ApiProperty() @IsBoolean() tcpConnected!: boolean;
+  @instant() observedAt!: string;
+  @ApiProperty({ enum: ['TEST', 'OPERATION', 'UNKNOWN'] })
+  @IsIn(['TEST', 'OPERATION', 'UNKNOWN'])
+  mode!: string;
+  @ApiProperty() @IsBoolean() readerHealthy!: boolean;
+  @ApiProperty() @IsBoolean() clockRunning!: boolean;
+  @ApiProperty({ enum: ['MANUAL', 'GPS', 'GPS_ESTIMATED', 'UNKNOWN'] })
+  @IsIn(['MANUAL', 'GPS', 'GPS_ESTIMATED', 'UNKNOWN'])
+  timeSource!: string;
+  @ApiProperty({ enum: ['CALENDAR', 'RELATIVE', 'UNKNOWN'] })
+  @IsIn(['CALENDAR', 'RELATIVE', 'UNKNOWN'])
+  clockBasis!: string;
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Đồng hồ GETTIME của decoder so với điểm giữa trên bridge (decoder − bridge), mili giây.',
+  })
+  @ValidateIf((_o, v) => v != null)
+  @IsNumber()
+  offsetMs?: number | null;
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Độ bất định của phép đo TCP, mili giây.',
+  })
+  @ValidateIf((_o, v) => v != null)
+  @IsNumber()
+  @Min(0)
+  uncertaintyMs?: number | null;
+}
 export class HeartbeatInput {
+  @ApiPropertyOptional({
+    type: () => DecoderObservation,
+    description:
+      'Phép đo tại đúng hộp của trạm bridge. Thiếu phép đo sẽ chặn xuất phát.',
+  })
+  @optional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => DecoderObservation)
+  decoder?: DecoderObservation;
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'Mốc timingClosedAt đã đối soát qua đọc lại thiết bị và ACK của SprintHub.',
+  })
+  @ValidateIf((_o, v) => v != null)
+  @date()
+  reconciledForCloseAt?: string | null;
   @text() maDauDoc!: string;
   @instant() t1ClientSendTime!: string;
   @prev() prevT1?: string;

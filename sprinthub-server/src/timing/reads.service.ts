@@ -20,8 +20,13 @@ import {
   type ImportInput,
 } from './timing.dto.js';
 import { lockedBoard, recalculate } from './results.js';
-import { staffScope } from './access.js';
+import { requireBridgeReader, staffScope } from './access.js';
 
+type ReadCheckpoint = Pick<
+  Checkpoint,
+  'id' | 'distanceId' | 'bridgeReaderId' | 'debounceWindowSeconds'
+>;
+type ChunkChanges = { inserted: boolean; affected: Set<string> };
 type Item = {
   maLuotDoc: string | null;
   status: 'ACCEPTED' | 'DUPLICATE' | 'REJECTED' | 'CONFLICT_PAYLOAD';
@@ -69,13 +74,13 @@ async function sameEvent(
 }
 async function accept(
   tx: Tx,
-  p: Checkpoint,
+  p: ReadCheckpoint,
   reader: string,
   row: ReadFields,
   source: ScanSyncSource,
   closed: Date | null,
   sealed: boolean,
-  affected: Set<string>,
+  changes: ChunkChanges,
 ): Promise<Item> {
   const code = row.maLuotDoc,
     where = { scanCode: code },
@@ -138,6 +143,9 @@ async function accept(
       p.id,
       reader,
     );
+  // A newly persisted passing can be debounced or kept as evidence only.
+  // A retry of the same scanCode has already returned above.
+  changes.inserted = true;
   if (sealed) {
     await tx.auditLog.create({
       data: {
@@ -154,7 +162,7 @@ async function accept(
     return reject(code, lockedBoard);
   }
   if (evidenceOnly) {
-    affected.add(o.id);
+    changes.affected.add(o.id);
     return {
       maLuotDoc: code,
       status: 'ACCEPTED',
@@ -224,7 +232,7 @@ async function accept(
       create: { ...pair, ...selected },
       update: selected,
     });
-    affected.add(o.id);
+    changes.affected.add(o.id);
   }
   const bounced = code !== first.scanCode && at <= end;
   return {
@@ -306,21 +314,29 @@ export class ReadsService {
     imported?: { user: string; reason: string },
   ) {
     return transact(this.db, async (tx) => {
-      const p = await tx.checkpoint.findUnique({
+      const ref = await tx.checkpoint.findUnique({
         where: { id },
-        include: { distance: { select: { raceId: true } } },
+        select: { distanceId: true, distance: { select: { raceId: true } } },
       });
+      if (!ref) return absent();
+      if (imported) await owner(tx, imported.user, ref.distance.raceId);
+      const distance = await lockDistance(tx, ref.distanceId);
+      // Lock in the same order as heartbeat. A reader cannot be reassigned
+      // between validation and persistence of this chunk.
+      const [p] = await tx.$queryRaw<ReadCheckpoint[]>`
+        SELECT id, distance_id AS "distanceId", bridge_reader_id AS "bridgeReaderId",
+               debounce_window_seconds AS "debounceWindowSeconds"
+        FROM checkpoints WHERE id = ${id} AND distance_id = ${distance.id} FOR SHARE`;
       if (!p) return absent();
-      if (imported) await owner(tx, imported.user, p.distance.raceId);
-      const distance = await lockDistance(tx, p.distanceId);
+      if (!imported) requireBridgeReader(p.bridgeReaderId, reader);
       const board = await tx.leaderboardVersion.findFirst({
         where: { distanceId: distance.id },
         orderBy: { versionNumber: 'desc' },
         select: { status: true },
       });
       const sealed = board?.status === 'FINAL' || board?.status === 'PUBLISHED';
-      const affected = new Set<string>(),
-        items: Item[] = [];
+      const changes: ChunkChanges = { inserted: false, affected: new Set() };
+      const items: Item[] = [];
       for (const raw of rows) {
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
           items.push(reject(null, 'INVALID_READ'));
@@ -351,11 +367,27 @@ export class ReadsService {
             source,
             distance.timingClosedAt,
             sealed,
-            affected,
+            changes,
           ),
         );
       }
-      if (affected.size) await recalculate(tx, distance.id, [...affected]);
+      if (
+        changes.inserted &&
+        !imported &&
+        distance.timingClosedAt &&
+        p.bridgeReaderId !== null
+      ) {
+        await tx.stationHeartbeat.updateMany({
+          where: {
+            checkpointId: id,
+            readerId: reader,
+            reconciledForCloseAt: { not: null },
+          },
+          data: { reconciledForCloseAt: null },
+        });
+      }
+      if (changes.affected.size)
+        await recalculate(tx, distance.id, [...changes.affected]);
       if (imported)
         await tx.auditLog.create({
           data: {

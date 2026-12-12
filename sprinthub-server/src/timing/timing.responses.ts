@@ -11,6 +11,27 @@ import {
 } from '../common/http/response-schema.js';
 
 const readerFields = {
+  decoder: nullable(
+    objectSchema(
+      {
+        tcpConnected: booleanValue,
+        observedAt: timestamp,
+        mode: values('TEST', 'OPERATION', 'UNKNOWN'),
+        readerHealthy: booleanValue,
+        clockRunning: booleanValue,
+        timeSource: values('MANUAL', 'GPS', 'GPS_ESTIMATED', 'UNKNOWN'),
+        clockBasis: values('CALENDAR', 'RELATIVE', 'UNKNOWN'),
+      },
+      { offsetMs: nullable(numeric), uncertaintyMs: nullable(numeric) },
+    ),
+  ),
+  decoderOffsetMs: nullable(numeric),
+  decoderUncertaintyMs: nullable(numeric),
+  decoderSyncStatus: nullable(
+    values('CLOCK_OUT_OF_SYNC', 'CLOCK_DRIFT_WARNING', 'SYNC_OK'),
+  ),
+  readinessReason: nullable(textValue),
+  reconciledForCloseAt: nullable(timestamp),
   maDauDoc: textValue,
   clockOffsetMs: nullable(numeric),
   absClockOffsetMs: nullable(numeric),
@@ -72,6 +93,7 @@ export const timingResponses = {
   }),
   heartbeat: objectSchema({
     ...readerFields,
+    timingClosedAt: nullable(timestamp),
     heartbeatTtlSeconds: integer,
     maTram: textValue,
     t2ServerReceiveTime: timestamp,

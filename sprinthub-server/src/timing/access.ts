@@ -51,6 +51,16 @@ export function stationScope(bound: string | undefined, id: string) {
       message: 'Khóa thiết bị thuộc trạm khác.',
     });
 }
+export function requireBridgeReader(
+  configured: string | null,
+  authenticatedReader: string | undefined,
+) {
+  if (configured !== null && configured !== authenticatedReader)
+    throw new ForbiddenException({
+      code: 'BRIDGE_READER_REQUIRED',
+      message: 'Trạm cần khóa thiết bị và đúng mã hộp đã cấu hình.',
+    });
+}
 export async function staffScope(
   tx: Tx,
   user: string,

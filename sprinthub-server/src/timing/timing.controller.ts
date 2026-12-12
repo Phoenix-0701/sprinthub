@@ -26,7 +26,9 @@ import {
   ApiHeader,
   ApiOkResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
 } from '@nestjs/swagger';
+import { ErrorResponseDto } from '../common/http/error-response.dto.js';
 import { timingResponses } from './timing.responses.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -59,8 +61,18 @@ import {
 } from './timing.dto.js';
 const member = () =>
   applyDecorators(UseGuards(AccessTokenGuard), ApiBearerAuth());
+const readerForbidden = () =>
+  ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description:
+      'CHECKPOINT_SCOPE_MISMATCH khi khóa thuộc trạm khác. BRIDGE_READER_REQUIRED khi maDauDoc khác mã hộp đã gán cho trạm bridge.',
+  });
 const bridge = () =>
-  applyDecorators(UseGuards(StationKeyGuard), ApiSecurity('stationKey'));
+  applyDecorators(
+    UseGuards(StationKeyGuard),
+    ApiSecurity('stationKey'),
+    readerForbidden(),
+  );
 @ApiTags('Điều hành & RFID')
 @Controller()
 export class TimingController {
@@ -77,7 +89,11 @@ export class TimingController {
       'Tình hình cự ly, wave, trạm và trạng thái đồng bộ của từng đầu đọc.',
     schema: timingResponses.dashboard,
   })
-  @ApiOperation({ summary: 'API-56 · Dashboard điều hành' })
+  @ApiOperation({
+    summary: 'API-56 · Dashboard điều hành',
+    description:
+      'dauDoc trả tình trạng decoder, hai phép đo đồng hồ và lý do chưa sẵn sàng. Sau khi đóng cự ly, allDataSynced của trạm bridge trở lại false khi có lượt mới và chờ đối soát lại.',
+  })
   dashboard(
     @Req() req: AuthRequest,
     @Param('maGiai') id: string,
@@ -90,12 +106,17 @@ export class TimingController {
   @UseGuards(HeartbeatGuard)
   @ApiBearerAuth()
   @ApiSecurity('stationKey')
+  @readerForbidden()
   @ApiOkResponse({
     description:
       'Thời gian máy chủ và kết quả đánh giá heartbeat, độ lệch đồng hồ và bộ đệm.',
     schema: timingResponses.heartbeat,
   })
-  @ApiOperation({ summary: 'API-57 · Nhịp trạm và độ lệch đồng hồ' })
+  @ApiOperation({
+    summary: 'API-57 · Nhịp trạm và độ lệch đồng hồ',
+    description:
+      'Trạm bridge dùng khóa trạm và đúng mã hộp. Dùng JWT của nhân sự trực trạm thay khóa ở trạm bridge sẽ nhận 403 BRIDGE_READER_REQUIRED. Bridge đọc lại hộp sau khi nhận timingClosedAt rồi gửi reconciledForCloseAt. Server chỉ xác nhận khi ACK liên tiếp đã bao phủ các lượt RFID đã lưu của hộp tại trạm. Trạm chưa gán hộp hỗ trợ JWT theo phân công.',
+  })
   heartbeat(
     @Req() req: TimingRequest,
     @Param('maTram') id: string,
@@ -106,7 +127,7 @@ export class TimingController {
     return transact(this.db, async (tx) => {
       if (req.stationId) stationScope(req.stationId, id);
       else await staffScope(tx, req.auth.userId, id, false);
-      return recordHeartbeat(tx, id, d, received);
+      return recordHeartbeat(tx, id, d, received, !!req.stationId);
     });
   }
   @Post('operator/waves/:maWave/gun-start')
@@ -122,7 +143,11 @@ export class TimingController {
       'Giờ súng của wave. alreadyStarted cho biết wave đã xuất phát trước yêu cầu này.',
     schema: timingResponses.gunStart,
   })
-  @ApiOperation({ summary: 'API-58 · Xuất phát wave' })
+  @ApiOperation({
+    summary: 'API-58 · Xuất phát wave',
+    description:
+      'Trạm bridge cần heartbeat mới, decoder hoạt động và đồng hồ đạt ngưỡng cả hai đường truyền. Lỗi 409 STATIONS_NOT_READY_FOR_START hoặc STATION_CLOCK_OUT_OF_SYNC.',
+  })
   gun(
     @Req() req: AuthRequest,
     @Param('maWave') id: string,
@@ -175,7 +200,11 @@ export class TimingController {
       'Kết quả tiếp nhận một lượt đọc. Lượt đọc trùng được trả về với trạng thái DUPLICATE.',
     schema: timingResponses.liveRead,
   })
-  @ApiOperation({ summary: 'API-61 · Lượt đọc trực tiếp' })
+  @ApiOperation({
+    summary: 'API-61 · Lượt đọc trực tiếp',
+    description:
+      'Trạm bridge yêu cầu đúng maDauDoc. Ghi thêm lượt gốc sau khi đã đối soát sẽ hủy xác nhận của trạm, kể cả khi lọc dội. Gửi lại cùng lượt đã ghi giữ nguyên xác nhận.',
+  })
   async live(@Req() req: TimingRequest, @Body() d: LiveRead) {
     stationScope(req.stationId, d.maTram);
     const row = {
@@ -203,7 +232,11 @@ export class TimingController {
     description: 'Kết quả xử lý riêng từng lượt đọc trong lô đồng bộ của trạm.',
     schema: timingResponses.readBatch,
   })
-  @ApiOperation({ summary: 'API-62 · Đồng bộ bộ đệm trạm' })
+  @ApiOperation({
+    summary: 'API-62 · Đồng bộ bộ đệm trạm',
+    description:
+      'Trạm bridge từ chối cả lô nếu maDauDoc sai. Lượt gốc mới yêu cầu đối soát lại sau đóng. Gửi lại cùng mã và nội dung giữ nguyên xác nhận.',
+  })
   batch(@Req() req: TimingRequest, @Body() d: BatchInput) {
     stationScope(req.stationId, d.maTram);
     return this.reads.ingest(

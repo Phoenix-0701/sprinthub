@@ -1,46 +1,46 @@
 import { BadRequestException } from '@nestjs/common';
-import type { StationHeartbeat } from '@prisma/client';
+import { Prisma, type Checkpoint } from '@prisma/client';
 import type { Tx } from '../auth/auth.database.js';
 import { absent, conflict } from '../registrations/transactions.js';
 import type { HeartbeatInput } from './timing.dto.js';
-export const ttlMs = 60000;
-export function syncStatus(offset: number | null) {
-  if (offset === null || Math.abs(offset) > 2000) return 'CLOCK_OUT_OF_SYNC';
-  return Math.abs(offset) > 500 ? 'CLOCK_DRIFT_WARNING' : 'SYNC_OK';
-}
-export function heartbeatView(
-  h: StationHeartbeat,
-  now: Date,
-  closed: Date | null,
+import { requireBridgeReader } from './access.js';
+import { heartbeatView, ttlMs } from './decoder-health.js';
+export { heartbeatView, ttlMs, syncStatus } from './decoder-health.js';
+
+// Only reads delivered by the assigned bridge share its sequence space.
+// A backup import or a former reader can use unrelated sequence numbers.
+export async function storedBridgeSequences(
+  db: Pick<Tx, 'rawChipRead'>,
+  stations: Pick<Checkpoint, 'id' | 'bridgeReaderId'>[],
 ) {
-  const fresh = +now - +h.receivedAt < ttlMs,
-    synced = h.pendingBufferCount === 0 && h.lastCapturedSeq === h.lastAckedSeq;
-  return {
-    maDauDoc: h.readerId,
-    clockOffsetMs: h.clockOffsetMs,
-    absClockOffsetMs:
-      h.clockOffsetMs === null ? null : Math.abs(h.clockOffsetMs),
-    roundTripDelayMs: h.roundTripDelayMs,
-    syncStatus: syncStatus(h.clockOffsetMs),
-    isReady: h.isReady && fresh,
-    isReadyEffective:
-      h.isReady &&
-      fresh &&
-      h.clockOffsetMs !== null &&
-      Math.abs(h.clockOffsetMs) <= 2000,
-    heartbeatExpiresAt: new Date(+h.receivedAt + ttlMs),
-    pendingBufferCount: h.pendingBufferCount,
-    lastCapturedSeq: h.lastCapturedSeq,
-    lastAckedSeq: h.lastAckedSeq,
-    bufferDrained: synced,
-    allDataSynced: !!closed && h.receivedAt >= closed && synced,
-  };
+  const assigned = new Map(
+    stations
+      .filter((s) => s.bridgeReaderId !== null)
+      .map((s) => [s.id, s.bridgeReaderId]),
+  );
+  const high = new Map<string, number>();
+  if (!assigned.size) return high;
+  const rows = await db.rawChipRead.groupBy({
+    by: ['checkpointId', 'readerId'],
+    where: {
+      checkpointId: { in: [...assigned.keys()] },
+      syncSource: { in: ['RFID_READER_LIVE', 'RFID_READER_OFFLINE_SYNC'] },
+    },
+    _max: { seqNo: true },
+  });
+  for (const row of rows) {
+    if (assigned.get(row.checkpointId) === row.readerId)
+      high.set(row.checkpointId, row._max.seqNo ?? 0);
+  }
+  return high;
 }
+
 export async function recordHeartbeat(
   tx: Tx,
   id: string,
   d: HeartbeatInput,
   received: Date,
+  stationAuthenticated: boolean,
 ) {
   const rows = await tx.$queryRaw<
     { id: string }[]
@@ -48,8 +48,17 @@ export async function recordHeartbeat(
   if (!rows.length) return absent();
   const station = await tx.checkpoint.findUniqueOrThrow({
     where: { id },
-    select: { distance: { select: { timingClosedAt: true } } },
+    select: {
+      id: true,
+      bridgeReaderId: true,
+      distance: { select: { timingClosedAt: true } },
+    },
   });
+  const bridge = station.bridgeReaderId !== null;
+  requireBridgeReader(
+    station.bridgeReaderId,
+    stationAuthenticated ? d.maDauDoc : undefined,
+  );
   const where = {
     checkpointId_readerId: { checkpointId: id, readerId: d.maDauDoc },
   };
@@ -83,8 +92,56 @@ export async function recordHeartbeat(
     offset = (b - a + (c - e)) / 2;
     delay = Math.max(0, e - a - (c - b));
   }
+  const closed = station.distance.timingClosedAt;
+  const confirmedAt = d.reconciledForCloseAt
+    ? Date.parse(d.reconciledForCloseAt)
+    : null;
+  const sameProof =
+    !!d.decoder &&
+    (!d.decoder.tcpConnected || d.decoder.mode === 'TEST') &&
+    !!closed &&
+    old?.reconciledForCloseAt?.getTime() === +closed &&
+    old.lastCapturedSeq === d.lastCapturedSeq;
+  const checkedAfterClose =
+    !!d.decoder?.tcpConnected &&
+    d.decoder.mode === 'TEST' &&
+    !!old &&
+    !!closed &&
+    old.receivedAt >= closed &&
+    d.prevT4ClientReceiveTime !== undefined &&
+    Date.parse(d.decoder.observedAt) >= Date.parse(d.prevT4ClientReceiveTime) &&
+    Date.parse(d.decoder.observedAt) <= +t1 &&
+    +t1 - Date.parse(d.decoder.observedAt) < ttlMs;
+  const claimsComplete =
+    bridge &&
+    !!closed &&
+    confirmedAt === +closed &&
+    d.pendingBufferCount === 0 &&
+    d.lastCapturedSeq === d.lastAckedSeq &&
+    (checkedAfterClose || sameProof);
+  // The distance lock orders this check against new reads and finalization.
+  // A delayed heartbeat must not restore a proof invalidated by a later seqNo.
+  const storedSeq = claimsComplete
+    ? ((await storedBridgeSequences(tx, [station])).get(id) ?? 0)
+    : 0;
+  const proof = claimsComplete && d.lastAckedSeq >= storedSeq ? closed : null;
   const sent = new Date(),
     data = {
+      decoderObservation:
+        bridge && d.decoder
+          ? {
+              tcpConnected: d.decoder.tcpConnected,
+              observedAt: d.decoder.observedAt,
+              mode: d.decoder.mode,
+              readerHealthy: d.decoder.readerHealthy,
+              clockRunning: d.decoder.clockRunning,
+              timeSource: d.decoder.timeSource,
+              clockBasis: d.decoder.clockBasis,
+              offsetMs: d.decoder.offsetMs ?? null,
+              uncertaintyMs: d.decoder.uncertaintyMs ?? null,
+            }
+          : Prisma.DbNull,
+      reconciledForCloseAt: proof,
       clientSentAt: t1,
       receivedAt: received,
       transmittedAt: sent,
@@ -104,7 +161,8 @@ export async function recordHeartbeat(
     maTram: id,
     t2ServerReceiveTime: received,
     t3ServerTransmitTime: sent,
-    ...heartbeatView(row, sent, station.distance.timingClosedAt),
+    timingClosedAt: closed,
+    ...heartbeatView(row, sent, closed, station.bridgeReaderId),
     heartbeatTtlSeconds: 60,
   };
 }

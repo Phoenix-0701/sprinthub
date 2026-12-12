@@ -14,7 +14,7 @@ import {
   once,
   transact,
 } from '../registrations/transactions.js';
-import { heartbeatView } from './heartbeat.js';
+import { heartbeatView, storedBridgeSequences } from './heartbeat.js';
 import { editableBoard, recalculate } from './results.js';
 import { queueAnnouncement } from '../reporting/notifications.service.js';
 import type { AdjustInput, CloseInput, GunInput } from './timing.dto.js';
@@ -119,6 +119,10 @@ export class OperatorService {
       },
     });
     if (!race || (maCuLy && !race.distances.length)) return absent();
+    const stored = await storedBridgeSequences(
+      this.db,
+      race.distances.flatMap((d) => (d.timingClosedAt ? d.checkpoints : [])),
+    );
     const now = new Date();
     return {
       maGiai: id,
@@ -141,7 +145,13 @@ export class OperatorService {
         })),
         tram: d.checkpoints.map((p) => {
           const readers = p.heartbeats.map((h) =>
-            heartbeatView(h, now, d.timingClosedAt),
+            heartbeatView(
+              h,
+              now,
+              d.timingClosedAt,
+              p.bridgeReaderId,
+              stored.get(p.id),
+            ),
           );
           return {
             maTram: p.id,
@@ -205,7 +215,9 @@ export class OperatorService {
             required.some(
               (p) =>
                 !p.heartbeats.length ||
-                p.heartbeats.some((h) => !heartbeatView(h, now, null).isReady),
+                p.heartbeats.some(
+                  (h) => !heartbeatView(h, now, null, p.bridgeReaderId).isReady,
+                ),
             )
           )
             conflict(
@@ -216,7 +228,8 @@ export class OperatorService {
             required.some((p) =>
               p.heartbeats.some(
                 (h) =>
-                  h.clockOffsetMs === null || Math.abs(h.clockOffsetMs) > 2000,
+                  !heartbeatView(h, now, null, p.bridgeReaderId)
+                    .isReadyEffective,
               ),
             )
           )

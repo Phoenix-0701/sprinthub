@@ -121,3 +121,13 @@ npm run start:prod
 - Mặc định, **email** thử được ghi vào `.local-mail/`. Để gửi thật, đặt `MAIL_MODE=brevo`, điền `BREVO_API_KEY` và địa chỉ người gửi đã xác minh vào `MAIL_FROM_EMAIL`.
 - Để thử **thanh toán** qua VNPAY Sandbox, cấu hình `VNP_TMN_CODE`, `VNP_HASH_SECRET` và `VNP_RETURN_URL` của môi trường thử.
 - Trong **Git**, hai README và `.env.example` được phép đưa lên repo. Thư mục `docs/`, `.local-mail/`, các tệp `.env`, `.env.local` và tài liệu làm việc được giữ tại máy. Các script, Prisma schema và migration SQL nằm trong mã nguồn dùng chung.
+
+## 7. Demo RFID trên một laptop
+
+Dùng Node.js 24 và chuẩn bị thư viện bằng `npm ci --include=dev` trong `sprinthub-server`. Chạy thử một lần khi còn Internet để chuẩn bị Prisma trên máy. Từ **thư mục gốc của repo** chạy:
+
+```powershell
+npm --prefix sprinthub-server run demo:rfid
+```
+
+Lệnh tạo một giải mới trong PostgreSQL nhúng (PGlite), mở NestJS và ba decoder trên localhost. Terminal in URL thảm, Swagger và đường dẫn `ket-qua.html`. Nhấn Enter tại từng mốc, dùng F5 ở trang kết quả. Để kiểm tra tự động, thêm `-- --auto`. Để sử dụng PostgreSQL native đã cài, thêm `-- --pg-bin "đường dẫn tới thư mục bin của PostgreSQL"`. Mỗi lần chạy giữ một thư mục riêng dưới `sprinthub-rfid/.local-data/rehearsals/`.

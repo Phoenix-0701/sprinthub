@@ -480,24 +480,27 @@ model StationCredential {
 }
 
 model StationHeartbeat {
-  checkpointId       String     @map("checkpoint_id")
-  readerId           String     @map("reader_id")
-  clientSentAt       DateTime   @map("client_sent_at")
-  receivedAt         DateTime   @map("received_at")
-  transmittedAt      DateTime   @map("transmitted_at")
-  isReady            Boolean    @map("is_ready")
-  clockOffsetMs      Float?     @map("clock_offset_ms")
-  roundTripDelayMs   Float?     @map("round_trip_delay_ms")
-  pendingBufferCount Int        @map("pending_buffer_count")
-  lastCapturedSeq    Int        @map("last_captured_seq")
-  lastAckedSeq       Int        @map("last_acked_seq")
-  checkpoint         Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  checkpointId         String     @map("checkpoint_id")
+  readerId             String     @map("reader_id")
+  decoderObservation   Json?      @map("decoder_observation")
+  reconciledForCloseAt DateTime?  @map("reconciled_for_close_at")
+  clientSentAt         DateTime   @map("client_sent_at")
+  receivedAt           DateTime   @map("received_at")
+  transmittedAt        DateTime   @map("transmitted_at")
+  isReady              Boolean    @map("is_ready")
+  clockOffsetMs        Float?     @map("clock_offset_ms")
+  roundTripDelayMs     Float?     @map("round_trip_delay_ms")
+  pendingBufferCount   Int        @map("pending_buffer_count")
+  lastCapturedSeq      Int        @map("last_captured_seq")
+  lastAckedSeq         Int        @map("last_acked_seq")
+  checkpoint           Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
 
   @@id([checkpointId, readerId])
   @@map("station_heartbeats")
 }
 
 model Checkpoint {
+  bridgeReaderId        String?            @map("bridge_reader_id")
   credential            StationCredential?
   heartbeats            StationHeartbeat[]
   latitude              Float?

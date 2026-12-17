@@ -10,18 +10,29 @@ import { api } from "@/lib/api";
 import { fmtDate, fmtNumber } from "@/lib/format";
 import { STATUS_LOOK, useMyRaces, useOrgRace, type OrgRaceDetail, type Page } from "@/lib/organizer";
 import { sx } from "@/lib/sx";
+import PtcmHome from "@/components/PtcmHome";
+import { useAccess } from "@/lib/ops";
 
 type Stats = { totals: { registered: number; approved: number; pending: number; paid: number; kitCollected: number; started: number; finished: number; needsVerification: number } };
 
 export default function Overview() {
   const { maGiai } = useParams<{ maGiai: string }>();
-  const race = useOrgRace(maGiai);
+  const acc = useAccess(maGiai);
   return (
     <AdminShell maGiai={maGiai} active="home">
+      {acc?.role === "ptcm" ? <PtcmHome maGiai={maGiai} /> : acc?.role === "org" ? <OrgOverview maGiai={maGiai} /> : null}
+    </AdminShell>
+  );
+}
+
+function OrgOverview({ maGiai }: { maGiai: string }) {
+  const race = useOrgRace(maGiai);
+  return (
+    <>
       {race.isPending && <RowSkeleton n={3} />}
       {race.isError && <ErrorState error={race.error} onRetry={() => race.refetch()} />}
       {race.data && <Body r={race.data} />}
-    </AdminShell>
+    </>
   );
 }
 

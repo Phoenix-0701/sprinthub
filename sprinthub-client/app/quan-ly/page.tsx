@@ -24,6 +24,12 @@ export default function Page() {
   const races = useMyRaces(!!s?.user.roles.includes("ORGANIZER"));
   const list = races.data?.items;
 
+  // Phụ trách chuyên môn: vào giải được phân công.
+  const ptcm = s && !s.user.roles.includes("ORGANIZER") ? s.assignedRaces?.find((a) => a.chucDanh === "PTCM") : undefined;
+  useEffect(() => {
+    if (ptcm) router.replace(`/quan-ly/giai/${ptcm.maGiai}`);
+  }, [ptcm, router]);
+
   useEffect(() => {
     if (!list?.length) return;
     const last = lastRace();

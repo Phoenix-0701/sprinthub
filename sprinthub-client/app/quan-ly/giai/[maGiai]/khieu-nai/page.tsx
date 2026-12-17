@@ -1,0 +1,204 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useQueries } from "@tanstack/react-query";
+import { useState } from "react";
+import AdminShell, { H1, H2, area, btnD, btnL, btnO, lbl, tag } from "@/components/AdminShell";
+import { ChangeFields, changeReady, fromChange, toThayDoi } from "@/components/ChangeFields";
+import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
+import { api } from "@/lib/api";
+import {
+  CORRECTION_LABEL, DISPUTE_ACTION_LABEL, DISPUTE_LOOK, stamp, useAccess, useDispute, useOpsRace, useRoster, useRun,
+  type Access, type Change, type CorrectionAction, type DisputeItem,
+} from "@/lib/ops";
+import type { Distance } from "@/lib/races";
+import { mx, sx } from "@/lib/sx";
+
+const GROUPS = [
+  ["open", "Cần xử lý", ["DISPUTE_OPEN", "OPEN", "IN_REVIEW"]],
+  ["wait", "Đang chờ", ["NEED_INFO", "PENDING_CORRECTION"]],
+  ["done", "Đã đóng", ["ACCEPTED", "REJECTED", "EXPIRED_CLOSED"]],
+] as const;
+type Group = (typeof GROUPS)[number][0];
+
+export default function Page() {
+  const { maGiai } = useParams<{ maGiai: string }>();
+  const acc = useAccess(maGiai);
+  const race = useOpsRace(maGiai, acc?.role);
+  return (
+    <AdminShell maGiai={maGiai} active="disp">
+      <h1 style={H1}>Khiếu nại</h1>
+      {race.isPending && <RowSkeleton n={3} />}
+      {race.isError && <ErrorState error={race.error} onRetry={() => race.refetch()} />}
+      {acc && race.data && <Disputes maGiai={maGiai} acc={acc} dists={race.data.cuLy} />}
+    </AdminShell>
+  );
+}
+
+type Row = DisputeItem & { d: Distance };
+
+function Disputes({ maGiai, acc, dists }: { maGiai: string; acc: Access; dists: Distance[] }) {
+  // API-74 lọc theo từng cự ly để biết khiếu nại thuộc cự ly nào (danh sách không trả cự ly).
+  const qs = useQueries({
+    queries: dists.map((d) => ({
+      queryKey: ["disputes", maGiai, d.maCuLy],
+      queryFn: ({ signal }: { signal: AbortSignal }) => api<{ items: DisputeItem[] }>("/disputes", { query: { maGiai, maCuLy: d.maCuLy, limit: 100 }, signal }),
+    })),
+  });
+  const [group, setGroup] = useState<Group>("open");
+  const [dist, setDist] = useState("");
+  const [sel, setSel] = useState<string>();
+  const all: Row[] = qs.flatMap((q, i) => (q.data?.items ?? []).map((k) => ({ ...k, d: dists[i] }))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const inGroup = (k: Row, g: Group) => (GROUPS.find((x) => x[0] === g)![2] as readonly string[]).includes(k.ttXuLy);
+  const shown = all.filter((k) => inGroup(k, group) && (!dist || k.d.maCuLy === dist));
+  const cur = all.find((k) => k.maKhieuNai === sel) ?? shown[0];
+  const err = qs.find((q) => q.isError);
+  return (
+    <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin-top:18px;align-items:start")}>
+      <section aria-label="Danh sách khiếu nại" style={sx("background:#fff;border:1px solid #DCE3EC;padding:16px;min-width:0")}>
+        <div role="group" aria-label="Lọc theo trạng thái" style={sx("display:flex;flex-wrap:wrap;gap:6px")}>
+          {GROUPS.map(([g, label]) => {
+            const on = g === group;
+            return (
+              <button key={g} type="button" aria-pressed={on} onClick={() => { setGroup(g); setSel(undefined); }}
+                style={sx(`min-height:40px;padding:0 12px;background:${on ? "#0F1A36" : "#fff"};color:${on ? "#fff" : "#0F1A36"};border:1.5px solid #0F1A36;border-radius:0;font:inherit;font-weight:700;cursor:pointer`)}>
+                {label} ({all.filter((k) => inGroup(k, g)).length})
+              </button>
+            );
+          })}
+        </div>
+        {dists.length > 1 && (
+          <select aria-label="Lọc theo cự ly" value={dist} onChange={(e) => { setDist(e.target.value); setSel(undefined); }} style={sx("margin-top:10px;width:100%;height:40px;padding:0 10px;border:1px solid #8391A8;border-radius:0;font:inherit;background:#fff")}>
+            <option value="">Tất cả cự ly</option>
+            {dists.map((d) => <option key={d.maCuLy} value={d.maCuLy}>{d.tenCuLy}</option>)}
+          </select>
+        )}
+        {err && <div style={sx("margin-top:10px")}><ErrorState error={err.error} onRetry={() => err.refetch()} /></div>}
+        {qs.some((q) => q.isPending) ? <RowSkeleton n={3} /> : shown.length === 0 ? (
+          <p style={sx("margin:14px 0 0;color:#56617A")}>Không có khiếu nại nào ở mục này.</p>
+        ) : (
+          <ul style={sx("list-style:none;margin:12px 0 0;padding:0")}>
+            {shown.map((k) => {
+              const on = k === cur;
+              const lk = DISPUTE_LOOK[k.ttXuLy] ?? [k.ttXuLy, "#EEF2F7", "#3A4663"];
+              return (
+                <li key={k.maKhieuNai}>
+                  <button type="button" aria-current={on || undefined} onClick={() => setSel(k.maKhieuNai)}
+                    style={sx(`display:block;width:100%;text-align:left;padding:12px;margin-top:6px;background:${on ? "#0F1A36" : "#fff"};color:${on ? "#fff" : "#0F1A36"};border:1px solid ${on ? "#0F1A36" : "#DCE3EC"};border-radius:0;font:inherit;cursor:pointer`)}>
+                    <span style={sx("display:flex;justify-content:space-between;gap:8px;align-items:flex-start")}>
+                      <span style={sx("font-weight:700")}>{k.loaiKhieuNai}</span>
+                      <span style={tag(lk[1], lk[2])}>{lk[0]}</span>
+                    </span>
+                    <span style={sx("display:block;font-size:13px;margin-top:4px;opacity:.85")}>{k.d.tenCuLy} · gửi {stamp(k.createdAt)} · #{k.maKhieuNai.slice(0, 8)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <section aria-label="Chi tiết khiếu nại" style={sx("background:#fff;border:1px solid #DCE3EC;padding:18px;min-width:0")}>
+        {cur ? <Detail key={cur.maKhieuNai} row={cur} maGiai={maGiai} acc={acc} pin={() => setSel(cur.maKhieuNai)} /> : <p style={sx("margin:0;color:#56617A")}>Chọn một khiếu nại để xem chi tiết.</p>}
+      </section>
+    </div>
+  );
+}
+
+function Detail({ row, maGiai, acc, pin }: { row: Row; maGiai: string; acc: Access; pin: () => void }) {
+  const org = acc.role === "org";
+  const q = useDispute(row.maKhieuNai);
+  const roster = useRoster(maGiai, row.d.maCuLy, org);
+  const r = useRun([["dispute", row.maKhieuNai], ["disputes", maGiai]]);
+  const [reply, setReply] = useState("");
+  const [propose, setPropose] = useState(false);
+  const [action, setAction] = useState<CorrectionAction>("SUPPLEMENT_STATION_TIME");
+  const [c, setC] = useState<Partial<Change>>({});
+  if (q.isPending) return <RowSkeleton n={3} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const k = q.data;
+  const lk = DISPUTE_LOOK[k.ttXuLy] ?? [k.ttXuLy, "#EEF2F7", "#3A4663"];
+  const canDecide = (org || acc.can("HANDLE_DISPUTE")) && ["DISPUTE_OPEN", "OPEN", "IN_REVIEW"].includes(k.ttXuLy);
+  const proposalOk = !propose || changeReady(action, c);
+  const decide = (quyetDinh: "ACCEPTED" | "REJECTED" | "NEED_INFO") => {
+    pin();
+    return r.run(
+      () => api<{ ttXuLy: string }>(`/operator/disputes/${k.maKhieuNai}/resolve`, {
+        method: "POST",
+        body: {
+          quyetDinh,
+          lyDoQuyetDinh: reply.trim() || "Đã chấp nhận khiếu nại.",
+          ...(k.phienBanHienHanh != null ? { phienBanDaDoiChieu: k.phienBanHienHanh } : {}),
+          ...(quyetDinh === "ACCEPTED" && propose ? { duLieuDeXuatSua: toThayDoi(action, c) } : {}),
+        },
+      }),
+      (x) => `Đã lưu quyết định: ${DISPUTE_LOOK[x.ttXuLy]?.[0] ?? x.ttXuLy}.`,
+    );
+  };
+  return (
+    <div>
+      <div style={sx("display:flex;justify-content:space-between;gap:12px;align-items:flex-start")}>
+        <div>
+          <h2 style={H2}>{k.loaiKhieuNai}</h2>
+          <div style={sx("font-size:14px;color:#56617A")}>{row.d.tenCuLy} · gửi {stamp(row.createdAt)} · về bảng kết quả phiên bản {k.phienBanKhieuNai}{k.phienBanHienHanh && k.phienBanHienHanh !== k.phienBanKhieuNai ? ` (hiện hành: ${k.phienBanHienHanh})` : ""}</div>
+        </div>
+        <span style={tag(lk[1], lk[2])}>{lk[0]}</span>
+      </div>
+      {k.moTa && <p style={sx("margin:12px 0 0;white-space:pre-wrap;max-width:70ch")}>{k.moTa}</p>}
+      <div style={sx("margin-top:12px;padding:12px;background:#F8FAFC;border:1px solid #EEF2F7;font-size:14px")}>
+        <div style={sx("font-weight:700;margin-bottom:4px")}>Minh chứng VĐV gửi</div>
+        {k.tepMinhChungs.length === 0 ? <span style={sx("color:#56617A")}>VĐV chưa đính kèm minh chứng.</span> : (
+          <ul style={sx("margin:0;padding-left:18px")}>
+            {k.tepMinhChungs.map((f, i) => (
+              <li key={i}>{f.signedUrl ? <a href={f.signedUrl} target="_blank" rel="noreferrer">{f.tenTep ?? `Tệp ${i + 1}`}</a> : f.tenTep ?? `Tệp ${i + 1}`} <span style={sx("color:#56617A")}>({stamp(f.uploadedAt)})</span></li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {k.hanBoSung && k.ttXuLy === "NEED_INFO" && <p style={sx("margin:10px 0 0;color:#123F8C;font-weight:600")}>VĐV có hạn bổ sung tới {stamp(k.hanBoSung)}. Quá hạn, khiếu nại tự đóng.</p>}
+      {k.lyDoQuyetDinh && <p style={sx("margin:10px 0 0;padding:10px 12px;background:#F1F5F9;border-left:3px solid #0F1A36")}><strong>Phản hồi đã gửi:</strong> {k.lyDoQuyetDinh}</p>}
+      {k.duLieuDeXuatSua && <p style={sx("margin:8px 0 0;font-size:14px")}><strong>Đề xuất sửa:</strong> {CORRECTION_LABEL[k.duLieuDeXuatSua.action] ?? k.duLieuDeXuatSua.action}</p>}
+      {k.ttXuLy === "PENDING_CORRECTION" && (
+        org ? (
+          <Link href={`/quan-ly/giai/${maGiai}/ket-qua?culy=${row.d.maCuLy}&khieunai=${k.maKhieuNai}`} style={mx(btnO, "margin-top:12px")}>Đến Kết quả để hiệu chỉnh, tạo phiên bản mới</Link>
+        ) : <p style={sx("margin:10px 0 0;color:#7A4E00;font-weight:600")}>Đã chấp nhận, chờ Organizer hiệu chỉnh kết quả.</p>
+      )}
+
+      {canDecide && (
+        <div style={sx("margin-top:16px;padding-top:14px;border-top:1px solid #EEF2F7")}>
+          <label htmlFor="ph" style={lbl}>Phản hồi gửi cho VĐV</label>
+          <textarea id="ph" rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Bắt buộc khi từ chối hoặc yêu cầu bổ sung." style={area()} />
+          <label style={sx("display:flex;gap:8px;align-items:center;margin-top:10px;min-height:40px;font-weight:600;cursor:pointer")}>
+            <input type="checkbox" checked={propose} onChange={(e) => { setPropose(e.target.checked); if (e.target.checked && k.duLieuDeXuatSua) { setAction(k.duLieuDeXuatSua.action); setC(fromChange(k.duLieuDeXuatSua)); } }} style={sx("width:20px;height:20px")} />
+            Kèm đề xuất sửa kết quả khi chấp nhận
+          </label>
+          {propose && (
+            <div style={sx("margin-top:6px;padding:12px;background:#F8FAFC;border:1px solid #EEF2F7")}>
+              <p style={sx("margin:0 0 8px;font-size:13px;color:#7A4E00")}>Organizer phải hiệu chỉnh đúng nội dung này và không đổi được đề xuất sau khi chấp nhận. Dùng Bổ sung mốc cho trạm chưa có mốc, Sửa giờ qua trạm cho trạm đã có mốc.</p>
+              {!org && <p style={sx("margin:0 0 8px;font-size:13px;color:#56617A")}>Danh sách VĐV chỉ Organizer xem được. Bạn vẫn đề xuất được giờ súng của wave.</p>}
+              <ChangeFields d={row.d} roster={roster.data?.items ?? []} action={action} setAction={(x) => { setAction(x); setC({}); }} c={c} set={(key, v) => setC((x) => ({ ...x, [key]: v }))} />
+            </div>
+          )}
+          <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:12px")}>
+            <button type="button" disabled={r.busy || !proposalOk} onClick={() => decide("ACCEPTED")} style={mx(btnO, (r.busy || !proposalOk) && "background:#EEF2F7;color:#56617A;cursor:not-allowed")}>Chấp nhận</button>
+            <button type="button" disabled={r.busy || !reply.trim()} onClick={() => decide("NEED_INFO")} style={mx(btnL, !reply.trim() && "opacity:.45;cursor:not-allowed")}>Yêu cầu bổ sung</button>
+            <button type="button" disabled={r.busy || !reply.trim()} onClick={() => decide("REJECTED")} style={mx(btnD, !reply.trim() && "opacity:.45;cursor:not-allowed")}>Từ chối</button>
+          </div>
+          <p style={sx("margin:10px 0 0;font-size:13px;color:#56617A;max-width:70ch")}>Yêu cầu bổ sung cho VĐV 48 giờ, quá hạn thì khiếu nại tự đóng. Chấp nhận khi bảng đã chốt sẽ chuyển sang Chờ hiệu chỉnh để Organizer tạo phiên bản mới.</p>
+        </div>
+      )}
+      {!canDecide && ["DISPUTE_OPEN", "OPEN", "IN_REVIEW"].includes(k.ttXuLy) && <p style={sx("margin:14px 0 0;color:#56617A")}>Bạn chỉ có quyền xem. Quyết định cần quyền Xử lý khiếu nại.</p>}
+      {r.err && <div style={sx("margin-top:10px")}><Notice>{r.err}</Notice></div>}
+      {r.ok && <div style={sx("margin-top:10px")}><Notice tone="ok">{r.ok}</Notice></div>}
+
+      {k.lichSu.length > 0 && (
+        <details style={sx("margin-top:16px")}>
+          <summary style={sx("cursor:pointer;font-weight:700;min-height:32px")}>Lịch sử xử lý ({k.lichSu.length})</summary>
+          <ol style={sx("margin:6px 0 0;padding-left:18px;font-size:14px;color:#3A4663")}>
+            {k.lichSu.map((h, i) => <li key={h.id ?? i}>{stamp(h.createdAt)} · {DISPUTE_ACTION_LABEL[h.action] ?? h.action.replaceAll("_", " ").toLowerCase()}{h.reason ? `: ${h.reason}` : ""}</li>)}
+          </ol>
+        </details>
+      )}
+    </div>
+  );
+}

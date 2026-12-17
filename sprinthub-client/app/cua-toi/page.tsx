@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
+import { DisputeForm, MyDisputes } from "@/components/RunnerDisputes";
 import { ErrorState, Notice, RowSkeleton, Shell, fieldErr, inputStyle, labelStyle } from "@/components/ui";
 import { api, apiBlob, errorText, saveBlob } from "@/lib/api";
 import { forgotPassword, logout } from "@/lib/auth";
@@ -243,6 +244,10 @@ function Results({ items }: { items: Item[] }) {
   return (
     <div className="fade-up" style={sx("margin-top:4px")}>
       {rows.map(({ it, r }) => <ResultCard key={it.o.maDangKy} it={it} r={r!} />)}
+      <MyDisputes resultName={(id) => {
+        const hit = items.find((it) => it.d?.ketQua.some((k) => k.athleteResult.id === id));
+        return hit ? [hit.race?.tenGiai, distName(hit)].filter(Boolean).join(", ") : undefined;
+      }} />
       <p style={sx("margin:12px 0 0;font-size:13px;color:#56617A;text-wrap:pretty")}>
         Gun Time tính từ súng lệnh, dùng cho hạng chung cuộc. Chip Time tính từ lúc bạn qua thảm Start, dùng cho hạng nhóm tuổi và là thành tích cá nhân của bạn.
       </p>
@@ -256,6 +261,7 @@ function ResultCard({ it, r }: { it: Item; r: RegistrationDetail["ketQua"][numbe
   const updated = r.leaderboardVersion.versionNumber > 1;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [disputing, setDisputing] = useState(false);
   const st = STATUS_LABEL[a.competitionStatus];
   const finishedOk = a.competitionStatus === "FINISHED";
   const cert = a.eCertificate?.validityStatus === "VALID" ? a.eCertificate : null;
@@ -288,9 +294,11 @@ function ResultCard({ it, r }: { it: Item; r: RegistrationDetail["ketQua"][numbe
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:14px;align-items:center")}>
         {cert && <button type="button" onClick={download} disabled={busy} style={btnNavy}>{busy ? "Đang tải..." : "Tải chứng nhận"}</button>}
         <Link href={`/ket-qua?giai=${it.o.maGiai}`} style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid #0F1A36;border-radius:6px;font-weight:700;text-decoration:none")}>Xem bảng xếp hạng</Link>
+        {!disputing && <button type="button" onClick={() => setDisputing(true)} style={sx("min-height:44px;padding:0 6px;background:none;border:none;font:inherit;font-weight:600;color:#0F1A36;text-decoration:underline;cursor:pointer")}>Kết quả chưa đúng? Gửi khiếu nại</button>}
         <span style={sx("color:#56617A;font-size:14px")}>{cert ? "" : "Chứng nhận sẽ có sau khi ban tổ chức tạo."}</span>
       </div>
       {err && <p role="alert" style={fieldErr}>{err}</p>}
+      {disputing && <DisputeForm maKQ={a.id} onClose={() => setDisputing(false)} />}
     </article>
   );
 }

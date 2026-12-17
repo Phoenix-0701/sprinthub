@@ -77,3 +77,8 @@ function theme(s: Record<string, string>) {
     if (!s.fontSize || s.fontSize === "inherit" || /^1[45]px$/.test(s.fontSize)) s.fontSize = "16px";
   }
 }
+
+/** Ghép nhiều khối kiểu: chuỗi CSS hoặc đối tượng đã dựng sẵn. */
+export function mx(...parts: (string | CSSProperties | false | undefined)[]): CSSProperties {
+  return Object.assign({}, ...parts.map((p) => (typeof p === "string" ? sx(p) : p || {})));
+}

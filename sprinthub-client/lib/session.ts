@@ -99,6 +99,11 @@ export function useSession(): Session | null | undefined {
   );
 }
 
+/** Tài khoản được vào khu quản lý giải: Ban tổ chức hoặc Phụ trách chuyên môn. */
+export function canManage(user: Profile | null | undefined): boolean {
+  return !!user && (user.roles.includes("ORGANIZER") || user.roles.includes("TECHNICAL_SPECIALIST"));
+}
+
 export function homeFor(user: Profile | null | undefined): string {
   if (!user) return "/dang-nhap";
   if (user.roles.includes("ORGANIZER")) return "/quan-ly";

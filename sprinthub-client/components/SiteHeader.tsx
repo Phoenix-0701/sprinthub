@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { logout } from "@/lib/auth";
-import { homeFor, useSession } from "@/lib/session";
+import { canManage, homeFor, useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
 import NotifBell from "./NotifBell";
 
@@ -25,6 +25,8 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
   const [q, setQ] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
   const user = s?.user;
+  // "Tổ chức giải" chỉ hiện với tài khoản Ban tổ chức / Phụ trách chuyên môn
+  const nav = canManage(user) ? NAV : NAV.filter((n) => n[0] !== "org");
   const name = user?.hoTen ?? "";
   const initial = name.trim().split(/\s+/).pop()?.slice(0, 1).toUpperCase() ?? "";
   const shortName = name.trim().split(/\s+/).slice(-2).join(" ");
@@ -81,7 +83,7 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
           </form>
         )}
         <nav className="hide-sm" aria-label="Điều hướng chính" style={sx("display:flex;gap:2px;flex:1 1 auto")}>
-          {NAV.map(navLink)}
+          {nav.map(navLink)}
         </nav>
         {s === null && (
           <div className="hide-sm" style={sx("display:flex;align-items:center;gap:6px;margin-left:auto;flex:none")}>
@@ -127,7 +129,7 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
       </div>
       {open && (
         <div className="show-sm fade-up" style={sx("flex-direction:column;padding:0 12px 10px")}>
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <Link key={n[0]} href={n[2]} style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>{n[1]}</Link>
           ))}
           {s === null && (

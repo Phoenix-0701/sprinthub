@@ -9,6 +9,7 @@ import {
   activeDistances, feeText, lookOf, regPhase, provinceOf, sortDistances, usePublicRace, usePublicRaces,
   type RaceListItem, type Tab,
 } from "@/lib/races";
+import { useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
 
 const TERMS = [
@@ -22,6 +23,7 @@ const MONTHS = ["", "THÁNG 1", "THÁNG 2", "THÁNG 3", "THÁNG 4", "THÁNG 5", 
 
 export default function HomePage() {
   const router = useRouter();
+  const isOrganizer = !!useSession()?.user?.roles.includes("ORGANIZER");
   const soon = usePublicRaces({ status: "APPROVED" });
   const live = usePublicRaces({ status: "RUNNING" });
   const done = usePublicRaces({ status: "FINISHED" });
@@ -110,10 +112,12 @@ export default function HomePage() {
             ))}
           </section>
 
-          <div style={sx("display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-top:40px;padding:20px 0;border-top:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0")}>
-            <span style={sx("max-width:60ch")}><strong>Bạn tổ chức giải chạy?</strong> Tạo giải, duyệt đơn, điều hành ngày chạy và công bố kết quả ở một nơi.</span>
-            <Link href="/quan-ly/tao-giai" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 18px;background:#0F1A36;color:#fff;font-weight:700;text-decoration:none;border-radius:6px")}>Tạo giải chạy</Link>
-          </div>
+          {isOrganizer && (
+            <div style={sx("display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-top:40px;padding:20px 0;border-top:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0")}>
+              <span style={sx("max-width:60ch")}><strong>Khu Ban tổ chức.</strong> Tạo giải, duyệt đơn, điều hành ngày chạy và công bố kết quả ở một nơi.</span>
+              <Link href="/quan-ly/tao-giai" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 18px;background:#0F1A36;color:#fff;font-weight:700;text-decoration:none;border-radius:6px")}>Tạo giải chạy</Link>
+            </div>
+          )}
         </main>
 
         <aside style={sx("display:flex;flex-direction:column;gap:32px")}>

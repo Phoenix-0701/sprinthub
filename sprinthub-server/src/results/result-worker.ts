@@ -1,3 +1,8 @@
+import { databaseNow } from '../prisma/database-time.js';
+import {
+  pinTemplate,
+  activeForRegistration,
+} from '../reporting/certificate-template.js';
 import {
   Inject,
   Injectable,
@@ -64,15 +69,23 @@ export class ResultWorker implements OnApplicationBootstrap, OnModuleDestroy {
       r.competitionStatus !== 'FINISHED'
     )
       return null;
-    const template =
-      (await this.db.certificateBatch.findUnique({
-        where: { versionId: v.id },
+    const template = await transact(this.db, async (tx) => {
+      const d = await lockDistance(tx, v.distanceId);
+      if (
+        d.currentLeaderboardVersionId !== v.id ||
+        (await tx.registrationOrder.count({
+          where: { id: e.registrationId, ...activeForRegistration },
+        }))
+      )
+        return null;
+      const batch = await pinTemplate(tx, v.id, d.raceId);
+      if (!batch) return null;
+      return tx.certificateBatch.findUniqueOrThrow({
+        where: { id: batch.id },
         select: { background: true, layout: true },
-      })) ??
-      (await this.db.certificateTemplate.findUnique({
-        where: { raceId: v.distance.raceId },
-        select: { background: true, layout: true },
-      }));
+      });
+    });
+    if (!template) return null;
     const bytes = await certificatePdf(
       this.config.get('RESULT_CERT_FONT_PATH'),
       {
@@ -161,11 +174,11 @@ export class ResultWorker implements OnApplicationBootstrap, OnModuleDestroy {
       ? Prisma.sql`type='GENERATE_CERT_PDF' AND id=${certificateJobId}`
       : Prisma.sql`type IN ('GENERATE_CERT_PDF','SEND_AFFECTED_NOTIFICATIONS')`;
     await this.db
-      .$executeRaw`UPDATE outbox_jobs SET status='DEAD_LETTER',locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error='LEASE_EXHAUSTED',updated_at=now() WHERE ${types} AND status='PROCESSING' AND lease_expires_at<now() AND attempts>=max_attempts`;
+      .$executeRaw`UPDATE outbox_jobs SET status='DEAD_LETTER',locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error='LEASE_EXHAUSTED',updated_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') WHERE ${types} AND status='PROCESSING' AND lease_expires_at<(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') AND attempts>=max_attempts`;
     const lease = randomUUID();
     const [claim] = await this.db.$queryRaw<
       { id: string }[]
-    >`UPDATE outbox_jobs SET status='PROCESSING',attempts=attempts+1,locked_by='result-worker',lease_token=${lease}::uuid,lease_expires_at=now()+interval '90 seconds',updated_at=now() WHERE id=(SELECT id FROM outbox_jobs WHERE ${types} AND attempts<max_attempts AND ((status='PENDING' AND available_at<=now()) OR (status='PROCESSING' AND lease_expires_at<now())) ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`;
+    >`UPDATE outbox_jobs SET status='PROCESSING',attempts=attempts+1,locked_by='result-worker',lease_token=${lease}::uuid,lease_expires_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')+interval '90 seconds',updated_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') WHERE id=(SELECT id FROM outbox_jobs WHERE ${types} AND attempts<max_attempts AND ((status='PENDING' AND available_at<=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')) OR (status='PROCESSING' AND lease_expires_at<(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'))) ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`;
     if (!claim) return;
     const job = await this.db.outboxJob.findUniqueOrThrow({
         where: { id: claim.id },
@@ -234,7 +247,7 @@ export class ResultWorker implements OnApplicationBootstrap, OnModuleDestroy {
           data: {
             ...release,
             status: canceled ? 'CANCELED' : 'COMPLETED',
-            completedAt: new Date(),
+            completedAt: await databaseNow(tx),
           },
         });
       });
@@ -245,7 +258,9 @@ export class ResultWorker implements OnApplicationBootstrap, OnModuleDestroy {
           ...release,
           status: job.attempts >= job.maxAttempts ? 'DEAD_LETTER' : 'PENDING',
           lastError: 'RESULT_POST_PROCESS_FAILED',
-          availableAt: new Date(Date.now() + 30000 * 2 ** (job.attempts - 1)),
+          availableAt: new Date(
+            +(await databaseNow(this.db)) + 30000 * 2 ** (job.attempts - 1),
+          ),
         },
       });
     }

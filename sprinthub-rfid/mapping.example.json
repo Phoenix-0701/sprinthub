@@ -1,0 +1,26 @@
+{
+  "assignments": [
+    {
+      "box": "D-8452",
+      "race": "RACE_001",
+      "station": "ID_START",
+      "fromFile": 7,
+      "offset": "+07:00"
+    },
+    {
+      "box": "D-7821",
+      "race": "RACE_001",
+      "station": "ID_FINISH",
+      "fromFile": 12,
+      "offset": "+07:00"
+    }
+  ],
+  "tags": [
+    {
+      "race": "RACE_001",
+      "bibSet": "8801",
+      "code": "0125",
+      "chip": "CHIP_A125"
+    }
+  ]
+}

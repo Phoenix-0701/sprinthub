@@ -64,6 +64,58 @@ export function configurationScenarios(
     kinhDo: 106,
     debounceWindowSeconds: 10,
   });
+  it('P2+33: canceled races allow revocation but forbid changing permissions', async () => {
+    const { http, root, token, prisma, race } = await setup();
+    const list = root + '/personnel';
+    const { maNhanSu } = (
+      await http
+        .post(list + '/ptcm')
+        .set('Authorization', token)
+        .send({
+          email: 'review@uc04.invalid',
+          quyenChuyenMon: ['VIEW_PROVISIONAL'],
+        })
+        .expect(201)
+    ).body;
+    await prisma.race.update({
+      where: { id: race },
+      data: { status: 'CANCELED' },
+    });
+    const url = list + '/' + maNhanSu;
+    await http
+      .put(url)
+      .set('Authorization', token)
+      .send({ quyenChuyenMon: ['VIEW_STATS'] })
+      .expect(409);
+    await http.delete(url).set('Authorization', token).expect(200);
+    expect(
+      (
+        await http
+          .get(list + '?status=REVOKED')
+          .set('Authorization', token)
+          .expect(200)
+      ).body.items,
+    ).toHaveLength(1);
+  }, 30000);
+  it('P2+22: approval still locks name and length without a legacy dossier', async () => {
+    const { http, base, root, token, prisma, race } = await setup();
+    const id = (
+      await http
+        .post(root + '/distances')
+        .set('Authorization', token)
+        .send(distance)
+        .expect(201)
+    ).body.maCuLy;
+    await prisma.race.update({
+      where: { id: race },
+      data: { status: 'APPROVED' },
+    });
+    await http
+      .put(base + '/distances/' + id)
+      .set('Authorization', token)
+      .send({ ...distance, tenCuLy: 'Renamed' })
+      .expect(409);
+  }, 30000);
   it('22–32: course limits, complete route, atomic edits, foreign owner, dossier and lock', async () => {
     const { http, base, root, token, prisma, race } = await setup();
     const add = () =>

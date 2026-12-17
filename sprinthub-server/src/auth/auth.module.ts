@@ -1,3 +1,4 @@
+import { IdentityQuota } from '../common/http/identity-quota.js';
 import { Module } from '@nestjs/common';
 import { MailModule } from '../mail/mail.module.js';
 import { AuthController } from './auth.controller.js';
@@ -17,7 +18,8 @@ import { InvitationsService } from './invitations.service.js';
     SessionsService,
     InvitationsService,
     AccessTokenGuard,
+    IdentityQuota,
   ],
-  exports: [AccessTokenGuard, TokenService],
+  exports: [AccessTokenGuard, TokenService, IdentityQuota],
 })
 export class AuthModule {}

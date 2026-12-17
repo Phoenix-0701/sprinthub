@@ -83,7 +83,11 @@ export class OperationsController {
       'Trang các khoản cần đối soát, kèm nguyên nhân vào hàng đợi và trạng thái giao dịch.',
     schema: operationResponses.reconciliationQueue,
   })
-  @ApiOperation({ summary: 'API-47 · Giao dịch cần xử lý' })
+  @ApiOperation({
+    summary: 'API-47 · Giao dịch cần xử lý',
+    description:
+      'Giữ ba nhóm cũ. AMOUNT_MISMATCH lọc sai số tiền/tiền tệ. REFUND_PENDING gồm các khoản cần hoàn, cả thu dư, trả trễ và đơn đã thu tiền còn chờ duyệt khi wave đầu tiên của giải xuất phát. Áp dụng toàn giải, không tự chuyển tiền. Mỗi giao dịch chỉ hiện một lần với loại gốc. conLai là số tiền giao dịch trừ các khoản hoàn thành công. soTienCongBao và tienTeCongBao là số tiền và tiền tệ từ IPN sai số tiền gần nhất, có thể null.',
+  })
   queue(
     @Req() r: AuthRequest,
     @Param('maGiai') id: string,
@@ -113,7 +117,11 @@ export class OperationsController {
     description: 'Đơn đã duyệt, số BIB, mã QR và wave được gán.',
     schema: operationResponses.approved,
   })
-  @ApiOperation({ summary: 'API-49 · Duyệt và cấp BIB' })
+  @ApiOperation({
+    summary: 'API-49 · Duyệt và cấp BIB',
+    description:
+      'Dùng chung nguồn BIB toàn giải, ưu tiên giữ số cho cự ly có ít lựa chọn. Có thể duyệt trước và gán wave sau tại API-51.',
+  })
   approve(
     @Req() r: AuthRequest,
     @Param('maDangKy') id: string,
@@ -142,7 +150,11 @@ export class OperationsController {
     description: 'Số BIB và wave của đơn sau khi thay đổi.',
     schema: operationResponses.changedBib,
   })
-  @ApiOperation({ summary: 'API-51 · Đổi BIB hoặc wave' })
+  @ApiOperation({
+    summary: 'API-51 · Đổi BIB hoặc wave',
+    description:
+      'Dùng BIB trong dải cự ly, duy nhất trong giải. Khi đã có wave, chỉ chuyển sang wave muộn hơn cùng cự ly khi cả hai còn chờ và có lịch.',
+  })
   changeBib(
     @Req() r: AuthRequest,
     @Param('maDangKy') id: string,
@@ -157,7 +169,11 @@ export class OperationsController {
       'Thông tin tại quầy race kit, điều kiện gắn chip, bàn giao và lý do còn vướng.',
     schema: operationResponses.lookup,
   })
-  @ApiOperation({ summary: 'API-52 · Tra cứu tại quầy' })
+  @ApiOperation({
+    summary: 'API-52 · Tra cứu tại quầy',
+    description:
+      'Cần wave đang chờ và cự ly chưa đóng. coTheGanSauKhiXacMinhGiamHo cho phép tiếp tục sau đối chiếu giám hộ ở API-53.',
+  })
   lookup(@Req() r: AuthRequest, @Query() data: LookupQuery) {
     return this.kits.lookup(r.auth.userId, data);
   }

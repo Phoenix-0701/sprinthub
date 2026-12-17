@@ -1,3 +1,4 @@
+import { databaseNow } from '../prisma/database-time.js';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -27,6 +28,8 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private pending?: Promise<void>;
   private lastWarning = 0;
+  // One regular delivery after at most three consecutive priority claims.
+  private priorityStreak = 0;
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(MailService) private readonly mail: MailService,
@@ -59,17 +62,42 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
   async runOnce() {
     const lease = randomUUID();
     await this.prisma
-      .$executeRaw`UPDATE outbox_jobs SET status='DEAD_LETTER', locked_by=NULL, lease_token=NULL, lease_expires_at=NULL, last_error='LEASE_EXHAUSTED', updated_at=now()
-      WHERE type='SEND_NOTIFICATION' AND payload->>'channel' IN ('AUTH_EMAIL','RACE_CANCEL_EMAIL','REGISTRATION_PAID_EMAIL','ORDER_DECISION_EMAIL','KIT_HANDOVER_EMAIL','RESULT_EMAIL','ANNOUNCEMENT_EMAIL','RACE_ANNOUNCEMENT') AND status='PROCESSING' AND lease_expires_at<now() AND attempts>=max_attempts`;
-    const jobs = await this.prisma.$queryRaw<
-      Job[]
-    >`UPDATE outbox_jobs SET status='PROCESSING', attempts=attempts+1, locked_by='auth-mail-worker', lease_token=${lease}::uuid, lease_expires_at=now()+interval '60 seconds', updated_at=now()
-      WHERE id=(SELECT id FROM outbox_jobs WHERE type='SEND_NOTIFICATION' AND payload->>'channel' IN ('AUTH_EMAIL','RACE_CANCEL_EMAIL','REGISTRATION_PAID_EMAIL','ORDER_DECISION_EMAIL','KIT_HANDOVER_EMAIL','RESULT_EMAIL','ANNOUNCEMENT_EMAIL','RACE_ANNOUNCEMENT') AND attempts<max_attempts
-        AND ((status='PENDING' AND available_at<=now()) OR (status='PROCESSING' AND lease_expires_at<now()))
-        ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
-      RETURNING id,payload,attempts,max_attempts`;
+      .$executeRaw`UPDATE outbox_jobs SET status='DEAD_LETTER', locked_by=NULL, lease_token=NULL, lease_expires_at=NULL, last_error='LEASE_EXHAUSTED', updated_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+      WHERE type='SEND_NOTIFICATION' AND payload->>'channel' IN ('AUTH_EMAIL','RACE_CANCEL_EMAIL','REGISTRATION_PAID_EMAIL','ORDER_DECISION_EMAIL','KIT_HANDOVER_EMAIL','RESULT_EMAIL','ANNOUNCEMENT_EMAIL','RACE_ANNOUNCEMENT') AND status='PROCESSING' AND lease_expires_at<(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') AND attempts>=max_attempts`;
+    const preferRegular = this.priorityStreak >= 3;
+    // Use the deadlines of the underlying tokens, including queued messages
+    // from earlier versions. A stale token must not jump ahead of a live one.
+    const jobs = await this.prisma.$queryRaw<Job[]>`
+      UPDATE outbox_jobs AS claimed SET status='PROCESSING', attempts=claimed.attempts+1,
+        locked_by='auth-mail-worker', lease_token=${lease}::uuid,
+        lease_expires_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')+interval '60 seconds', updated_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+      WHERE claimed.id=(
+        SELECT j.id FROM outbox_jobs j
+        LEFT JOIN auth_tokens t ON j.payload->>'channel'='AUTH_EMAIL'
+          AND t.id=j.payload->>'tokenId' AND t.consumed_at IS NULL
+          AND t.revoked_at IS NULL AND t.expires_at>(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+        LEFT JOIN staff_invitations i ON j.payload->>'channel'='AUTH_EMAIL'
+          AND i.id=j.payload->>'tokenId' AND i.status='PENDING' AND i.expires_at>(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+        WHERE j.type='SEND_NOTIFICATION'
+          AND j.payload->>'channel' IN ('AUTH_EMAIL','RACE_CANCEL_EMAIL','REGISTRATION_PAID_EMAIL','ORDER_DECISION_EMAIL','KIT_HANDOVER_EMAIL','RESULT_EMAIL','ANNOUNCEMENT_EMAIL','RACE_ANNOUNCEMENT')
+          AND j.attempts<j.max_attempts
+          AND ((j.status='PENDING' AND j.available_at<=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')) OR (j.status='PROCESSING' AND j.lease_expires_at<(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')))
+        ORDER BY CASE WHEN ${preferRegular} AND j.payload->>'channel'<>'AUTH_EMAIL' THEN 0 ELSE 1 END,
+          COALESCE(t.expires_at, i.expires_at) ASC NULLS LAST, j.created_at, j.id
+        FOR UPDATE OF j SKIP LOCKED LIMIT 1)
+      RETURNING claimed.id,claimed.payload,claimed.attempts,claimed.max_attempts`;
     const job = jobs[0];
-    if (!job) return;
+    if (!job) {
+      this.priorityStreak = 0;
+      return;
+    }
+    this.priorityStreak =
+      job.payload &&
+      typeof job.payload === 'object' &&
+      !Array.isArray(job.payload) &&
+      job.payload.channel === 'AUTH_EMAIL'
+        ? Math.min(3, this.priorityStreak + 1)
+        : 0;
     const where = {
       id: job.id,
       leaseToken: lease,
@@ -93,7 +121,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
             where,
             data: {
               status: 'COMPLETED',
-              completedAt: new Date(),
+              completedAt: await databaseNow(tx),
               lockedBy: null,
               leaseToken: null,
               leaseExpiresAt: null,
@@ -194,18 +222,19 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
                   user: { select: { email: true, accountStatus: true } },
                 },
               });
+        const now = await databaseNow(this.prisma);
         if (
           mail.purpose === 'STAFF_INVITE'
             ? !invitation ||
               invitation.status !== 'PENDING' ||
-              invitation.expiresAt <= new Date() ||
+              invitation.expiresAt <= now ||
               invitation.email !== mail.to ||
               invitation.tokenHash !== tokenHash(mail.token) ||
               invitation.race.status === 'CANCELED'
             : !token ||
               token.revokedAt ||
               token.consumedAt ||
-              token.expiresAt <= new Date() ||
+              token.expiresAt <= now ||
               token.tokenHash !== tokenHash(mail.token) ||
               token.purpose !== mail.purpose ||
               token.email !== mail.to ||
@@ -233,7 +262,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
           lockedBy: null,
           leaseToken: null,
           leaseExpiresAt: null,
-          completedAt: new Date(),
+          completedAt: await databaseNow(this.prisma),
           lastError: null,
         },
       });
@@ -246,7 +275,10 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
           lockedBy: null,
           leaseToken: null,
           leaseExpiresAt: null,
-          availableAt: new Date(Date.now() + 30_000 * 2 ** (job.attempts - 1)),
+          availableAt: new Date(
+            +(await databaseNow(this.prisma)) +
+              30_000 * 2 ** (job.attempts - 1),
+          ),
           lastError: 'MAIL_DELIVERY_FAILED',
         },
       });

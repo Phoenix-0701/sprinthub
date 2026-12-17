@@ -5,7 +5,7 @@ process.env.DIRECT_URL = process.env.DATABASE_URL;
 process.env.SWAGGER_ENABLED = 'true';
 process.env.REQUEST_LOG_ENABLED = 'false';
 process.env.CORS_ORIGINS = 'http://localhost:3000';
-process.env.RATE_LIMIT_MAX = '3';
+process.env.RATE_LIMIT_MAX = '120';
 process.env.HEALTH_DATABASE_TIMEOUT_MS = '100';
 process.env.TRUST_PROXY_HOPS = '0';
 

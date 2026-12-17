@@ -1,9 +1,9 @@
+import { IsSupportedDate } from '../common/http/iso-date.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   ValidateIf,
-  IsDateString,
   IsIn,
   IsInt,
   IsOptional,
@@ -31,8 +31,7 @@ function TextField(max: number) {
 function Instant() {
   return applyDecorators(
     ApiProperty({ type: String, format: 'date-time' }),
-    IsDateString({ strict: true }),
-    Matches(/T.*(?:Z|[+-]\d{2}:\d{2})$/),
+    IsSupportedDate('instant'),
   );
 }
 export class TrackingInput {
@@ -142,13 +141,23 @@ export class PublicQuery extends PageQuery {
   @IsOptional()
   @IsIn(publicStates)
   status?: (typeof publicStates)[number];
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    type: String,
+    example: '2026-05-01',
+    description:
+      'Ngày YYYY-MM-DD theo UTC hoặc thời điểm ISO có Z hay độ lệch múi giờ.',
+  })
   @IsOptional()
-  @IsDateString({ strict: true })
+  @IsSupportedDate('filter')
   fromDate?: string;
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({
+    type: String,
+    example: '2026-05-01',
+    description:
+      'Ngày YYYY-MM-DD theo UTC hoặc thời điểm ISO có Z hay độ lệch múi giờ.',
+  })
   @IsOptional()
-  @IsDateString({ strict: true })
+  @IsSupportedDate('filter')
   toDate?: string;
 }
 export class ManageQuery extends PageQuery {

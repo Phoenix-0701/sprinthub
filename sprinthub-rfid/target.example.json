@@ -1,0 +1,20 @@
+{
+  "baseUrl": "https://api.example.org/api/v1",
+  "raceId": "RACE_001",
+  "devices": [
+    {
+      "box": "D-8452",
+      "checkpoint": "ID_START",
+      "host": "192.0.2.11",
+      "port": 3601,
+      "key": "REPLACE_WITH_START_KEY"
+    },
+    {
+      "box": "D-7821",
+      "checkpoint": "ID_FINISH",
+      "host": "192.0.2.12",
+      "port": 3601,
+      "key": "REPLACE_WITH_FINISH_KEY"
+    }
+  ]
+}

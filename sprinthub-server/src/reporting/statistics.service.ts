@@ -15,7 +15,7 @@ const labels = {
   paid: 'Đã thanh toán',
   paymentPending: 'Chờ thanh toán',
   kitCollected: 'Đã phát kit',
-  kitPending: 'Chưa phát kit',
+  kitPending: 'Đủ điều kiện chờ nhận kit',
   started: 'Đã xuất phát',
   finished: 'FINISHED',
   dns: 'DNS',
@@ -81,9 +81,11 @@ export class StatisticsService {
           conditions.push(
             Prisma.sql`coalesce(a.gender_category_snapshot,o.gender_category_snapshot)::text=${q.gioiTinh}`,
           );
+        // Mirror the kit handover checks, including an active chip and consent.
+        // For legacy rows use the race date in Vietnam, as runnerAge() does.
         const groups = await tx.$queryRaw<Group[]>`
         SELECT e.distance_id AS "distanceId",coalesce(a.gender_category_snapshot,o.gender_category_snapshot)::text AS gender,
-        coalesce(a.age_group_id_snapshot,o.age_group_id_snapshot) AS "ageGroupId",coalesce(a.age_group_label_snapshot,o.age_group_label_snapshot) AS "ageGroup",
+        coalesce(a.age_group_id_snapshot,o.age_group_id_snapshot) AS "ageGroupId",coalesce(max(ag.label),max(coalesce(a.age_group_label_snapshot,o.age_group_label_snapshot))) AS "ageGroup",
         count(*)::int AS registered,
         count(*) FILTER(WHERE o.approval_status='APPROVED')::int AS approved,
         count(*) FILTER(WHERE o.approval_status='PENDING')::int AS pending,
@@ -92,10 +94,17 @@ export class StatisticsService {
         count(*) FILTER(WHERE o.payment_status='PAID')::int AS paid,
         count(*) FILTER(WHERE o.payment_status='PAYMENT_PENDING')::int AS "paymentPending",
         count(*) FILTER(WHERE o.race_kit_status='RACE_KIT_COLLECTED')::int AS "kitCollected",
-        count(*) FILTER(WHERE o.race_kit_status='NOT_COLLECTED')::int AS "kitPending",
-        count(*) FILTER(WHERE NOT EXISTS(SELECT 1 FROM start_waves w WHERE w.id=o.wave_id AND w.status='CANCELED' AND w.gun_start_time IS NULL)
-          AND EXISTS(SELECT 1 FROM chip_assignments ca JOIN checkpoint_scans sc ON sc.chip_id=ca.chip_id JOIN checkpoints cp ON cp.id=sc.checkpoint_id
-          WHERE ca.registration_id=e.registration_id AND cp.distance_id=e.distance_id AND cp.checkpoint_type='START' AND sc.passage_status IN ('VALID','MANUALLY_ADDED','OVERRIDDEN') AND NOT sc.is_abnormal))::int AS started,
+        count(*) FILTER(WHERE o.race_kit_status='NOT_COLLECTED' AND o.approval_status='APPROVED' AND o.payment_status='PAID'
+            AND r.status NOT IN ('CANCELED','COMPLETED') AND d.timing_closed_at IS NULL AND d.timing_canceled_at IS NULL
+            AND w.status IN ('SCHEDULED','READY') AND w.gun_start_time IS NULL
+            AND (age.years>=18 OR (age.years<18 AND o.guardian_consent_verified_at IS NOT NULL
+              AND o.guardian_name<>'' AND o.guardian_phone<>'' AND o.guardian_relation<>''))
+            AND EXISTS(SELECT 1 FROM chip_assignments ca JOIN rfid_chips c ON c.chip_id=ca.chip_id
+              WHERE ca.registration_id=o.id AND ca.unassigned_at IS NULL AND c.status='ASSIGNED'))::int AS "kitPending",
+          count(*) FILTER(WHERE o.approval_status='APPROVED' AND w.status<>'CANCELED' AND w.gun_start_time IS NOT NULL
+            AND (a.competition_status IS NULL OR a.competition_status NOT IN ('DNS','WAVE_CANCELED'))
+            AND EXISTS(SELECT 1 FROM chip_assignments ca JOIN checkpoint_scans sc ON sc.chip_id=ca.chip_id JOIN checkpoints cp ON cp.id=sc.checkpoint_id
+          WHERE ca.registration_id=e.registration_id AND cp.distance_id=e.distance_id AND cp.checkpoint_type='START' AND sc.raw_timestamp>=w.gun_start_time AND sc.passage_status IN ('VALID','MANUALLY_ADDED','OVERRIDDEN') AND NOT sc.is_abnormal))::int AS started,
         count(*) FILTER(WHERE a.competition_status='FINISHED')::int AS finished,
         count(*) FILTER(WHERE a.competition_status='DNS')::int AS dns,
         count(*) FILTER(WHERE a.competition_status='DNF')::int AS dnf,
@@ -105,7 +114,11 @@ export class StatisticsService {
         FROM registration_entries e JOIN registration_orders o ON o.id=e.registration_id JOIN race_distances d ON d.id=e.distance_id
         LEFT JOIN leaderboard_entries le ON le.registration_id=e.registration_id AND le.leaderboard_version_id=d.current_leaderboard_version_id
         LEFT JOIN athlete_results a ON a.id=le.athlete_result_id
-        WHERE ${Prisma.join(conditions, ' AND ')} GROUP BY 1,2,3,4 ORDER BY 1,2,3,4`;
+          JOIN races r ON r.id=o.race_id JOIN users u ON u.id=e.runner_id
+          CROSS JOIN LATERAL (SELECT coalesce(o.age_on_race_day_snapshot, extract(year FROM age((r.event_date+interval '7 hours')::date,u.date_of_birth))::int) AS years) age
+          LEFT JOIN start_waves w ON w.id=o.wave_id AND w.distance_id=e.distance_id
+          LEFT JOIN age_groups ag ON ag.id=coalesce(a.age_group_id_snapshot,o.age_group_id_snapshot) AND ag.distance_id=e.distance_id
+        WHERE ${Prisma.join(conditions, ' AND ')} GROUP BY 1,2,3 ORDER BY 1,2,3`;
         const totals = Object.fromEntries(
           keys.map((k) => [k, groups.reduce((s, g) => s + g[k], 0)]),
         ) as Counts;

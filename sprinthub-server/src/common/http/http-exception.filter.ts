@@ -23,6 +23,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let businessCode: string | undefined;
     let pendingWaves: unknown;
+    let candidates: unknown;
     let message: string | string[] = 'Internal server error';
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -41,6 +42,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
         Array.isArray(payload.pendingWaves)
       )
         pendingWaves = payload.pendingWaves;
+      if (
+        status === 409 &&
+        businessCode === 'START_SELECTION_REQUIRED' &&
+        typeof payload === 'object' &&
+        'candidates' in payload &&
+        Array.isArray(payload.candidates)
+      )
+        candidates = payload.candidates;
       const candidate =
         typeof payload === 'string'
           ? payload
@@ -70,7 +79,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
       typeof res.locals.requestId === 'string'
         ? res.locals.requestId
         : randomUUID();
-    if (status >= 500) {
+    const certState =
+      status === 503 &&
+      ['CERT_PENDING', 'CERT_PROCESSING', 'CERT_RETRY_WAIT'].includes(
+        businessCode ?? '',
+      );
+    if (status >= 500 && !certState) {
       message =
         status === 503 ? 'Service unavailable' : 'Internal server error';
       // Exception messages/stacks can contain DB credentials or tokens.
@@ -83,11 +97,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     res.status(status).json({
       statusCode: status,
       code:
-        status < 500 && businessCode
+        (status < 500 || certState) && businessCode
           ? businessCode
           : (HttpStatus[status] ?? 'HTTP_ERROR'),
       message,
       ...(pendingWaves ? { pendingWaves } : {}),
+      ...(candidates ? { candidates } : {}),
       ...(status === 410 && businessCode === 'CERTIFICATE_REVOKED_NOT_ELIGIBLE'
         ? { replacedByCertificateId: null }
         : {}),

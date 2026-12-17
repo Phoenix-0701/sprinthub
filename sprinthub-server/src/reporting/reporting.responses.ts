@@ -36,6 +36,8 @@ const activeCertificate = objectSchema({
   id: textValue,
   validityStatus: values('ACTIVE'),
   issuedAt: timestamp,
+  issuedVersion: integer,
+  currentVersion: integer,
   downloadUrl: textValue,
 });
 
@@ -154,7 +156,14 @@ export const reportingResponses = {
         lastError: nullable(textValue),
       }),
     ),
-    status: values('IN_PROGRESS', 'FAILED', 'COMPLETED', 'NOT_STARTED'),
+    status: values(
+      'IN_PROGRESS',
+      'FAILED',
+      'COMPLETED',
+      'NOT_STARTED',
+      'PARTIAL',
+      'TEMPLATE_REQUIRED',
+    ),
   }),
   certificate: {
     'application/json': {

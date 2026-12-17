@@ -1,5 +1,9 @@
-import Excel from 'exceljs';
-import { unzipSync } from 'fflate';
+import { Worker } from 'node:worker_threads';
+import {
+  ForbiddenException,
+  PayloadTooLargeException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { BadRequestException } from '@nestjs/common';
@@ -36,74 +40,82 @@ export function receipt(f?: Upload) {
     'Biên lai phải là ảnh JPEG, PNG hoặc WebP đúng định dạng.',
   );
 }
-export async function roster(file?: Upload) {
+let inFlight = 0;
+type Parsed = {
+  rows?: Record<string, string>[];
+  forbidden?: boolean;
+  error?: string;
+};
+export async function roster(file?: Upload, ownEmail?: string) {
   if (!file || extname(file.originalname).toLowerCase() !== '.xlsx')
     throw new BadRequestException('Cần tệp .xlsx.');
-  const wb = new Excel.Workbook();
-  try {
-    let expanded = 0,
-      entries = 0;
-    unzipSync(file.buffer, {
-      filter: (f) => {
-        expanded += f.originalSize;
-        if (++entries > 500 || expanded > 12 * 1024 * 1024) throw Error();
-        return false;
+  if (file.buffer.length > 2 * 1024 * 1024)
+    throw new PayloadTooLargeException('Tệp Excel vượt 2 MiB.');
+  if (inFlight >= 2)
+    throw new ServiceUnavailableException(
+      'Đang xử lý danh sách khác. Vui lòng thử lại.',
+    );
+  const worker = new Worker(
+    new URL(
+      import.meta.url.endsWith('.ts')
+        ? './roster-worker.ts'
+        : './roster-worker.js',
+      import.meta.url,
+    ),
+    {
+      workerData: { input: Uint8Array.from(file.buffer), ownEmail },
+      resourceLimits: {
+        maxOldGenerationSizeMb: 128,
+        maxYoungGenerationSizeMb: 24,
+        stackSizeMb: 4,
       },
-    });
-    await wb.xlsx.load(Uint8Array.from(file.buffer).buffer);
-  } catch {
-    throw new BadRequestException('Excel hỏng hoặc vượt giới hạn giải nén.');
-  }
-  const sheet = wb.worksheets[0],
-    allowed = [
-      'email',
-      'coAo',
-      'nhomThiDau',
-      'tenGiamHo',
-      'sdtGiamHo',
-      'quanHeGiamHo',
-    ];
-  if (
-    !sheet ||
-    wb.worksheets.length !== 1 ||
-    sheet.rowCount < 2 ||
-    sheet.rowCount > 51 ||
-    sheet.columnCount > allowed.length
-  )
-    throw new BadRequestException('Cần một sheet và 1–50 dòng VĐV.');
-  const keys = Array.from({ length: sheet.columnCount }, (_, i) =>
-    sheet
-      .getRow(1)
-      .getCell(i + 1)
-      .text.trim(),
+      env: {},
+    },
   );
-  if (
-    !keys.includes('email') ||
-    !keys.includes('coAo') ||
-    keys.some((k) => !allowed.includes(k)) ||
-    new Set(keys).size !== keys.length
-  )
-    throw new BadRequestException('Sai tiêu đề cột Excel.');
-  const rows: ExcelRow[] = [];
-  for (let n = 2; n <= sheet.rowCount; n++) {
-    const data: Record<string, string> = {};
-    keys.forEach((k, i) => {
-      const v = sheet.getRow(n).getCell(i + 1).value;
-      if (v === null || v === undefined || v === '') return;
-      if (typeof v !== 'string')
-        throw new BadRequestException(
-          'Dòng ' + n + ': dùng ô văn bản cho ' + k,
+  inFlight++;
+  try {
+    const result = await new Promise<Parsed>((resolve, reject) => {
+      const fail = () =>
+        reject(
+          new BadRequestException('Excel lỗi hoặc vượt giới hạn tài nguyên.'),
         );
-      data[k] = v.trim();
+      const timer = setTimeout(
+        () =>
+          reject(
+            new BadRequestException(
+              'Quá 8 giây đọc Excel. Hãy giảm dung lượng tệp.',
+            ),
+          ),
+        8000,
+      );
+      worker.once('message', resolve);
+      worker.once('error', fail);
+      worker.once('exit', () => {
+        clearTimeout(timer);
+        fail();
+      });
     });
-    if (!Object.keys(data).length) continue;
-    data.email = data.email?.toLowerCase();
-    const row = plainToInstance(ExcelRow, data);
-    if (validateSync(row).length)
-      throw new BadRequestException('Dữ liệu Excel không hợp lệ ở dòng ' + n);
-    rows.push(row);
+    if (result.forbidden)
+      throw new ForbiddenException(
+        'Cần phân công đại diện nhóm của đúng giải.',
+      );
+    if (!result.rows)
+      throw new BadRequestException(
+        result.error ?? 'Dữ liệu Excel không hợp lệ.',
+      );
+    return result.rows.map((data, i) => {
+      const row = plainToInstance(ExcelRow, data);
+      if (validateSync(row).length)
+        throw new BadRequestException(
+          'Dữ liệu Excel không hợp lệ ở dòng ' + (i + 2),
+        );
+      return row;
+    });
+  } finally {
+    try {
+      await worker.terminate();
+    } finally {
+      inFlight--;
+    }
   }
-  if (!rows.length || new Set(rows.map((r) => r.email)).size !== rows.length)
-    throw new BadRequestException('Danh sách rỗng hoặc email bị trùng.');
-  return rows;
 }

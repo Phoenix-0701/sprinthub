@@ -1,5 +1,8 @@
 import { ReportingModule } from './reporting/reporting.module.js';
 import { ResultsModule } from './results/results.module.js';
+import { GUARDS_METADATA } from '@nestjs/common/constants.js';
+import { AccessTokenGuard } from './auth/access-token.guard.js';
+import { StationKeyGuard, HeartbeatGuard } from './timing/access.js';
 import { TimingModule } from './timing/timing.module.js';
 import { OperationsModule } from './operations/operations.module.js';
 import { RegistrationModule } from './registrations/registration.module.js';
@@ -40,7 +43,26 @@ import { PrismaModule } from './prisma/prisma.module.js';
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Environment, true>) => [
-        { ttl: 60_000, limit: config.get('RATE_LIMIT_MAX', { infer: true }) },
+        {
+          ttl: 60_000,
+          limit: (ctx) => {
+            // Trusted route metadata decides the pre-authentication IP ceiling.
+            const guarded = [ctx.getClass(), ctx.getHandler()].some(
+              (target) => {
+                const guards = Reflect.getMetadata(GUARDS_METADATA, target) as
+                  unknown[] | undefined;
+                return guards?.some(
+                  (g) =>
+                    g === AccessTokenGuard ||
+                    g === HeartbeatGuard ||
+                    g === StationKeyGuard,
+                );
+              },
+            );
+            const max = config.get('RATE_LIMIT_MAX', { infer: true });
+            return guarded ? Math.max(max, 2400) : max;
+          },
+        },
       ],
     }),
   ],

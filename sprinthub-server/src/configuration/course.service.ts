@@ -1,3 +1,6 @@
+import { databaseNow } from '../prisma/database-time.js';
+import { approved, checkAfterEdit } from './readiness.js';
+import { inRange } from './bibs.js';
 import {
   BadRequestException,
   ConflictException,
@@ -13,6 +16,7 @@ import type {
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Tx } from '../auth/auth.database.js';
 import { missing, owner, write } from './scope.js';
+import { transact } from '../registrations/transactions.js';
 import type {
   AgeInput,
   DistanceInput,
@@ -61,9 +65,9 @@ function distanceView(d: RaceDistance) {
 async function distance(tx: Tx, user: string, id: string, locked = true) {
   const d = await tx.raceDistance.findUnique({ where: { id } });
   if (!d) return missing();
-  await owner(tx, user, d.raceId, locked);
+  const race = await owner(tx, user, d.raceId, locked);
   if (locked && d.timingCanceledAt) conflict('Cự ly đã hủy.');
-  return d;
+  return { ...d, race };
 }
 const ageView = (a: AgeGroup) => ({
   maNhomTuoi: a.id,
@@ -160,16 +164,65 @@ function route(
       'Tuyến cần START ở km 0, các trạm tăng dần và FINISH ở cuối cự ly.',
     );
 }
-async function removable(tx: Tx, ids: string[]) {
+async function removable(tx: Tx, user: string, ids: string[]) {
   if (!ids.length) return;
   const where = { checkpointId: { in: ids } };
   if (
     (await tx.rawChipRead.count({ where })) ||
     (await tx.checkpointScan.count({ where })) ||
     (await tx.staffCheckpointAssignment.count({ where })) ||
-    (await tx.staffInvitationCheckpoint.count({ where }))
+    (await tx.checkpoint.count({
+      where: {
+        id: { in: ids },
+        OR: [
+          { bridgeReaderId: { not: null } },
+          { credential: { isNot: null } },
+          { heartbeats: { some: {} } },
+          { clockSamples: { some: {} } },
+        ],
+      },
+    }))
   )
-    conflict('Trạm đã có lượt đọc, phân công hoặc lời mời.');
+    conflict(
+      'Trạm có thiết bị, dữ liệu hoặc phân công. Hãy giữ trạm để đối soát.',
+    );
+  const invitations = await tx.staffInvitationCheckpoint.findMany({
+    where,
+    select: {
+      checkpointId: true,
+      invitationId: true,
+      checkpoint: {
+        select: { name: true, distanceId: true, sequenceOrder: true },
+      },
+      invitation: { select: { status: true, expiresAt: true } },
+    },
+  });
+  const now = await databaseNow(tx);
+  for (const link of invitations) {
+    const { invitation: v, invitationId, checkpointId, checkpoint } = link;
+    if (
+      v.status === 'ACCEPTED' ||
+      (v.status === 'PENDING' && v.expiresAt > now)
+    )
+      conflict('Trạm còn lời mời hiệu lực hoặc đã nhận.');
+    if (v.status === 'PENDING')
+      await tx.staffInvitation.update({
+        where: { id: invitationId },
+        data: { status: 'EXPIRED' },
+      });
+    await tx.auditLog.create({
+      data: {
+        entityType: 'STAFF_INVITATION',
+        entityId: invitationId,
+        actorUserId: user,
+        action: 'ARCHIVE_INVITATION_CHECKPOINT',
+        beforeData: { checkpointId, ...checkpoint, status: v.status },
+        reason: 'Xóa trạm sau khi lời mời hết hạn hoặc bị thu hồi.',
+      },
+    });
+  }
+  if (invitations.length)
+    await tx.staffInvitationCheckpoint.deleteMany({ where });
 }
 async function checkWaveSchedule(
   tx: Tx,
@@ -207,7 +260,9 @@ export class CourseService {
   constructor(@Inject(PrismaService) private db: PrismaService) {}
   createDistance(user: string, id: string, input: DistanceInput) {
     return write(this.db, async (tx) => {
-      await owner(tx, user, id, true);
+      const race = await owner(tx, user, id, true);
+      if (approved(race.status))
+        conflict('Giải đã duyệt không thể thêm cự ly chưa có cấu hình.');
       if ((input.bibTu ?? 1) > (input.bibDen ?? 99999))
         invalid('Dải BIB không hợp lệ.');
       return distanceView(
@@ -220,6 +275,15 @@ export class CourseService {
   editDistance(user: string, id: string, input: DistanceInput) {
     return write(this.db, async (tx) => {
       const d = await distance(tx, user, id);
+      if (
+        (input.tenCuLy.trim() !== d.name ||
+          input.chieuDaiKm !== d.distanceKm.toNumber()) &&
+        (approved(d.race.status) ||
+          (await tx.approvalDossier.count({
+            where: { raceId: d.raceId, status: 'APPROVED' },
+          })))
+      )
+        conflict('Tên và độ dài cự ly đã chốt trong hồ sơ.');
       const used = await tx.registrationEntry.count({
         where: {
           distanceId: id,
@@ -267,17 +331,40 @@ export class CourseService {
           });
         }
       }
-      return distanceView(
-        await tx.raceDistance.update({
-          where: { id },
-          data: distanceData(input),
-        }),
-      );
+      const changed = await tx.raceDistance.update({
+        where: { id },
+        data: distanceData(input),
+      });
+      if (
+        d.bibPrefix !== changed.bibPrefix ||
+        d.bibStart !== changed.bibStart ||
+        d.bibEnd !== changed.bibEnd
+      ) {
+        const issued = await tx.registrationOrder.findMany({
+          where: {
+            registrationEntry: { distanceId: id },
+            bibNumber: { not: null },
+          },
+          select: { bibNumber: true },
+        });
+        if (issued.some((r) => !inRange(changed, r.bibNumber!)))
+          conflict('Dải mới loại BIB đã cấp.');
+      }
+      await checkAfterEdit(tx, id);
+      return distanceView(changed);
     });
   }
   deleteDistance(user: string, id: string) {
     return write(this.db, async (tx) => {
-      await distance(tx, user, id);
+      const d = await distance(tx, user, id);
+      const r = await tx.race.findUniqueOrThrow({
+        where: { id: d.raceId },
+        select: { status: true },
+      });
+      if (approved(r.status))
+        conflict(
+          'Không xóa cự ly đã duyệt. BTC có thể hủy cự ly và ghi lý do.',
+        );
       if (await tx.registrationEntry.count({ where: { distanceId: id } }))
         conflict('Cự ly đã có đăng ký.');
       const points = await tx.checkpoint.findMany({
@@ -286,6 +373,7 @@ export class CourseService {
       });
       await removable(
         tx,
+        user,
         points.map((x) => x.id),
       );
       await tx.checkpoint.deleteMany({ where: { distanceId: id } });
@@ -295,14 +383,42 @@ export class CourseService {
     });
   }
   ages(user: string, id: string, rows: AgeInput[]) {
-    return write(this.db, async (tx) => {
-      const d = await distance(tx, user, id);
+    // Read after the organizer lock so a registration that just committed
+    // under its shared race lock is visible before we move any ranges.
+    return transact(this.db, async (tx) => {
+      await distance(tx, user, id);
+      const d = await tx.raceDistance.findUnique({ where: { id } });
+      if (!d) return missing();
+      if (d.timingCanceledAt) conflict('Cự ly đã hủy.');
       ranges(rows, d.minAge);
-      const old = await tx.ageGroup.findMany({ where: { distanceId: id } }),
+      const old = await tx.ageGroup.findMany({
+          where: { distanceId: id },
+          include: {
+            _count: {
+              select: { registrationSnapshots: true, resultSnapshots: true },
+            },
+          },
+        }),
         ids = validIds(
           rows.map((x) => x.maNhomTuoi),
           old,
         );
+      // Never move used groups, even temporarily when swapping two ranges.
+      const movable: string[] = [];
+      for (const g of old) {
+        const row = rows.find((a) => a.maNhomTuoi === g.id);
+        if (g._count.registrationSnapshots || g._count.resultSnapshots) {
+          if (
+            !row ||
+            row.tuoiMin !== g.minAge ||
+            row.tuoiMax !== g.maxAge ||
+            row.gioiTinhPhanHang !== g.genderCategory
+          )
+            conflict(
+              'Không thể xóa hoặc đổi khoảng tuổi, giới tính của nhóm đã dùng để phân hạng.',
+            );
+        } else if (row) movable.push(g.id);
+      }
       await tx.ageGroup.deleteMany({
         where: { distanceId: id, id: { notIn: ids } },
       });
@@ -311,9 +427,9 @@ export class CourseService {
         ...rows.map((x) => x.tuoiMax),
         ...old.map((x) => x.maxAge),
       );
-      if (ids.length && top + ids.length >= 2147483647)
+      if (movable.length && top + movable.length >= 2147483647)
         invalid('Khoảng tuổi vượt miền cho phép khi thay thế.');
-      for (const [i, key] of ids.entries())
+      for (const [i, key] of movable.entries())
         await tx.ageGroup.update({
           where: { id: key },
           data: { minAge: top + i + 1, maxAge: top + i + 1 },
@@ -326,18 +442,6 @@ export class CourseService {
           minAge: a.tuoiMin,
           maxAge: a.tuoiMax,
         };
-        const changed = old.find((x) => x.id === a.maNhomTuoi);
-        if (
-          changed &&
-          changed.genderCategory !== data.genderCategory &&
-          ((await tx.registrationOrder.count({
-            where: { ageGroupIdSnapshot: changed.id },
-          })) ||
-            (await tx.athleteResult.count({
-              where: { ageGroupIdSnapshot: changed.id },
-            })))
-        )
-          conflict('Nhóm đã được dùng để phân hạng.');
         result.push(
           ageView(
             a.maNhomTuoi
@@ -346,6 +450,7 @@ export class CourseService {
           ),
         );
       }
+      await checkAfterEdit(tx, id, old);
       return { ageGroups: result };
     });
   }
@@ -363,6 +468,7 @@ export class CourseService {
         d.minAge,
       );
       await tx.ageGroup.delete({ where: { id } });
+      await checkAfterEdit(tx, d.id, [a]);
       return { maNhomTuoi: id };
     });
   }
@@ -386,6 +492,7 @@ export class CourseService {
         conflict('Giữ maTram của START/FINISH hiện có.');
       await removable(
         tx,
+        user,
         dropped.map((p) => p.id),
       );
       await tx.checkpoint.deleteMany({
@@ -418,6 +525,7 @@ export class CourseService {
         checkpoints.push(stationView(row));
       }
       await tx.raceDistance.update({ where: { id }, data: { gpxFileUrl } });
+      await checkAfterEdit(tx, id);
       return { maCuLy: id, checkpoints };
     });
   }
@@ -442,8 +550,9 @@ export class CourseService {
       await distance(tx, user, c.distanceId);
       if (c.isMandatory && c.checkpointType !== 'CP')
         conflict('Không xóa trạm START/FINISH bắt buộc.');
-      await removable(tx, [id]);
+      await removable(tx, user, [id]);
       await tx.checkpoint.delete({ where: { id } });
+      await checkAfterEdit(tx, c.distanceId);
       return { maTram: id };
     });
   }
@@ -554,6 +663,7 @@ export class CourseService {
       });
       if (!removed.count)
         conflict('Không thể xóa wave đã hủy, đã xuất phát hoặc đang có VĐV.');
+      await checkAfterEdit(tx, w.distanceId);
       return { maWave: id };
     });
   }

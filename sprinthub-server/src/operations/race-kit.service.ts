@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { absent, conflict, transact } from '../registrations/transactions.js';
 import { notify } from './notifications.js';
 import { years } from '../registrations/registration.service.js';
-import { kitAccess, audit, scopedOrder, waitingWave } from './scope.js';
+import { kitAccess, audit, scopedOrder } from './scope.js';
 import type {
   LookupQuery,
   BindInput,
@@ -25,12 +25,20 @@ async function runnerAge(tx: Tx, o: RegistrationOrder, event: Date | null) {
 function blockers(
   o: RegistrationOrder,
   status: string,
+  distance:
+    { timingClosedAt: Date | null; timingCanceledAt: Date | null } | undefined,
+  wave: { status: string; gunStartTime: Date | null } | null,
   age: number | null,
   checkCollected = true,
 ) {
   const reasons: string[] = [];
   if (['CANCELED', 'COMPLETED'].includes(status))
     reasons.push('RACE_OPERATIONS_CLOSED');
+  if (!distance || distance.timingCanceledAt) reasons.push('DISTANCE_CANCELED');
+  else if (distance.timingClosedAt) reasons.push('DISTANCE_CLOSED');
+  if (!wave) reasons.push('WAVE_REQUIRED');
+  else if (wave.gunStartTime || !['SCHEDULED', 'READY'].includes(wave.status))
+    reasons.push('WAVE_NOT_WAITING');
   if (o.paymentStatus !== 'PAID') reasons.push('PAYMENT_REQUIRED');
   if (o.approvalStatus !== 'APPROVED') reasons.push('APPROVAL_REQUIRED');
   if (checkCollected && o.raceKitStatus === 'RACE_KIT_COLLECTED')
@@ -43,6 +51,15 @@ function blockers(
       reasons.push('GUARDIAN_VERIFICATION_REQUIRED');
   }
   return reasons;
+}
+// scopedOrder already locks the distance, serializing these reads with gun-start and close.
+async function kitWave(tx: Tx, o: RegistrationOrder, distanceId: string) {
+  return o.waveId
+    ? tx.startWave.findFirst({
+        where: { id: o.waveId, distanceId },
+        select: { status: true, gunStartTime: true },
+      })
+    : null;
 }
 function assertEligible(reasons: string[]) {
   if (reasons.length)
@@ -78,7 +95,9 @@ export class RaceKitService {
           registrationEntry: {
             select: {
               distanceId: true,
-              distance: { select: { timingCanceledAt: true } },
+              distance: {
+                select: { timingCanceledAt: true, timingClosedAt: true },
+              },
               runner: { select: { user: { select: { fullName: true } } } },
             },
           },
@@ -86,9 +105,16 @@ export class RaceKitService {
       });
       if (!o) return absent();
       const age = await runnerAge(tx, o, o.race.eventDate),
-        reasons = blockers(o, race.status, age);
-      if (o.registrationEntry?.distance.timingCanceledAt)
-        reasons.push('DISTANCE_CANCELED');
+        reasons = blockers(
+          o,
+          race.status,
+          o.registrationEntry?.distance,
+          await kitWave(tx, o, o.registrationEntry?.distanceId ?? ''),
+          age,
+        );
+      const bindReasons = o.chipAssignment
+        ? [...reasons, 'ORDER_ALREADY_HAS_CHIP']
+        : reasons;
       const active =
         o.chipAssignment?.chip.status === 'ASSIGNED' &&
         !o.chipAssignment.unassignedAt;
@@ -112,7 +138,11 @@ export class RaceKitService {
               trangThai: o.chipAssignment.chip.status,
             }
           : null,
-        duDieuKienGanChip: !reasons.length && !o.chipAssignment,
+        duDieuKienGanChip: !bindReasons.length,
+        coTheGanSauKhiXacMinhGiamHo:
+          bindReasons.length === 1 &&
+          bindReasons[0] === 'GUARDIAN_VERIFICATION_REQUIRED',
+        lyDoChuaTheGanChip: bindReasons,
         duDieuKienBanGiao: !reasons.length && active,
         lyDoChuaTheBanGiao: active
           ? reasons
@@ -146,6 +176,8 @@ export class RaceKitService {
               : o.guardianConsentVerifiedAt,
           },
           distance.race.status,
+          distance,
+          await kitWave(tx, o, distance.id),
           age,
         ),
       );
@@ -192,11 +224,12 @@ export class RaceKitService {
         blockers(
           o,
           distance.race.status,
+          distance,
+          await kitWave(tx, o, distance.id),
           await runnerAge(tx, o, distance.race.eventDate),
           false,
         ),
       );
-      await waitingWave(tx, o.waveId, distance.id);
       const old = await tx.chipAssignment.findUnique({
         where: { registrationId: o.id },
         include: { chip: true },
@@ -241,6 +274,8 @@ export class RaceKitService {
         blockers(
           o,
           distance.race.status,
+          distance,
+          await kitWave(tx, o, distance.id),
           await runnerAge(tx, o, distance.race.eventDate),
         ),
       );

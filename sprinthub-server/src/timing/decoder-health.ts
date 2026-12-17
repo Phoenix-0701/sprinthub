@@ -25,7 +25,19 @@ export function heartbeatView(
     decoder.mode === 'OPERATION' &&
     decoder.readerHealthy &&
     decoder.clockRunning;
-  const ready = h.isReady && fresh && rightReader && (!bridge || linkReady);
+  const antennas = decoder?.antennas;
+  const connected =
+    !!antennas &&
+    /^[01]{8}$/.test(antennas) &&
+    antennas.includes('1') &&
+    (decoder?.requiredAntennas ?? '')
+      .split('')
+      .every((bit, i) => bit !== '1' || antennas[i] === '1');
+  const ready =
+    h.isReady &&
+    fresh &&
+    rightReader &&
+    (!bridge || (linkReady && connected && decoder?.mappingReady === true));
   const http = h.clockOffsetMs;
   const delay = h.roundTripDelayMs;
   const offset =
@@ -60,8 +72,12 @@ export function heartbeatView(
   else if (bridge && !decoder?.tcpConnected)
     readinessReason = 'DECODER_OFFLINE';
   else if (bridge && !linkReady) readinessReason = 'DECODER_NOT_RECORDING';
+  else if (bridge && !connected) readinessReason = 'ANTENNA_MISSING';
+  else if (bridge && !decoder?.mappingReady)
+    readinessReason = 'TAG_MAPPING_MISSING';
   else if (!h.isReady) readinessReason = 'STATION_NOT_READY';
-  else if (!httpOk || decoderSyncStatus === 'CLOCK_OUT_OF_SYNC')
+  // Keep the diagnostic drift bands. Starting a bridge wave requires the stricter band.
+  else if (!httpOk || (bridge && decoderSyncStatus !== 'SYNC_OK'))
     readinessReason = 'CLOCK_OUT_OF_SYNC';
   // Older databases may still contain proofs from before read-side invalidation.
   const reconciledForCloseAt =

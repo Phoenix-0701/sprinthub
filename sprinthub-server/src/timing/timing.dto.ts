@@ -1,3 +1,4 @@
+import { IsSupportedDate } from '../common/http/iso-date.js';
 import { Type } from 'class-transformer';
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -16,7 +17,7 @@ import {
   IsArray,
   ArrayMaxSize,
   ArrayMinSize,
-  IsISO8601,
+  ArrayUnique,
   ValidateIf,
 } from 'class-validator';
 const optional = () => ValidateIf((_o, v) => v !== undefined);
@@ -27,11 +28,7 @@ const text = (length = 180) =>
     Matches(/\S/),
     MaxLength(length),
   );
-const date = () =>
-  applyDecorators(
-    IsISO8601({ strict: true }),
-    Matches(/T.*(Z|[+-]\d{2}:\d{2})$/i),
-  );
+const date = () => IsSupportedDate('instant');
 const instant = () =>
   applyDecorators(ApiProperty({ type: String, format: 'date-time' }), date());
 const prev = () =>
@@ -56,6 +53,42 @@ export class DecoderObservation {
   @ApiProperty({ enum: ['TEST', 'OPERATION', 'UNKNOWN'] })
   @IsIn(['TEST', 'OPERATION', 'UNKNOWN'])
   mode!: string;
+  @ApiPropertyOptional({
+    pattern: '^[01]{8}$',
+    description:
+      'Cổng ăng-ten UHF theo GETSTATUS. Bắt buộc để trạm bridge sẵn sàng.',
+  })
+  @optional()
+  @IsString()
+  @Matches(/^[01]{8}$/)
+  antennas?: string;
+  @ApiPropertyOptional({
+    pattern: '^[01]{8}$',
+    description: 'Các cổng bắt buộc. Với 00000000 vẫn cần ít nhất một ăng-ten.',
+  })
+  @optional()
+  @IsString()
+  @Matches(/^[01]{8}$/)
+  requiredAntennas?: string;
+  @ApiPropertyOptional({
+    description: 'Đã có ánh xạ thẻ và khoảng tệp cho giải.',
+  })
+  @optional()
+  @IsBoolean()
+  mappingReady?: boolean;
+  @ApiPropertyOptional({
+    description: 'ID hộp đang cung cấp phép đo cho trạm dùng chung.',
+  })
+  @optional()
+  @IsString()
+  @MaxLength(180)
+  sourceBox?: string;
+  @ApiPropertyOptional({
+    description: 'Số hộp hiện không đủ điều kiện trong nhóm.',
+  })
+  @optional()
+  @counter()
+  degradedSources?: number;
   @ApiProperty() @IsBoolean() readerHealthy!: boolean;
   @ApiProperty() @IsBoolean() clockRunning!: boolean;
   @ApiProperty({ enum: ['MANUAL', 'GPS', 'GPS_ESTIMATED', 'UNKNOWN'] })
@@ -145,7 +178,24 @@ export class CloseInput {
   @MaxLength(1000)
   lyDoHuy?: string;
 }
+export const startSelections = () =>
+  applyDecorators(
+    ApiPropertyOptional({
+      type: [String],
+      description:
+        'Khi nhận 409 START_SELECTION_REQUIRED, đối chiếu candidates và chọn một mã lượt START cho mỗi VĐV có nhiều ứng viên.',
+    }),
+    optional(),
+    IsArray(),
+    ArrayMinSize(1),
+    ArrayMaxSize(500),
+    ArrayUnique(),
+    IsString({ each: true }),
+    Matches(/\S/, { each: true }),
+    MaxLength(180, { each: true }),
+  );
 export class AdjustInput {
+  @startSelections() maLuotDocStartDaChon?: string[];
   @instant() gunStartTimeMoi!: string;
   @text(1000) lyDoHieuChinh!: string;
 }
@@ -163,6 +213,13 @@ export class LiveRead extends ReadFields {
   nguonDongBo!: 'ONLINE_READER';
 }
 export class BufferedRead extends ReadFields {
+  @ApiPropertyOptional({
+    description:
+      'Cùng chip qua cổng chung trong 2 giây nhưng rơi vào hai cửa sổ trạm khác nhau. Cần xác minh mốc.',
+  })
+  @optional()
+  @IsBoolean()
+  gateConflict?: boolean;
   @ApiProperty({ enum: ['OFFLINE_BUFFER'] })
   @IsIn(['OFFLINE_BUFFER'])
   nguonDongBo!: 'OFFLINE_BUFFER';

@@ -2,7 +2,8 @@ import type { Checkpoint, Prisma } from '@prisma/client';
 import type { Tx } from '../auth/auth.database.js';
 import { absent } from '../registrations/transactions.js';
 import { visible } from '../races/races.service.js';
-import { pace } from './pdf.js';
+import { officialTimes } from './official-times.js';
+import { publicPace } from './durations.js';
 import { validPublicPassage } from '../timing/results.js';
 
 const publicPoint = {
@@ -81,7 +82,7 @@ function progress(
     choXacMinh,
     chipTimeRoundedSec: elapsed === null ? null : Math.ceil(elapsed),
     gunTimeRoundedSec: last && gun ? Math.ceil((+last - +gun) / 1000) : null,
-    pace: elapsed !== null && km > 0 ? pace(elapsed, km) : null,
+    pace: publicPace(elapsed, km),
   };
 }
 
@@ -212,14 +213,8 @@ export async function spectatorProgress(tx: Tx, raceId: string, bib: string) {
         r.gunStartTimeSnapshot,
       ),
       ttThiDau: r.competitionStatus,
-      gunTimeRoundedSec: r.gunTimeSeconds,
-      chipTimeRoundedSec: r.chipTimeSeconds,
-      pace:
-        r.chipTimeSeconds !== null && km > 0
-          ? pace(r.chipTimeSeconds, km)
-          : null,
-      hangGioiTinh: r.genderRank,
-      hangNhomTuoi: r.ageGroupRank,
+      ...officialTimes(r, km),
+      choXacMinh: false,
       version: {
         id: v.id,
         versionNumber: v.versionNumber,
@@ -288,13 +283,15 @@ export async function spectatorProgress(tx: Tx, raceId: string, bib: string) {
       })
     : [];
   const reads = new Map(
-    scans.map((s) => [
-      s.checkpointId,
-      {
-        at: s.rawTimestamp,
-        valid: validPublicPassage(s),
-      },
-    ]),
+    scans
+      .filter((s) => s.passageStatus !== 'INVALID')
+      .map((s) => [
+        s.checkpointId,
+        {
+          at: s.rawTimestamp,
+          valid: validPublicPassage(s),
+        },
+      ]),
   );
   return {
     trangThai: 'TAM_THOI',

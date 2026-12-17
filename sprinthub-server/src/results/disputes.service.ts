@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Prisma, type ComplaintStatus } from '@prisma/client';
+import { CorrectionAction, Prisma, type ComplaintStatus } from '@prisma/client';
 import type { Tx } from '../auth/auth.database.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -27,7 +27,7 @@ import {
 import { EvidenceService } from './evidence.service.js';
 import { queueNews } from './boards.service.js';
 import { extname } from 'node:path';
-import { applyChange } from './changes.js';
+import { applyChange, checkGunChange } from './changes.js';
 import type { Upload } from '../registrations/files.js';
 const openStates: ComplaintStatus[] = [
   'OPEN',
@@ -47,7 +47,9 @@ const relation = {
               registrationEntry: { select: { runnerId: true } },
             },
           },
-          leaderboardVersion: { select: { distanceId: true } },
+          leaderboardVersion: {
+            select: { distanceId: true, versionNumber: true },
+          },
         },
       },
     },
@@ -367,45 +369,90 @@ export class DisputesService {
   }
   async detail(user: string, id: string) {
     await expireDisputes(this.db, id);
-    const row = await this.db.complaintOrder.findFirst({
-      where: { id, ...authorized(user) },
-      include: {
-        complaintResolution: true,
-        evidences: {
-          select: {
-            evidenceFileUrl: true,
-            originalName: true,
-            uploadedAt: true,
+    return this.db.$transaction(
+      async (tx) => {
+        const row = await tx.complaintOrder.findFirst({
+          where: { id, ...authorized(user) },
+          include: {
+            complaintResolution: { include: relation },
+            evidences: {
+              select: {
+                evidenceFileUrl: true,
+                originalName: true,
+                uploadedAt: true,
+              },
+            },
           },
-        },
+        });
+        const entry = row?.complaintResolution?.athleteResult.leaderboardEntry;
+        if (!row || !entry) return absent();
+        const distance = await tx.raceDistance.findUniqueOrThrow({
+          where: { id: entry.leaderboardVersion.distanceId },
+          select: {
+            currentLeaderboardVersion: { select: { versionNumber: true } },
+            race: {
+              select: {
+                organizerId: true,
+                staffAssignments: {
+                  where: {
+                    staffId: user,
+                    permissionStatus: 'ACTIVE',
+                    raceStaff: { title: 'TECHNICAL_SPECIALIST' },
+                    grantedRights: { has: 'HANDLE_COMPLAINTS' },
+                  },
+                  select: { staffId: true },
+                },
+              },
+            },
+          },
+        });
+        const internal =
+          distance.race.organizerId === user ||
+          distance.race.staffAssignments.length > 0;
+        const proposal = row.proposedChange;
+        const summary =
+          proposal &&
+          typeof proposal === 'object' &&
+          !Array.isArray(proposal) &&
+          Object.values(CorrectionAction).some((a) => a === proposal.action)
+            ? { action: proposal.action }
+            : null;
+        const history = await tx.auditLog.findMany({
+          where: { entityType: 'COMPLAINT', entityId: id },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: internal ? undefined : { action: true, createdAt: true },
+        });
+        return {
+          maKhieuNai: id,
+          phienBanKhieuNai: entry.leaderboardVersion.versionNumber,
+          phienBanHienHanh:
+            distance.currentLeaderboardVersion?.versionNumber ?? null,
+          phienBanDaDoiChieu: row.reviewedVersion,
+          maKQ_VDV: row.complaintResolution?.athleteResultId,
+          maPTCM: internal ? row.complaintResolution?.specialistId : undefined,
+          ttXuLy: label(row.resolutionStatus),
+          moTa: row.description,
+          loaiKhieuNai: row.complaintType,
+          lyDoQuyetDinh: row.decisionReason,
+          hanBoSung: row.needInfoDeadline,
+          duLieuDeXuatSua: internal ? proposal : summary,
+          lichSu: history,
+          tepMinhChungs: row.evidences.map((e) => ({
+            tenTep: e.originalName,
+            uploadedAt: e.uploadedAt,
+            signedUrl:
+              e.originalName !== null
+                ? this.evidence.link(id, e.evidenceFileUrl)
+                : null,
+            legacyReference:
+              internal && e.originalName === null
+                ? e.evidenceFileUrl
+                : undefined,
+          })),
+        };
       },
-    });
-    if (!row) return absent();
-    return {
-      maKhieuNai: id,
-      maKQ_VDV: row.complaintResolution?.athleteResultId,
-      maPTCM: row.complaintResolution?.specialistId,
-      ttXuLy: label(row.resolutionStatus),
-      moTa: row.description,
-      loaiKhieuNai: row.complaintType,
-      lyDoQuyetDinh: row.decisionReason,
-      hanBoSung: row.needInfoDeadline,
-      duLieuDeXuatSua: row.proposedChange,
-      lichSu: await this.db.auditLog.findMany({
-        where: { entityType: 'COMPLAINT', entityId: id },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      }),
-      tepMinhChungs: row.evidences.map((e) => ({
-        tenTep: e.originalName,
-        uploadedAt: e.uploadedAt,
-        signedUrl:
-          e.originalName !== null
-            ? this.evidence.link(id, e.evidenceFileUrl)
-            : null,
-        legacyReference:
-          e.originalName === null ? e.evidenceFileUrl : undefined,
-      })),
-    };
+      { isolationLevel: 'RepeatableRead' },
+    );
   }
   async resolve(user: string, id: string, d: Decision) {
     const change =
@@ -421,17 +468,42 @@ export class DisputesService {
           'HANDLE_COMPLAINTS',
         ]);
       const row = await tx.complaintOrder.findUniqueOrThrow({ where: { id } });
-      if (!['OPEN', 'IN_REVIEW'].includes(row.resolutionStatus))
-        conflict('DISPUTE_STATE_CONFLICT', 'Đơn không ở trạng thái đang xét.');
       const board = await tx.leaderboardVersion.findUniqueOrThrow({
         where: { id: distance.currentLeaderboardVersionId! },
       });
+      const staleProposal =
+        row.resolutionStatus === 'PENDING_CORRECTION' &&
+        row.reviewedVersion !== board.versionNumber;
+      if (
+        !['OPEN', 'IN_REVIEW'].includes(row.resolutionStatus) &&
+        !staleProposal
+      )
+        conflict('DISPUTE_STATE_CONFLICT', 'Đơn không ở trạng thái đang xét.');
+      if (
+        (staleProposal ||
+          entry.leaderboardVersion.versionNumber !== board.versionNumber ||
+          d.phienBanDaDoiChieu !== undefined) &&
+        d.phienBanDaDoiChieu !== board.versionNumber
+      )
+        conflict(
+          'DISPUTE_VERSION_CONFLICT',
+          'Cần xem lại kết quả và xác nhận số phiên bản hiện hành.',
+        );
       let status: ComplaintStatus = d.quyetDinh;
       if (change) {
         target(change, entry.registrationId, entry.registrationOrder.waveId);
-        if (board.status === 'FINAL' || board.status === 'PUBLISHED')
+        if (board.status === 'FINAL' || board.status === 'PUBLISHED') {
+          if (change.action === 'UPDATE_GUN_START')
+            await checkGunChange(
+              tx,
+              distance.id,
+              user,
+              change,
+              d.lyDoQuyetDinh,
+              'preview',
+            );
           status = 'PENDING_CORRECTION';
-        else {
+        } else {
           const before = await currentEntry(
             tx,
             distance.id,
@@ -468,6 +540,7 @@ export class DisputesService {
           resolutionStatus: status,
           decisionReason: d.lyDoQuyetDinh,
           proposedChange: change ? json(change) : Prisma.DbNull,
+          reviewedVersion: board.versionNumber,
           needInfoDeadline: deadline,
           resolvedAt: ['ACCEPTED', 'REJECTED'].includes(status)
             ? new Date()
@@ -486,7 +559,7 @@ export class DisputesService {
         id,
         'RESOLVE',
         { status: row.resolutionStatus },
-        { status, change, deadline },
+        { status, change, deadline, reviewedVersion: board.versionNumber },
         d.lyDoQuyetDinh,
       );
       await queueNews(

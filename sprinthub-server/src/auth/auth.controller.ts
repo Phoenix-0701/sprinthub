@@ -109,7 +109,9 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
-    summary: 'API-05: Đổi refresh token; dùng lại token cũ sẽ thu hồi cả phiên',
+    summary: 'API-05 · Đổi refresh token',
+    description:
+      'Dùng lại token cũ sẽ thu hồi cả phiên. Khi phiên còn dưới một giây, API trả 401 SESSION_INVALID và yêu cầu đăng nhập lại.',
   })
   @ApiOkResponse({ type: TokenResponse })
   refresh(@Body() dto: RefreshDto) {
@@ -156,7 +158,6 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   @UseGuards(AccessTokenGuard)
   @ApiBearerAuth()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({
     summary:
       'API-11: Nhận lời mời nhân sự bằng tài khoản đã xác thực đúng email',

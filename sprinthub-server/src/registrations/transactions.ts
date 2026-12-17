@@ -1,3 +1,5 @@
+import { retryTransaction } from '../prisma/transaction-errors.js';
+import { courseFields } from '../configuration/readiness.js';
 import {
   BadRequestException,
   ConflictException,
@@ -27,8 +29,8 @@ export async function transact<T>(
         timeout: 30000,
       });
     } catch (e) {
+      if (retryTransaction(e, i)) continue;
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
-        if (e.code === 'P2034' && i < 2) continue;
         if (e.code === 'P2002')
           conflict('DUPLICATE_RECORD', 'Bản ghi đã tồn tại.');
       }
@@ -36,13 +38,23 @@ export async function transact<T>(
     }
 }
 export async function lockDistance(tx: Tx, id: string) {
-  const rows = await tx.$queryRaw<
+  // Two statements keep PostgreSQL's join plan from locking the distance first.
+  const [race] = await tx.$queryRaw<
     { id: string }[]
-  >`SELECT d.id FROM race_distances d JOIN races r ON r.id=d.race_id WHERE d.id=${id} FOR UPDATE OF d FOR SHARE OF r`;
-  if (!rows.length) absent();
+  >`SELECT r.id FROM races r JOIN race_distances d ON d.race_id=r.id WHERE d.id=${id} FOR SHARE OF r`;
+  if (!race) absent();
+  const [distance] = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM race_distances WHERE id=${id} AND race_id=${race.id} FOR UPDATE`;
+  if (!distance) absent();
   return tx.raceDistance.findUniqueOrThrow({
     where: { id },
-    include: { race: true, ageGroups: true },
+    include: {
+      startWaves: courseFields.startWaves,
+      checkpoints: courseFields.checkpoints,
+      race: true,
+      ageGroups: true,
+    },
   });
 }
 export async function locked(tx: Tx, id: string, user?: string) {

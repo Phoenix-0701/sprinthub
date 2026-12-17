@@ -4,6 +4,7 @@ import type { Tx } from '../auth/auth.database.js';
 import { absent, conflict } from '../registrations/transactions.js';
 import type { HeartbeatInput } from './timing.dto.js';
 import { requireBridgeReader } from './access.js';
+import { recordClockSample } from './timing-reviews.js';
 import { heartbeatView, ttlMs } from './decoder-health.js';
 export { heartbeatView, ttlMs, syncStatus } from './decoder-health.js';
 
@@ -44,12 +45,13 @@ export async function recordHeartbeat(
 ) {
   const rows = await tx.$queryRaw<
     { id: string }[]
-  >`SELECT p.id FROM checkpoints p JOIN race_distances d ON d.id=p.distance_id WHERE p.id=${id} FOR SHARE OF d FOR UPDATE OF p`;
+  >`SELECT p.id FROM checkpoints p JOIN race_distances d ON d.id=p.distance_id WHERE p.id=${id} FOR UPDATE OF d,p`;
   if (!rows.length) return absent();
   const station = await tx.checkpoint.findUniqueOrThrow({
     where: { id },
     select: {
       id: true,
+      distanceId: true,
       bridgeReaderId: true,
       distance: { select: { timingClosedAt: true } },
     },
@@ -64,6 +66,7 @@ export async function recordHeartbeat(
   };
   const old = await tx.stationHeartbeat.findUnique({ where }),
     t1 = new Date(d.t1ClientSendTime);
+  if (old?.retiredAt) conflict('READER_RETIRED', 'Đầu đọc đã ngừng sử dụng.');
   if (old && old.receivedAt > received)
     conflict('STALE_HEARTBEAT', 'Nhịp mới hơn đã được ghi.');
   const prev = [d.prevT1, d.prevT2, d.prevT3, d.prevT4ClientReceiveTime];
@@ -134,6 +137,21 @@ export async function recordHeartbeat(
               observedAt: d.decoder.observedAt,
               mode: d.decoder.mode,
               readerHealthy: d.decoder.readerHealthy,
+              ...(d.decoder.antennas !== undefined && {
+                antennas: d.decoder.antennas,
+              }),
+              ...(d.decoder.requiredAntennas !== undefined && {
+                requiredAntennas: d.decoder.requiredAntennas,
+              }),
+              ...(d.decoder.mappingReady !== undefined && {
+                mappingReady: d.decoder.mappingReady,
+              }),
+              ...(d.decoder.sourceBox !== undefined && {
+                sourceBox: d.decoder.sourceBox,
+              }),
+              ...(d.decoder.degradedSources !== undefined && {
+                degradedSources: d.decoder.degradedSources,
+              }),
               clockRunning: d.decoder.clockRunning,
               timeSource: d.decoder.timeSource,
               clockBasis: d.decoder.clockBasis,
@@ -157,12 +175,14 @@ export async function recordHeartbeat(
     create: { ...where.checkpointId_readerId, ...data },
     update: data,
   });
+  const view = heartbeatView(row, sent, closed, station.bridgeReaderId);
+  if (bridge) await recordClockSample(tx, station.distanceId, row, view);
   return {
     maTram: id,
     t2ServerReceiveTime: received,
     t3ServerTransmitTime: sent,
     timingClosedAt: closed,
-    ...heartbeatView(row, sent, closed, station.bridgeReaderId),
+    ...view,
     heartbeatTtlSeconds: 60,
   };
 }

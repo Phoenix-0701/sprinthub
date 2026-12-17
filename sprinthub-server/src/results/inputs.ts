@@ -1,3 +1,4 @@
+import { IsSupportedDate } from '../common/http/iso-date.js';
 import { applyDecorators, BadRequestException } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type, plainToInstance } from 'class-transformer';
@@ -12,9 +13,9 @@ import {
   IsBoolean,
   IsObject,
   ValidateIf,
-  IsISO8601,
   validateSync,
 } from 'class-validator';
+import { startSelections } from '../timing/timing.dto.js';
 import { CorrectionAction } from '@prisma/client';
 const optional = () => ValidateIf((_o, v) => v !== undefined);
 const text = (n = 180) =>
@@ -32,11 +33,7 @@ const opt = () =>
     Matches(/\S/),
     MaxLength(180),
   );
-const date = () =>
-  applyDecorators(
-    IsISO8601({ strict: true }),
-    Matches(/T.*(?:Z|[+-]\d{2}:\d{2})$/i),
-  );
+const date = () => IsSupportedDate('instant');
 export const finalStates = [
   'FINISHED',
   'DNS',
@@ -61,6 +58,7 @@ export class Change {
   @opt() maDangKy?: string;
   @opt() maTram?: string;
   @opt() maWave?: string;
+  @startSelections() maLuotDocStartDaChon?: string[];
   @ApiPropertyOptional() @optional() @date() timestampMoi?: string;
   @ApiPropertyOptional() @optional() @date() gunStartTimeMoi?: string;
   @ApiPropertyOptional({ enum: finalStates })
@@ -93,6 +91,7 @@ export function parseChange(raw: unknown): Change {
     throw new BadRequestException('Thông tin thay đổi không hợp lệ.');
   const required = fields[c.action],
     allowed = ['action', ...required];
+  if (c.action === 'UPDATE_GUN_START') allowed.push('maLuotDocStartDaChon');
   if (c.action === 'SWAP_OR_REBIND_CHIP_BIB') {
     allowed.push('maDangKyB', 'maChipMoiB');
     if (
@@ -183,6 +182,16 @@ export class ComplaintQuery extends Page {
   ttXuLy?: (typeof complaintStates)[number];
 }
 export class Decision {
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    description:
+      'Số phiên bản hiện hành đã đối chiếu lại khi bảng thay đổi từ lúc gửi đơn hoặc duyệt đề xuất.',
+  })
+  @optional()
+  @IsInt()
+  @Min(1)
+  phienBanDaDoiChieu?: number;
   @ApiProperty({ enum: decisions })
   @IsIn(decisions)
   quyetDinh!: (typeof decisions)[number];

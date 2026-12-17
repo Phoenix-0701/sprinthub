@@ -30,7 +30,13 @@ export class TokenResponse {
   @ApiProperty() accessToken: string;
   @ApiProperty() refreshToken: string;
   @ApiProperty({ example: 'Bearer' }) tokenType: string;
-  @ApiProperty({ example: 900 }) expiresIn: number;
+  @ApiProperty({
+    example: 900,
+    minimum: 1,
+    maximum: 900,
+    description: 'Số giây còn hiệu lực của access token.',
+  })
+  expiresIn: number;
 }
 class AssignedRaceResponse {
   @ApiProperty() maGiai: string;

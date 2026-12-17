@@ -1,3 +1,12 @@
+import { filterDate } from '../common/http/iso-date.js';
+import {
+  approved,
+  courseIssue,
+  courseFields,
+  cotWarning,
+} from '../configuration/readiness.js';
+import { bibPlan, bibSource } from '../configuration/bibs.js';
+import { requestCancellationRefunds } from '../registrations/settlement.js';
 import {
   BadRequestException,
   ConflictException,
@@ -18,6 +27,9 @@ import {
   type ManageQuery,
   type PublicQuery,
 } from './race.dto.js';
+import { years } from '../registrations/classification.js';
+import { transact } from '../registrations/transactions.js';
+import { owner } from '../configuration/scope.js';
 import { cutoffMinutes } from '../configuration/checkpoint.js';
 import { makeWord, proofType, type Upload } from './dossier.js';
 
@@ -162,13 +174,8 @@ function ready(r: Configured) {
     .map(([k]) => k);
   if (!r.distances.length) missing.push('cự ly');
   for (const d of r.distances) {
-    if (
-      !d.checkpoints.some((c) => c.checkpointType === 'START') ||
-      !d.checkpoints.some((c) => c.checkpointType === 'FINISH')
-    )
-      missing.push(d.name + ' – trạm START/FINISH');
-    if (!d.ageGroups.length) missing.push(d.name + ' – nhóm tuổi');
-    if (!d.startWaves.length) missing.push(d.name + ' – wave');
+    const issue = courseIssue(d);
+    if (issue) missing.push(d.name + ' – ' + issue);
   }
   if (missing.length)
     throw new BadRequestException('Thiếu cấu hình: ' + missing.join(', '));
@@ -178,12 +185,9 @@ export class RacesService {
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
   async list(q: ManageQuery | PublicQuery, userId?: string) {
     const pub = q as PublicQuery;
-    const end =
-      pub.toDate &&
-      new Date(
-        pub.toDate.length === 10 ? pub.toDate + 'T23:59:59.999Z' : pub.toDate,
-      );
-    if (pub.fromDate && end && new Date(pub.fromDate) > end)
+    const start = filterDate(pub.fromDate);
+    const end = filterDate(pub.toDate, true);
+    if (start && end && start > end)
       throw new BadRequestException('Khoảng ngày không hợp lệ.');
     const where: Prisma.RaceWhereInput = {
       ...(userId
@@ -207,8 +211,8 @@ export class RacesService {
         ? { contains: q.keyword.trim(), mode: 'insensitive' }
         : undefined,
       eventDate: {
-        gte: pub.fromDate ? new Date(pub.fromDate) : undefined,
-        lte: end || undefined,
+        gte: start,
+        lte: end,
       },
     };
     if (
@@ -233,6 +237,7 @@ export class RacesService {
                 name: true,
                 entryFee: true,
                 timingCanceledAt: true,
+                ...courseFields,
               },
             },
           },
@@ -244,12 +249,19 @@ export class RacesService {
     return {
       items: rows.map((r) => ({
         ...view(r),
-        cuLy: r.distances.map((d) => ({
-          maCuLy: d.id,
-          tenCuLy: d.name,
-          lePhi: d.entryFee,
-          huyLuc: d.timingCanceledAt,
-        })),
+        cuLy: r.distances
+          .filter(
+            (d) =>
+              userId ||
+              d.timingCanceledAt ||
+              !courseIssue(d, approved(r.status)),
+          )
+          .map((d) => ({
+            maCuLy: d.id,
+            tenCuLy: d.name,
+            lePhi: d.entryFee,
+            huyLuc: d.timingCanceledAt,
+          })),
       })),
       page: q.page,
       limit: q.limit,
@@ -279,10 +291,47 @@ export class RacesService {
       },
     });
     if (!r) throw new NotFoundException('Không tìm thấy giải.');
+    const canhBaoCauHinh: {
+      code: string;
+      message: string;
+      maCuLy: string | null;
+    }[] = [];
+    if (userId) {
+      const { missing } = bibPlan(r.distances, await bibSource(this.db, id));
+      if (missing)
+        canhBaoCauHinh.push({
+          code: 'BIB_POOL_SHORTAGE',
+          message: 'Thiếu ' + missing + ' số BIB nếu đủ sức chứa.',
+          maCuLy: null,
+        });
+      for (const d of r.distances) {
+        if (d.timingCanceledAt) continue;
+        const issue = courseIssue(d, approved(r.status));
+        if (issue)
+          canhBaoCauHinh.push({
+            code: 'COURSE_NOT_READY',
+            message: 'Kiểm tra ' + issue,
+            maCuLy: d.id,
+          });
+        if (cotWarning(d.checkpoints))
+          canhBaoCauHinh.push({
+            code: 'COT_BEFORE_REQUIRED_CP',
+            message: 'COT đích sớm hơn COT trạm bắt buộc.',
+            maCuLy: d.id,
+          });
+      }
+    }
     return {
       ...view(r),
-      cuLy: r.distances.map(distanceView),
-      ...(userId ? { hoSo: r.approvalDossier, maGiaiGoc: r.sourceRaceId } : {}),
+      cuLy: r.distances
+        .filter(
+          (d) =>
+            userId || d.timingCanceledAt || !courseIssue(d, approved(r.status)),
+        )
+        .map(distanceView),
+      ...(userId
+        ? { canhBaoCauHinh, hoSo: r.approvalDossier, maGiaiGoc: r.sourceRaceId }
+        : {}),
     };
   }
   async create(user: string, d: RaceInput) {
@@ -352,13 +401,19 @@ export class RacesService {
     });
   }
   update(user: string, id: string, d: RaceInput | TrackingInput) {
-    return authTransaction(this.db, async (tx) => {
+    return transact(this.db, async (tx) => {
+      // Registration takes a shared lock on the race before reading its date.
+      await owner(tx, user, id);
       const r = await owned(tx, id, user);
       const data = 'tenGiai' in d ? fields(d) : undefined;
       if (
         r.status === 'CANCELED' ||
         (data &&
-          ['IN_PROGRESS', 'COMPLETED'].includes(r.status) &&
+          (approved(r.status) ||
+            ['IN_PROGRESS', 'COMPLETED'].includes(r.status) ||
+            (await tx.approvalDossier.count({
+              where: { raceId: id, status: 'APPROVED' },
+            }))) &&
           (
             [
               'eventDate',
@@ -369,13 +424,43 @@ export class RacesService {
               'expectedParticipants',
               'location',
               'complaintWindowHours',
+              'name',
+              'description',
+              'organizationUnit',
+              'contactInfo',
             ] as const
-          ).some((k) => r[k]?.valueOf() !== data[k].valueOf()))
+          ).some((k) => r[k]?.valueOf() !== data[k]?.valueOf()))
       )
         throw new ConflictException({
           code: 'RACE_CONFIG_LOCKED',
           message: 'Cấu hình giải đã khóa.',
         });
+      if (data && r.eventDate?.getTime() !== data.eventDate.getTime()) {
+        const orders = await tx.registrationOrder.findMany({
+          where: { raceId: id, snapshotState: 'CAPTURED' },
+          select: {
+            ageOnRaceDaySnapshot: true,
+            registrationEntry: {
+              select: {
+                runner: { select: { user: { select: { dateOfBirth: true } } } },
+              },
+            },
+          },
+        });
+        if (
+          orders.some((o) => {
+            const dob = o.registrationEntry?.runner.user.dateOfBirth;
+            return (
+              !dob || years(dob, data.eventDate) !== o.ageOnRaceDaySnapshot
+            );
+          })
+        )
+          throw new ConflictException({
+            code: 'RACE_AGE_SNAPSHOT_CONFLICT',
+            message:
+              'Ngày thi đấu mới không khớp tuổi đã lưu trên đơn đăng ký.',
+          });
+      }
       const enabled = d.choPhepTheoDoiTrucTiep;
       if (enabled !== undefined && enabled !== r.liveTrackingEnabled) {
         await tx.auditLog.create({
@@ -398,7 +483,8 @@ export class RacesService {
     });
   }
   cancel(user: string, id: string, reason: string) {
-    return authTransaction(this.db, async (tx) => {
+    return transact(this.db, async (tx) => {
+      await owner(tx, user, id);
       const r = await owned(tx, id, user);
       if (
         ['IN_PROGRESS', 'COMPLETED', 'CANCELED'].includes(r.status) ||
@@ -406,6 +492,7 @@ export class RacesService {
       )
         throw new ConflictException('Chỉ được hủy giải chưa diễn ra.');
       await tx.race.update({ where: { id }, data: { status: 'CANCELED' } });
+      await requestCancellationRefunds(tx, id, user, reason);
       await tx.auditLog.create({
         data: {
           entityType: 'RACE',
@@ -559,7 +646,26 @@ export class RacesService {
           action: 'APPROVE_DOSSIER',
           actorUserId: user,
           beforeData: { status: r.status },
-          afterData: { status: 'APPROVED', camKet100: true, proofType: mime },
+          afterData: {
+            status: 'APPROVED',
+            camKet100: true,
+            proofType: mime,
+            snapshot: JSON.parse(
+              JSON.stringify({
+                ...view(r),
+                cuLy: r.distances.map((d) => ({
+                  ...distanceView(d),
+                  tepGPX: undefined,
+                  tram: d.checkpoints.map((c) => ({
+                    id: c.id,
+                    type: c.checkpointType,
+                    km: c.cumulativeDistanceKm,
+                    cot: c.cutoffDurationSeconds,
+                  })),
+                })),
+              }),
+            ) as Prisma.InputJsonObject,
+          },
         },
       });
       return { maGiai: id, status: 'APPROVED', camKet100: true };

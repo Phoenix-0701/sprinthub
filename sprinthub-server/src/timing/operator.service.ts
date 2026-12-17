@@ -1,4 +1,8 @@
 import {
+  requestCancellationRefunds,
+  closePendingSettlements,
+} from '../registrations/settlement.js';
+import {
   BadRequestException,
   ConflictException,
   Inject,
@@ -15,6 +19,7 @@ import {
   transact,
 } from '../registrations/transactions.js';
 import { heartbeatView, storedBridgeSequences } from './heartbeat.js';
+import { recoverStarts } from './start-recovery.js';
 import { editableBoard, recalculate } from './results.js';
 import { queueAnnouncement } from '../reporting/notifications.service.js';
 import type { AdjustInput, CloseInput, GunInput } from './timing.dto.js';
@@ -106,7 +111,7 @@ export class OperatorService {
             checkpoints: {
               orderBy: { sequenceOrder: 'asc' },
               include: {
-                heartbeats: true,
+                heartbeats: { where: { retiredAt: null } },
                 _count: {
                   select: {
                     scans: { where: { passageStatus: { not: 'INVALID' } } },
@@ -170,6 +175,7 @@ export class OperatorService {
   }
   gun(user: string, id: string, key: string | undefined, body: GunInput) {
     return transact(this.db, async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id=${user} FOR UPDATE`;
       const { wave, distance } = await ownedWave(tx, user, id);
       let executed = false;
       const response = await once(
@@ -206,7 +212,7 @@ export class OperatorService {
                 { checkpointType: { in: ['START', 'FINISH'] } },
               ],
             },
-            include: { heartbeats: true },
+            include: { heartbeats: { where: { retiredAt: null } } },
           });
           const now = new Date();
           if (
@@ -235,7 +241,7 @@ export class OperatorService {
           )
             conflict(
               'STATION_CLOCK_OUT_OF_SYNC',
-              'Trạm chưa đo đủ bốn mốc hoặc lệch quá 2 giây.',
+              'Cần đủ bốn mốc giờ. Sai số tổng decoder so với máy chủ tối đa 500 ms, đường HTTP tối đa 2 giây.',
             );
           const changed = await tx.startWave.updateMany({
             where: {
@@ -251,6 +257,8 @@ export class OperatorService {
             where: { id: distance.raceId },
             data: { status: 'IN_PROGRESS' },
           });
+          if (distance.race.status !== 'IN_PROGRESS')
+            await closePendingSettlements(tx, distance.raceId, user);
           await tx.auditLog.create({
             data: {
               entityType: 'START_WAVE',
@@ -287,6 +295,16 @@ export class OperatorService {
           'INVALID_GUN_START',
           'Cần giờ xuất phát thực tế trong thời gian thi đấu.',
         );
+      const doiChieuStart = await recoverStarts(
+        tx,
+        distance.id,
+        id,
+        wave.gunStartTime,
+        next,
+        user,
+        d.lyDoHieuChinh,
+        d.maLuotDocStartDaChon,
+      );
       await tx.startWave.update({
         where: { id },
         data: { gunStartTime: next },
@@ -299,12 +317,13 @@ export class OperatorService {
           actorUserId: user,
           reason: d.lyDoHieuChinh,
           beforeData: { gunStartTime: wave.gunStartTime.toISOString() },
-          afterData: { gunStartTime: next.toISOString() },
+          afterData: { gunStartTime: next.toISOString(), doiChieuStart },
         },
       });
       return {
         maWave: id,
         gunStartTime: next,
+        doiChieuStart,
         ...(await recalculate(tx, distance.id)),
       };
     });
@@ -422,6 +441,7 @@ export class OperatorService {
           where: { id },
           data: { timingCanceledAt: now },
         });
+        await requestCancellationRefunds(tx, d.raceId, user, reason, id);
         await tx.startWave.updateMany({
           where: { distanceId: id },
           data: { status: 'CANCELED' },

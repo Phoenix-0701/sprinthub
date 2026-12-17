@@ -22,7 +22,15 @@ const readerFields = {
         timeSource: values('MANUAL', 'GPS', 'GPS_ESTIMATED', 'UNKNOWN'),
         clockBasis: values('CALENDAR', 'RELATIVE', 'UNKNOWN'),
       },
-      { offsetMs: nullable(numeric), uncertaintyMs: nullable(numeric) },
+      {
+        offsetMs: nullable(numeric),
+        uncertaintyMs: nullable(numeric),
+        antennas: textValue,
+        requiredAntennas: textValue,
+        mappingReady: booleanValue,
+        sourceBox: textValue,
+        degradedSources: integer,
+      },
     ),
   ),
   decoderOffsetMs: nullable(numeric),
@@ -53,7 +61,7 @@ const readItem = objectSchema(
     status: values('REJECTED', 'ACCEPTED', 'DUPLICATE', 'CONFLICT_PAYLOAD'),
     retryable: booleanValue,
   },
-  { code: textValue },
+  { code: textValue, evidenceOnly: booleanValue },
 );
 
 const classificationCounts = { type: 'object', additionalProperties: integer };
@@ -105,6 +113,10 @@ export const timingResponses = {
     alreadyStarted: booleanValue,
   }),
   adjustedGunStart: objectSchema({
+    doiChieuStart: objectSchema({
+      khoiPhuc: arrayOf(textValue),
+      canXacMinh: arrayOf(textValue),
+    }),
     maPhienBan: textValue,
     phanLoai: classificationCounts,
     maWave: textValue,
@@ -148,7 +160,7 @@ export const timingResponses = {
       status: values('ACCEPTED', 'DUPLICATE'),
       retryable: booleanValue,
     },
-    { code: textValue },
+    { code: textValue, evidenceOnly: booleanValue },
   ),
   readBatch: objectSchema({ maTram: textValue, items: arrayOf(readItem) }),
   backupNote: objectSchema({

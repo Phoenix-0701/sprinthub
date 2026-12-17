@@ -198,14 +198,27 @@ export class OrderQueries {
     await this.own(user, id);
     const { page, limit, skip } = pagination(q);
     const conditions = Prisma.sql`FROM payment_transactions p JOIN registration_orders o ON o.id=p.registration_id JOIN races r ON r.id=o.race_id JOIN registration_entries e ON e.registration_id=o.id LEFT JOIN manual_bank_transfers m ON m.transaction_id=p.id WHERE r.id=${id} AND r.organizer_id=${user} ${q.maCuLy ? Prisma.sql`AND e.distance_id=${q.maCuLy}` : Prisma.empty}`;
-    const kind = Prisma.sql`CASE WHEN p.status='PAYMENT_PENDING' AND m.transaction_id IS NOT NULL THEN 'MANUAL_PENDING' WHEN p.status='OVERPAID_REFUND_REQUIRED' THEN 'OVERPAID' WHEN p.status IN ('PAID_OVER_CAPACITY','PAID_AFTER_CUTOFF') THEN 'LATE_PAID_HOLD' END`;
-    const scope = Prisma.sql`${conditions} AND ${kind} ${q.type ? Prisma.sql`= ${q.type}` : Prisma.sql`IS NOT NULL`} AND (p.status='PAYMENT_PENDING' OR COALESCE((SELECT sum(f.amount) FROM payment_refunds f WHERE f.transaction_id=p.id AND f.status='SUCCEEDED'),0)<p.amount)`;
+    const refunded = Prisma.sql`COALESCE((SELECT sum(f.amount) FROM payment_refunds f WHERE f.transaction_id=p.id AND f.status='SUCCEEDED'),0)`;
+    // Include legacy settled orders that were never decided before gun start.
+    const stranded = Prisma.sql`(p.status='SUCCESS' AND o.settled_payment_transaction_id=p.id AND o.approval_status='PENDING' AND o.payment_status IN ('PAID','PARTIALLY_REFUNDED') AND r.status IN ('IN_PROGRESS','COMPLETED'))`;
+    const outstanding = Prisma.sql`(${stranded} OR p.status IN ('PAID_REFUND_REQUIRED','OVERPAID_REFUND_REQUIRED','PAID_AFTER_CUTOFF','PAID_OVER_CAPACITY') OR EXISTS(SELECT 1 FROM payment_refunds f WHERE f.transaction_id=p.id AND f.status IN ('REQUESTED','PROCESSING','FAILED','SUCCEEDED') AND (f.status<>'SUCCEEDED' OR f.reason IN ('REGISTRATION_REJECTED','DISTANCE_CANCELED','RACE_CANCELED','ORDER_CANCELED','LATE_PAYMENT_REGISTRATION_LOCKED'))))`;
+    const kind = Prisma.sql`CASE WHEN p.status='PAYMENT_PENDING' AND m.transaction_id IS NOT NULL THEN 'MANUAL_PENDING'
+      WHEN p.status='AMOUNT_MISMATCH_HOLD' THEN 'AMOUNT_MISMATCH'
+      WHEN p.status='OVERPAID_REFUND_REQUIRED' THEN 'OVERPAID'
+      WHEN p.status IN ('PAID_OVER_CAPACITY','PAID_AFTER_CUTOFF') THEN 'LATE_PAID_HOLD'
+      WHEN ${outstanding} THEN 'REFUND_PENDING' END`;
+    const scope = Prisma.sql`${conditions} AND ${q.type === 'REFUND_PENDING' ? outstanding : Prisma.sql`${kind} ${q.type ? Prisma.sql`= ${q.type}` : Prisma.sql`IS NOT NULL`}`} AND (p.status IN ('PAYMENT_PENDING','AMOUNT_MISMATCH_HOLD') OR ${refunded}<p.amount)`;
     type Item = {
       maGiaoDich: string;
       maDangKy: string;
       maCuLy: string;
       type: string;
       soTien: Prisma.Decimal;
+      lyDoHoan: string | null;
+      daHoan: Prisma.Decimal;
+      conLai: Prisma.Decimal;
+      soTienCongBao: Prisma.Decimal | null;
+      tienTeCongBao: string | null;
       ttGiaoDich: string;
       ttThanhToan: string;
     };
@@ -216,7 +229,10 @@ export class OrderQueries {
         >`SELECT count(*)::int AS total ${scope}`,
         this.db.$queryRaw<
           Item[]
-        >`SELECT p.id AS "maGiaoDich",o.id AS "maDangKy",e.distance_id AS "maCuLy",${kind} AS type,p.amount AS "soTien",p.status AS "ttGiaoDich",o.payment_status AS "ttThanhToan" ${scope} ORDER BY p.transaction_time,p.id LIMIT ${limit} OFFSET ${skip}`,
+        >`SELECT p.id AS "maGiaoDich",o.id AS "maDangKy",e.distance_id AS "maCuLy",${kind} AS type,p.amount AS "soTien",${refunded}::decimal AS "daHoan",(p.amount-${refunded})::decimal AS "conLai",
+          (SELECT (payload->>'amount100')::decimal/100 FROM payment_webhook_events WHERE transaction_id=p.id AND signature_verified AND error_code='04' AND (payload->>'amount100') ~ '^[0-9]{1,20}$' ORDER BY received_at DESC,id LIMIT 1) AS "soTienCongBao",
+(SELECT payload->>'currency' FROM payment_webhook_events WHERE transaction_id=p.id AND signature_verified AND error_code='04' ORDER BY received_at DESC,id LIMIT 1) AS "tienTeCongBao",
+COALESCE((SELECT reason FROM payment_refunds WHERE transaction_id=p.id AND status<>'CANCELED' ORDER BY created_at DESC,id LIMIT 1),CASE WHEN ${stranded} THEN 'LATE_PAYMENT_REGISTRATION_LOCKED'::"RefundReason" END) AS "lyDoHoan",p.status AS "ttGiaoDich",o.payment_status AS "ttThanhToan" ${scope} ORDER BY p.transaction_time,p.id LIMIT ${limit} OFFSET ${skip}`,
       ],
       { isolationLevel: 'RepeatableRead' },
     );

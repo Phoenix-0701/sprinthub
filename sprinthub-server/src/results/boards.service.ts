@@ -3,7 +3,7 @@ import type { CompetitionStatus, Prisma } from '@prisma/client';
 import type { Tx } from '../auth/auth.database.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { conflict, absent, transact } from '../registrations/transactions.js';
-import { editableBoard, recalculate } from '../timing/results.js';
+import { editableBoard, gateWindowMs, recalculate } from '../timing/results.js';
 import { heartbeatView, storedBridgeSequences } from '../timing/heartbeat.js';
 import { scope, boardScope, audit, viewRights, json } from './scope.js';
 import {
@@ -13,7 +13,44 @@ import {
   type ResolveAnomaly,
 } from './inputs.js';
 import { applyChange } from './changes.js';
+import { checkClassification } from '../registrations/classification.js';
+
+export async function checkRoster(tx: Tx, boardId: string, distanceId: string) {
+  // Compare IDs in both directions. Equal counts can hide a substitution.
+  const [mismatch] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT coalesce(roster.id,board.id) AS id
+    FROM (SELECT o.id FROM registration_orders o JOIN registration_entries e ON e.registration_id=o.id
+          WHERE e.distance_id=${distanceId} AND o.approval_status='APPROVED') roster
+    FULL JOIN (SELECT registration_id AS id FROM leaderboard_entries WHERE leaderboard_version_id=${boardId}) board USING(id)
+    WHERE roster.id IS NULL OR board.id IS NULL LIMIT 1`;
+  if (mismatch)
+    conflict(
+      'RESULT_ROSTER_MISMATCH',
+      'Danh sách đơn đã duyệt và bảng kết quả không khớp. Kiểm tra đơn ' +
+        mismatch.id +
+        '.',
+    );
+}
+
 export async function completeResults(tx: Tx, boardId: string) {
+  const version = await tx.leaderboardVersion.findUniqueOrThrow({
+    where: { id: boardId },
+    select: { distanceId: true },
+  });
+  await checkClassification(tx, version.distanceId);
+  await checkRoster(tx, boardId, version.distanceId);
+  const [badWave] = await tx.$queryRaw<{ id: string }[]>`
+    SELECT o.id FROM leaderboard_entries e JOIN athlete_results a ON a.id=e.athlete_result_id
+    JOIN registration_orders o ON o.id=e.registration_id LEFT JOIN start_waves w ON w.id=o.wave_id
+    WHERE e.leaderboard_version_id=${boardId} AND a.competition_status='WAVE_CANCELED'
+      AND (w.id IS NULL OR w.distance_id<>${version.distanceId} OR w.status<>'CANCELED'
+        OR w.gun_start_time IS NOT NULL OR a.wave_id_snapshot IS DISTINCT FROM o.wave_id
+        OR a.gun_start_time_snapshot IS NOT NULL) LIMIT 1`;
+  if (badWave)
+    conflict(
+      'CANCELED_WAVE_SNAPSHOT_MISMATCH',
+      'Cần xác minh lại wave đã hủy của đơn ' + badWave.id + '.',
+    );
   const where: Prisma.LeaderboardEntryWhereInput = {
     leaderboardVersionId: boardId,
     athleteResult: {
@@ -55,13 +92,19 @@ export async function completeResults(tx: Tx, boardId: string) {
     JOIN registration_orders o ON o.id = e.registration_id
     LEFT JOIN start_waves w ON w.id = o.wave_id
     WHERE e.leaderboard_version_id = ${boardId} AND a.competition_status = 'FINISHED'
-      AND (a.wave_id_snapshot IS DISTINCT FROM o.wave_id
+      AND (w.id IS NULL OR w.distance_id<>${version.distanceId} OR w.gun_start_time IS NULL OR w.status='CANCELED'
+          OR a.wave_id_snapshot IS DISTINCT FROM o.wave_id
         OR a.gun_start_time_snapshot IS DISTINCT FROM w.gun_start_time
+        OR (a.chip_time_ms <= ${gateWindowMs} AND EXISTS (
+          SELECT 1 FROM checkpoints s JOIN checkpoints f
+            ON f.distance_id=s.distance_id AND f.bridge_reader_id=s.bridge_reader_id
+          WHERE s.distance_id=${version.distanceId} AND s.checkpoint_type='START' AND f.checkpoint_type='FINISH'
+        ))
         OR a.timing_evidence->>'temporaryStart' IS NOT NULL
         OR a.timing_evidence->'flags' IS DISTINCT FROM '[]'::jsonb
         OR EXISTS (
           SELECT 1 FROM checkpoints cp
-          WHERE cp.distance_id = w.distance_id
+          WHERE cp.distance_id = ${version.distanceId}
             AND (cp.is_mandatory OR cp.checkpoint_type IN ('START', 'FINISH'))
             AND NOT coalesce((a.timing_evidence->'passages') @>
               jsonb_build_array(jsonb_build_object('checkpointId', cp.id)), false)
@@ -102,7 +145,11 @@ async function unsyncedStations(
   const stations = await tx.checkpoint.findMany({
     where: { distanceId },
     orderBy: { sequenceOrder: 'asc' },
-    select: { id: true, heartbeats: true, bridgeReaderId: true },
+    select: {
+      id: true,
+      heartbeats: { where: { retiredAt: null } },
+      bridgeReaderId: true,
+    },
   });
   const stored = await storedBridgeSequences(tx, closed ? stations : []);
   const now = new Date();

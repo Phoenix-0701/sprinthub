@@ -21,6 +21,8 @@ import {
   ApiTags,
   ApiParam,
   ApiOkResponse,
+  ApiConflictResponse,
+  ApiServiceUnavailableResponse,
   ApiOperation,
   ApiBearerAuth,
   ApiConsumes,
@@ -117,7 +119,11 @@ export class ReportingController {
       'Thống kê tổng hợp, từng nhóm phân hạng, bộ lọc và phiên bản kết quả đã dùng.',
     schema: reportingResponses.statistics,
   })
-  @ApiOperation({ summary: 'API-82 · Thống kê của giải' })
+  @ApiOperation({
+    summary: 'API-82 · Thống kê của giải',
+    description:
+      'Nhóm theo cự ly, giới tính và ID nhóm tuổi. kitPending chỉ tính đơn đủ điều kiện bàn giao kit, gồm chip đang gán và wave chưa chạy. started cần START hợp lệ từ giờ súng, loại DNS và wave hủy. completionPercent bằng FINISHED / started × 100, trả null khi chưa có người xuất phát.',
+  })
   statistics(
     @Req() r: AuthRequest,
     @Param('maGiai') id: string,
@@ -131,7 +137,10 @@ export class ReportingController {
     description: 'Tệp báo cáo PDF hoặc Excel (.xlsx) theo tham số format.',
     schema: reportingResponses.report,
   })
-  @ApiOperation({ summary: 'API-83 · Xuất báo cáo' })
+  @ApiOperation({
+    summary: 'API-83 · Xuất báo cáo',
+    description: 'Dùng cùng bộ lọc, cách nhóm và quy tắc đếm với API-82.',
+  })
   async report(
     @Req() r: AuthRequest,
     @Param('maGiai') id: string,
@@ -204,7 +213,11 @@ export class ReportingController {
       'Đã ghi nhận lô tạo chứng nhận. Dùng mã lô và phiên bản để theo dõi tiến độ.',
     schema: reportingResponses.certificateBatch,
   })
-  @ApiOperation({ summary: 'API-86 · Tạo chứng nhận hàng loạt' })
+  @ApiOperation({
+    summary: 'API-86 · Tạo chứng nhận hàng loạt',
+    description:
+      'Tạo hoặc xếp lại tác vụ đã hủy hay hết lượt thử nếu VĐV vẫn FINISHED trên phiên bản hiện hành, có mẫu và chưa được cấp chứng nhận hợp lệ.',
+  })
   batch(@Req() r: AuthRequest, @Param('maCuLy') id: string) {
     return this.cert.generate(r.auth.userId, id);
   }
@@ -214,7 +227,11 @@ export class ReportingController {
       'Tiến độ cấp chứng nhận, số thành công, đang chờ, thất bại và các kết quả lỗi.',
     schema: reportingResponses.batchStatus,
   })
-  @ApiOperation({ summary: 'API-87 · Tiến độ cấp chứng nhận' })
+  @ApiOperation({
+    summary: 'API-87 · Tiến độ cấp chứng nhận',
+    description:
+      'TEMPLATE_REQUIRED khi thiếu mẫu chính thức. PARTIAL khi còn VĐV chưa nhận và không còn tác vụ chạy hoặc lỗi. Đếm cả chứng nhận còn hiệu lực từ phiên bản trước.',
+  })
   status(@Req() r: AuthRequest, @Param('maCuLy') id: string) {
     return this.cert.status(r.auth.userId, id);
   }
@@ -226,7 +243,19 @@ export class ReportingController {
       'Mặc định trả thông tin chứng nhận hiện tại hoặc chứng nhận thay thế. Với download=true, chứng nhận hợp lệ được trả dưới dạng PDF.',
     content: reportingResponses.certificate,
   })
-  @ApiOperation({ summary: 'API-88 · Chứng nhận của tôi' })
+  @ApiConflictResponse({
+    description:
+      'CERT_TEMPLATE_REQUIRED khi chưa có mẫu hoặc CERT_ADMIN_REQUIRED khi BTC phải khởi động lại lô.',
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      'CERT_PENDING đang chờ, CERT_PROCESSING đang tạo, CERT_RETRY_WAIT đang chờ tới lịch thử lại.',
+  })
+  @ApiOperation({
+    summary: 'API-88 · Chứng nhận của tôi',
+    description:
+      'issuedVersion là phiên bản cấp chứng nhận, currentVersion là phiên bản đã công bố mới nhất. Giữ chứng nhận cũ nếu thành tích không đổi.',
+  })
   async certificate(
     @Req() r: AuthRequest,
     @Param('maKQ_VDV') id: string,

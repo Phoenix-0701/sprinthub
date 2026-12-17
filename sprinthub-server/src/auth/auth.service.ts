@@ -1,3 +1,4 @@
+import { databaseNow } from '../prisma/database-time.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { AuthTokenPurpose } from '@prisma/client';
@@ -28,7 +29,7 @@ export class AuthService {
     email: string,
     purpose: AuthTokenPurpose,
   ) {
-    const now = new Date();
+    const now = await databaseNow(tx);
     await tx.authToken.updateMany({
       where: { userId, purpose, consumedAt: null, revokedAt: null },
       data: { revokedAt: now },
@@ -39,6 +40,7 @@ export class AuthService {
         userId,
         email,
         purpose,
+        createdAt: now,
         tokenHash: tokenHash(raw),
         expiresAt: new Date(
           now.getTime() + (purpose === 'VERIFY_EMAIL' ? 24 * 60 : 30) * 60_000,
@@ -78,7 +80,7 @@ export class AuthService {
           data: {
             email,
             passwordHash,
-            passwordChangedAt: new Date(),
+            passwordChangedAt: await databaseNow(tx),
             fullName: dto.hoTen.trim(),
             phone: dto.sdt,
             accountStatus: 'PENDING_VERIFICATION',
@@ -116,7 +118,7 @@ export class AuthService {
           'Token không hợp lệ, đã dùng hoặc hết hạn.',
         );
       const user = await lockUser(tx, initial.userId);
-      const now = new Date();
+      const now = await databaseNow(tx);
       if (
         ['LOCKED', 'INACTIVE'].includes(user.accountStatus) ||
         normalizeEmail(user.email) !== initial.email
@@ -151,27 +153,33 @@ export class AuthService {
   }
   async requestEmail(emailInput: string, purpose: AuthTokenPurpose) {
     const email = normalizeEmail(emailInput);
-    await authTransaction(this.prisma, async (tx) => {
-      const id = await findEmail(tx, email);
-      if (!id) return;
-      const user = await lockUser(tx, id);
-      if (
-        purpose === 'RESET_PASSWORD'
-          ? user.accountStatus !== 'ACTIVE' || !user.emailVerifiedAt
-          : !['PENDING_VERIFICATION', 'ACTIVE'].includes(user.accountStatus) ||
-            !!user.emailVerifiedAt
-      )
-        return;
-      const recent = await tx.authToken.count({
-        where: {
-          userId: id,
-          purpose,
-          createdAt: { gt: new Date(Date.now() - 15 * 60_000) },
-        },
-      });
-      if (recent >= 3) return; // Neutral response also when this email has hit its budget.
-      await this.issue(tx, id, email, purpose);
-    });
+    await authTransaction(
+      this.prisma,
+      async (tx) => {
+        const id = await findEmail(tx, email);
+        if (!id) return;
+        const user = await lockUser(tx, id);
+        if (normalizeEmail(user.email) !== email) return;
+        if (
+          purpose === 'RESET_PASSWORD'
+            ? user.accountStatus !== 'ACTIVE' || !user.emailVerifiedAt
+            : !['PENDING_VERIFICATION', 'ACTIVE'].includes(
+                user.accountStatus,
+              ) || !!user.emailVerifiedAt
+        )
+          return;
+        const recent = await tx.authToken.count({
+          where: {
+            userId: id,
+            purpose,
+            createdAt: { gt: new Date(+(await databaseNow(tx)) - 15 * 60_000) },
+          },
+        });
+        if (recent >= 3) return; // Neutral response also when this email has hit its budget.
+        await this.issue(tx, id, email, purpose);
+      },
+      'ReadCommitted',
+    );
     return sentMessage;
   }
   async resetPassword(dto: ResetPasswordDto) {
@@ -203,7 +211,7 @@ export class AuthService {
           'TOKEN_EXPIRED_OR_USED',
           'Token không còn hiệu lực.',
         );
-      const now = new Date();
+      const now = await databaseNow(tx);
       const used = await tx.authToken.updateMany({
         where: {
           id: initial.id,

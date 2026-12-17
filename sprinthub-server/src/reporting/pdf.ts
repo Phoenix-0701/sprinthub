@@ -1,3 +1,4 @@
+import { validSeconds, publicPace } from './durations.js';
 import PDFDocument from 'pdfkit';
 import { existsSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -180,7 +181,8 @@ export function certificatePdf(
   );
 }
 export function elapsed(seconds: number | null) {
-  if (seconds === null) return '—';
+  if (!validSeconds(seconds)) return '—';
+  seconds = Math.ceil(seconds);
   return [
     Math.floor(seconds / 3600),
     Math.floor(seconds / 60) % 60,
@@ -190,7 +192,5 @@ export function elapsed(seconds: number | null) {
     .join(':');
 }
 export function pace(seconds: number | null, km: number) {
-  if (seconds === null || km <= 0) return '—';
-  const p = Math.round(seconds / km);
-  return Math.floor(p / 60) + ':' + String(p % 60).padStart(2, '0') + ' /km';
+  return publicPace(seconds, km) ?? '—';
 }

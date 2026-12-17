@@ -12,7 +12,7 @@ import { absent } from '../registrations/transactions.js';
 import { hasRight } from './access.js';
 import { visible } from '../races/races.service.js';
 import type { RankingQuery } from './dto.js';
-import { pace } from './pdf.js';
+import { officialTimes } from './official-times.js';
 import { spectatorProgress } from './spectator-progress.js';
 @Injectable()
 export class OptionalAccess implements CanActivate {
@@ -143,6 +143,7 @@ export class PublicResultsService {
             athleteResult: {
               select: {
                 competitionStatus: true,
+                timingEvidence: true,
                 gunTimeSeconds: true,
                 chipTimeSeconds: true,
                 genderRank: true,
@@ -155,8 +156,9 @@ export class PublicResultsService {
             },
           },
         });
-        const items = rows.map(
-          ({ registrationOrder: o, athleteResult: r }) => ({
+        const items = rows.map(({ registrationOrder: o, athleteResult: r }) => {
+          const times = officialTimes(r, Number(r.distanceKmSnapshot));
+          return {
             soBIB: o.bibNumber,
             hoTen: o.registrationEntry?.runner.user.fullName,
             cuLy: d.name,
@@ -164,14 +166,10 @@ export class PublicResultsService {
             maNhomTuoi: r.ageGroupIdSnapshot,
             nhomTuoi: r.ageGroupLabelSnapshot,
             ttThiDau: r.competitionStatus,
-            gunTimeRoundedSec: r.gunTimeSeconds,
-            chipTimeRoundedSec: r.chipTimeSeconds,
-            hangGioiTinh: r.genderRank,
-            hangNhomTuoi: r.ageGroupRank,
-            hang: byAge ? r.ageGroupRank : r.genderRank,
-            pace: pace(r.chipTimeSeconds, Number(r.distanceKmSnapshot)),
-          }),
-        );
+            ...times,
+            hang: byAge ? times.hangNhomTuoi : times.hangGioiTinh,
+          };
+        });
         return {
           version: board,
           items,

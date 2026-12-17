@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Tx } from '../auth/auth.database.js';
 import { conflict, absent } from '../registrations/transactions.js';
+import { recoverStarts } from '../timing/start-recovery.js';
 import { rankBoard, recalculate } from '../timing/results.js';
 import { audit, currentEntry, json } from './scope.js';
 import { finalStates, type Change } from './inputs.js';
@@ -12,6 +13,7 @@ async function markDecision(
   user: string,
   reason: string,
   status?: (typeof finalStates)[number],
+  canceledWaveId?: string,
 ) {
   const r = await tx.athleteResult.findUniqueOrThrow({ where: { id } });
   const next = status ?? r.competitionStatus;
@@ -22,6 +24,8 @@ async function markDecision(
       competitionStatus: next,
       ...(next === 'WAVE_CANCELED'
         ? {
+            waveIdSnapshot: canceledWaveId,
+            gunStartTimeSnapshot: null,
             chipTimeMs: null,
             gunTimeMs: null,
             chipTimeSeconds: null,
@@ -129,6 +133,43 @@ async function rebind(
   });
   await recalculate(tx, distance, regs);
 }
+// A sealed proposal must carry the selected STARTs before API-77 can
+// compare it byte for byte with the approved change.
+export async function checkGunChange(
+  tx: Tx,
+  distance: string,
+  user: string,
+  c: Change,
+  reason: string,
+  mode: 'apply' | 'preview',
+) {
+  const w = await tx.startWave.findFirst({
+    where: { id: c.maWave, distanceId: distance },
+  });
+  if (!w) return absent();
+  const next = new Date(c.gunStartTimeMoi!);
+  const d = await tx.raceDistance.findUniqueOrThrow({
+    where: { id: distance },
+  });
+  if (
+    !w.gunStartTime ||
+    next > new Date() ||
+    (d.timingClosedAt && next > d.timingClosedAt)
+  )
+    conflict('INVALID_GUN_START', 'Mốc xuất phát không hợp lệ.');
+  const doiChieuStart = await recoverStarts(
+    tx,
+    distance,
+    w.id,
+    w.gunStartTime,
+    next,
+    user,
+    reason,
+    c.maLuotDocStartDaChon,
+    mode,
+  );
+  return { w, next, doiChieuStart };
+}
 export async function applyChange(
   tx: Tx,
   distance: string,
@@ -138,26 +179,20 @@ export async function applyChange(
   reason: string,
 ) {
   if (c.action === 'UPDATE_GUN_START') {
-    const w = await tx.startWave.findFirst({
-      where: { id: c.maWave, distanceId: distance },
-    });
-    if (!w) return absent();
-    const next = new Date(c.gunStartTimeMoi!);
-    const d = await tx.raceDistance.findUniqueOrThrow({
-      where: { id: distance },
-    });
-    if (
-      !w.gunStartTime ||
-      next > new Date() ||
-      (d.timingClosedAt && next > d.timingClosedAt)
-    )
-      conflict('INVALID_GUN_START', 'Mốc xuất phát không hợp lệ.');
+    const { w, next, doiChieuStart } = await checkGunChange(
+      tx,
+      distance,
+      user,
+      c,
+      reason,
+      'apply',
+    );
     await tx.startWave.update({
       where: { id: w.id },
       data: { gunStartTime: next },
     });
     await recalculate(tx, distance);
-    return;
+    return doiChieuStart;
   }
   if (c.action === 'SWAP_OR_REBIND_CHIP_BIB') {
     await rebind(tx, distance, user, c, reason);
@@ -196,6 +231,7 @@ export async function applyChange(
       },
     });
   } else if (c.action === 'UPDATE_COMPETITION_STATUS') {
+    let canceledWaveId: string | undefined;
     if (c.ttThiDauMoi === 'WAVE_CANCELED') {
       const canceled =
         entry.registrationOrder.waveId &&
@@ -213,6 +249,7 @@ export async function applyChange(
           'WAVE_NOT_CANCELED',
           'Chỉ có thể xác nhận mất lượt cho wave đã hủy trước khi xuất phát.',
         );
+      canceledWaveId = canceled.id;
     } else if (r.competitionStatus === 'WAVE_CANCELED')
       conflict(
         'WAVE_PARTICIPATION_REQUIRED',
@@ -229,7 +266,7 @@ export async function applyChange(
           'Cần START cá nhân, FINISH và đủ mốc hợp lệ đúng thứ tự, trong COT để xác nhận FINISHED.',
         );
     }
-    await markDecision(tx, r.id, user, reason, c.ttThiDauMoi);
+    await markDecision(tx, r.id, user, reason, c.ttThiDauMoi, canceledWaveId);
   } else {
     const p = await tx.checkpoint.findFirst({
       where: { id: c.maTram, distanceId: distance },
@@ -259,8 +296,9 @@ export async function applyChange(
       verifiedByUserId: user,
       verificationNote: reason,
       isAbnormal: false,
+      rfidReview: null,
     };
-    await tx.checkpointScan.upsert({
+    const saved = await tx.checkpointScan.upsert({
       where,
       create: {
         ...pair,
@@ -268,8 +306,27 @@ export async function applyChange(
         scanCode: randomUUID(),
         syncSource: 'MANUAL_BACKUP',
       },
-      update: data,
+      update: supplement
+        ? {
+            ...data,
+            scanCode: randomUUID(),
+            syncSource: 'MANUAL_BACKUP',
+            selectedRawReadId: null,
+            serverReceivedAt: new Date(),
+          }
+        : data,
     });
+    if (old && supplement)
+      await audit(
+        tx,
+        user,
+        'CHECKPOINT_SCAN',
+        old.scanCode,
+        'REPLACE_INVALID_PASSAGE',
+        old,
+        saved,
+        reason,
+      );
     await unlock(tx, r.id);
     await recalculate(tx, distance, [entry.registrationId]);
     await markDecision(tx, r.id, user, reason);

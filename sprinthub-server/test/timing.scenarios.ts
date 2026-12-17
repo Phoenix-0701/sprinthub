@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { registrationFixture } from './registration.scenarios.js';
 export function timingFixture(setup: ReturnType<typeof registrationFixture>) {
-  return async function fixture() {
-    const s = await setup(0),
+  return async function fixture(fee = 0) {
+    const s = await setup(fee, 5, false),
       prisma = s.prisma;
     const wave = await prisma.startWave.create({
-      data: { distanceId: s.dist.id },
+      data: { distanceId: s.dist.id, scheduledStartTime: s.race.eventDate },
     });
     async function point(checkpointType: 'START' | 'FINISH', index: number) {
       const key = randomUUID(),
@@ -131,6 +131,7 @@ export function timingFixture(setup: ReturnType<typeof registrationFixture>) {
       ).athleteResult;
     return {
       ...s,
+      newOrder: s.register,
       start,
       finish,
       wave,
@@ -149,6 +150,323 @@ export function timingFixture(setup: ReturnType<typeof registrationFixture>) {
 }
 export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
   const fixture = timingFixture(setup);
+  it('P2+82: age-group ID, kit handover eligibility, valid START and DNS use the same population for both reports', async () => {
+    const s = await fixture();
+    const stats = async () =>
+      (
+        await s.http
+          .get(s.operator + '/races/' + s.race.id + '/statistics')
+          .set('Authorization', s.auth)
+          .expect(200)
+      ).body;
+    const a = await s.register(s.auth, 'chip1');
+    const order = await s.prisma.registrationOrder.findUniqueOrThrow({
+      where: { id: a },
+    });
+    await s.prisma.ageGroup.update({
+      where: { id: order.ageGroupIdSnapshot! },
+      data: { label: 'Renamed' },
+    });
+    const b = (await s.newOrder(s.other).expect(201)).body.maDangKy;
+    const report = await stats();
+    expect(report.groups).toMatchObject([
+      { ageGroup: 'Renamed', registered: 2, kitPending: 1, started: 0 },
+    ]);
+    await s.prisma.registrationOrder.update({
+      where: { id: b },
+      data: { approvalStatus: 'REJECTED', reservationStatus: 'RELEASED' },
+    });
+    expect((await stats()).totals.kitPending).toBe(1);
+    await s.ready(s.start);
+    await s.ready(s.finish);
+    await s.gun().expect(200);
+    const gun = Date.now() - 120000;
+    await s.adjust(gun).expect(200);
+    await s.live(s.start, randomUUID(), 'chip1', gun + 600).expect(200);
+    expect((await stats()).totals).toMatchObject({ kitPending: 0, started: 1 });
+    await s.close().expect(200);
+    await s.http
+      .put(
+        s.operator + '/results/' + (await s.result(a)).id + '/resolve-anomaly',
+      )
+      .set('Authorization', s.auth)
+      .send({ action: 'CONFIRM_DNS', lyDo: 'Đã kiểm tra camera' })
+      .expect(200);
+    expect((await stats()).totals).toMatchObject({
+      started: 0,
+      dns: 1,
+      completionPercent: null,
+    });
+  }, 30000);
+  it('P0+02: first gun queues outstanding balance of paid but unapproved registrations once', async () => {
+    const s = await fixture(100000);
+    const later = await s.prisma.raceDistance.create({
+      data: {
+        raceId: s.race.id,
+        name: '10K',
+        distanceKm: 10,
+        entryFee: 100000,
+        minAge: 12,
+        capacity: 5,
+        bibPrefix: 'B',
+        startWaves: {
+          create: {
+            scheduledStartTime: new Date(+s.race.eventDate! + 3600000),
+          },
+        },
+        checkpoints: {
+          create: [
+            {
+              sequenceOrder: 0,
+              checkpointType: 'START',
+              cumulativeDistanceKm: 0,
+            },
+            {
+              sequenceOrder: 1,
+              checkpointType: 'FINISH',
+              cumulativeDistanceKm: 10,
+              cutoffDurationSeconds: 7200,
+            },
+          ],
+        },
+        ageGroups: {
+          create: {
+            label: '12+',
+            genderCategory: 'MALE',
+            minAge: 12,
+            maxAge: 125,
+          },
+        },
+      },
+    });
+    const id = (
+      await s
+        .newOrder(s.auth, randomUUID(), { ...s.fields, maCuLy: later.id })
+        .expect(201)
+    ).body.maDangKy;
+    const ref = (await s.online(id).expect(201)).body.maGiaoDich;
+    expect(
+      (await s.http.get(s.hook).query(s.callback(ref, '814')).expect(200)).body
+        .RspCode,
+    ).toBe('00');
+    await s.ready(s.start);
+    await s.ready(s.finish);
+    const key = randomUUID();
+    await s.gun(key).expect(200);
+    await s.gun(key).expect(200);
+    const queue = await s.http
+      .get(
+        s.base +
+          '/organizer/races/' +
+          s.race.id +
+          '/payments/pending-reconciliation',
+      )
+      .set('Authorization', s.auth)
+      .query({ type: 'REFUND_PENDING', maCuLy: later.id })
+      .expect(200);
+    expect(queue.body).toMatchObject({
+      total: 1,
+      items: [
+        { maGiaoDich: ref, lyDoHoan: 'LATE_PAYMENT_REGISTRATION_LOCKED' },
+      ],
+    });
+    expect(await s.prisma.paymentRefund.findMany()).toMatchObject([
+      {
+        transactionId: ref,
+        reason: 'LATE_PAYMENT_REGISTRATION_LOCKED',
+        status: 'REQUESTED',
+      },
+    ]);
+    expect(
+      await s.prisma.registrationOrder.findUnique({ where: { id } }),
+    ).toMatchObject({
+      approvalStatus: 'REJECTED',
+      reservationStatus: 'RELEASED',
+      paymentStatus: 'PAID',
+    });
+  }, 30000);
+  it('P1-09: export physical tags from current assignment only and reject a delayed scan of the replaced chip', async () => {
+    const s = await fixture();
+    const helper = new URL(
+      '../scripts/export-rfid-mapping.mjs',
+      import.meta.url,
+    ).href;
+    const { exportMapping } = await import(/* @vite-ignore */ helper);
+    const race = s.race.id;
+    const inventory = {
+      assignments: [
+        {
+          race,
+          box: 'D-1',
+          station: s.start.id,
+          fromFile: 1,
+          offset: '+07:00',
+        },
+      ],
+      tags: ['OLD', 'NEW'].map((chip, i) => ({
+        race,
+        chip,
+        code: '00' + i,
+        bibSet: '77',
+      })),
+    };
+    const load = () => exportMapping(s.prisma, race, inventory);
+    expect((await load()).tags).toHaveLength(0);
+    const id = await s.register(s.other, 'OLD');
+    await expect(
+      exportMapping(s.prisma, race, { ...inventory, tags: [] }),
+    ).rejects.toThrow('MISSING_CHIP');
+    await expect(
+      exportMapping(s.prisma, race, {
+        ...inventory,
+        tags: [...inventory.tags, { ...inventory.tags[0], code: '011' }],
+      }),
+    ).rejects.toThrow('DUPLICATE_CHIP');
+    const before = await load();
+    expect(before.tags).toEqual([
+      expect.objectContaining({ chip: 'OLD', code: '000' }),
+    ]);
+    await s.http
+      .put(s.base + '/staff/race-kit/replace-chip')
+      .set('Authorization', s.auth)
+      .send({
+        maDangKy: id,
+        maChipMoi: 'NEW',
+        lyDoThayChip: 'Kiểm thử trước giờ chạy',
+      })
+      .expect(200);
+    const after = await load();
+    expect(after.tags).toEqual([
+      expect.objectContaining({
+        chip: 'NEW',
+        code: '001',
+        holder: before.tags[0].holder,
+      }),
+    ]);
+    expect(after.snapshot.version).not.toBe(before.snapshot.version);
+    expect(JSON.stringify(after)).not.toContain(id);
+    expect(
+      (await s.live(s.start, randomUUID(), 'OLD', Date.now()).expect(409)).body
+        .code,
+    ).toBe('CHIP_NOT_ASSIGNED');
+    expect(await s.prisma.rawChipRead.count()).toBe(0);
+  });
+  it('P1-18: protect station history, require drained retirement, rotate and revoke without losing records', async () => {
+    const s = await fixture();
+    const url = new URL('../scripts/station-credential.mjs', import.meta.url)
+      .href;
+    const { provisionStationKey } = await import(/* @vite-ignore */ url);
+    const station = s.start;
+    await s.ready(station);
+    const where = {
+      checkpointId_readerId: { checkpointId: station.id, readerId: 'R' },
+    };
+    const change = (options: object) =>
+      provisionStationKey(s.prisma, station.id, options);
+    const retire = () =>
+      change({ retireReader: 'R', reason: 'Đổi đầu đọc thử nghiệm' });
+    await s.prisma.stationHeartbeat.update({
+      where,
+      data: { pendingBufferCount: 1, lastCapturedSeq: 1 },
+    });
+    await expect(retire()).rejects.toThrow('PENDING_READS');
+    await s.prisma.stationHeartbeat.update({
+      where,
+      data: { pendingBufferCount: 0, lastCapturedSeq: 0 },
+    });
+    await retire();
+    expect(
+      (await s.prisma.stationHeartbeat.findUniqueOrThrow({ where })).retiredAt,
+    ).toBeInstanceOf(Date);
+    const send = () => s.live(station, randomUUID(), 'RF-P1', Date.now());
+    expect((await send().expect(409)).body.code).toBe('READER_RETIRED');
+    await change({
+      rotate: true,
+      bridge: 'D-001',
+      reason: 'Đổi máy trước thi đấu',
+    });
+    await change({ revoke: true, reason: 'Ngừng trạm' });
+    expect(
+      (
+        await s.prisma.stationCredential.findUniqueOrThrow({
+          where: { checkpointId: station.id },
+        })
+      ).revokedAt,
+    ).toBeInstanceOf(Date);
+    await send().expect(401);
+    expect(
+      await s.prisma.auditLog.count({
+        where: { entityId: station.id, action: 'REVOKE_STATION_KEY' },
+      }),
+    ).toBe(1);
+    await expect(
+      s.prisma.checkpoint.delete({ where: { id: station.id } }),
+    ).rejects.toThrow();
+  });
+  it('P1-18: archive expired and revoked invitation links, protect active ones', async () => {
+    const s = await fixture();
+    const cp = await s.prisma.checkpoint.create({
+      data: {
+        distanceId: s.dist.id,
+        sequenceOrder: 3,
+        checkpointType: 'CP',
+        cumulativeDistanceKm: 3,
+      },
+    });
+    const url = s.base + '/organizer/checkpoints/' + cp.id;
+    const remove = () => s.http.delete(url).set('Authorization', s.auth);
+    const invite = async (email: string, ms: number) =>
+      s.prisma.staffInvitation.create({
+        data: {
+          raceId: s.race.id,
+          email,
+          role: 'FIELD_STAFF',
+          dutyType: 'CHECKPOINT_STATION',
+          invitedByOrganizerId: s.a.user.id,
+          tokenHash: createHash('sha256').update(email).digest('hex'),
+          createdAt: new Date(Date.now() - 120000),
+          expiresAt: new Date(Date.now() + ms),
+          checkpoints: { create: { checkpointId: cp.id } },
+        },
+      });
+    const current = await invite('new@test.invalid', 60000);
+    await invite('old@test.invalid', -60000);
+    await remove().expect(409);
+    await s.prisma.staffInvitation.update({
+      where: { id: current.id },
+      data: { status: 'REVOKED', revokedAt: new Date() },
+    });
+    await remove().expect(200);
+    expect(
+      await s.prisma.auditLog.count({
+        where: { action: 'ARCHIVE_INVITATION_CHECKPOINT' },
+      }),
+    ).toBe(2);
+    expect(
+      await s.prisma.staffInvitation.count({ where: { raceId: s.race.id } }),
+    ).toBe(2);
+  });
+  it('P1-07: station limit and Retry-After are independent of reader-supplied ids, other stations and read operations', async () => {
+    const s = await fixture();
+    const beat = (p: typeof s.start) =>
+      s.http
+        .post(s.rfid + '/stations/' + p.id + '/heartbeat')
+        .set('X-Station-Api-Key', p.key)
+        .send({
+          maDauDoc: 'Q',
+          t1ClientSendTime: new Date().toISOString(),
+          isReady: true,
+          pendingBufferCount: 0,
+          lastCapturedSeq: 0,
+          lastAckedSeq: 0,
+        });
+    for (let i = 0; i < 120; i++) await beat(s.start).expect(200);
+    const blocked = await beat(s.start).expect(429);
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    await beat(s.finish).expect(200);
+    const read = await s.live(s.start, randomUUID(), 'RF-P1', Date.now());
+    expect(read.status).not.toBe(429);
+  }, 30000);
   it('10: COT warning on course, review at finish and proposal at close use original milliseconds', async () => {
     const s = await fixture(),
       chip = 'COT-10',
@@ -240,7 +558,11 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
         a = await s.register(s.auth, chipA),
         b = await s.register(s.other, chipB);
       const waveB = await s.prisma.startWave.create({
-        data: { distanceId: s.dist.id, name: 'Wave B' },
+        data: {
+          distanceId: s.dist.id,
+          name: 'Wave B',
+          scheduledStartTime: new Date(+s.race.eventDate! + 60000),
+        },
       });
       const move = (id: string, wave: string, bib: string) =>
         s.http
@@ -252,9 +574,19 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
             lyDoThayDoi: 'Chuyển wave theo danh sách',
           })
           .expect(200);
-      await move(a, waveB.id, 'B11-A');
-      await move(b, waveB.id, 'B11-B');
-      await move(a, s.wave.id, 'A11-A');
+      await move(b, waveB.id, '11');
+      const refused = (bib: string, wave: string) =>
+        s.http
+          .put(s.base + '/organizer/registrations/' + b + '/change-bib')
+          .set('Authorization', s.auth)
+          .send({ soBibMoi: bib, maWaveMoi: wave, lyDoThayDoi: 'Đổi tại quầy' })
+          .expect(409);
+      expect((await refused('OUT-1', waveB.id)).body.code).toBe(
+        'BIB_OUT_OF_RANGE',
+      );
+      expect((await refused('15', s.wave.id)).body.code).toBe(
+        'WAVE_MUST_BE_LATER',
+      );
       await s.ready(s.start);
       await s.ready(s.finish);
       await s.gun().expect(200);
@@ -313,7 +645,7 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
       expect(audits[0]).toMatchObject({
         actorUserId: s.a.user.id,
         reason: cancel.lyDoHuy,
-        afterData: { affectedRegistrations: [{ maDangKy: b, soBIB: 'B11-B' }] },
+        afterData: { affectedRegistrations: [{ maDangKy: b, soBIB: '11' }] },
       });
       await s.close().expect(200);
       expect(await s.result(a)).toMatchObject({
@@ -355,7 +687,18 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
               lyDo: 'Đã đối chiếu phiếu trạm và BIB, VĐV không xuất phát.',
             });
         await resolve((await s.result(a)).id).expect(409);
+        await s.prisma.athleteResult.update({
+          where: { id: (await s.result(b)).id },
+          data: {
+            waveIdSnapshot: s.wave.id,
+            gunStartTimeSnapshot: new Date(gun),
+          },
+        });
         await resolve((await s.result(b)).id).expect(200);
+        expect(await s.result(b)).toMatchObject({
+          waveIdSnapshot: waveB.id,
+          gunStartTimeSnapshot: null,
+        });
         expect(await s.result(b)).toMatchObject({
           competitionStatus: 'WAVE_CANCELED',
           statusConfirmedById: s.a.user.id,
@@ -466,12 +809,16 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
       a = await s.register(s.auth, 'RANK-A'),
       b = await s.register(s.other, 'RANK-B');
     const wave2 = await s.prisma.startWave.create({
-      data: { distanceId: s.dist.id, name: 'Wave B' },
+      data: {
+        distanceId: s.dist.id,
+        name: 'Wave B',
+        scheduledStartTime: new Date(+s.race.eventDate! + 60000),
+      },
     });
     await s.http
       .put(s.base + '/organizer/registrations/' + b + '/change-bib')
       .set('Authorization', s.auth)
-      .send({ soBibMoi: 'BB', maWaveMoi: wave2.id, lyDoThayDoi: 'Chia wave' })
+      .send({ soBibMoi: '12', maWaveMoi: wave2.id, lyDoThayDoi: 'Chia wave' })
       .expect(200);
     await s.ready(s.start);
     await s.ready(s.finish);
@@ -498,7 +845,7 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
     expect(audits[0]).toMatchObject({
       actorUserId: s.a.user.id,
       reason: delay.lyDo,
-      beforeData: { gioDuKien: null },
+      beforeData: { gioDuKien: wave2.scheduledStartTime!.toISOString() },
       afterData: { gioDuKien: at },
     });
     expect(

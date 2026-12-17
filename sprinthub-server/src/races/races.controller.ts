@@ -55,7 +55,11 @@ export class PublicRacesController {
       'Danh sách giải công khai theo bộ lọc, kèm cự ly và thông tin phân trang.',
     schema: raceResponses.publicList,
   })
-  @ApiOperation({ summary: 'API-12 · Tìm giải công khai' })
+  @ApiOperation({
+    summary: 'API-12 · Tìm giải công khai',
+    description:
+      'fromDate và toDate nhận ngày YYYY-MM-DD theo UTC hoặc thời điểm có múi giờ. Ngày kết thúc bao gồm cả ngày. Dữ liệu không hợp lệ trả HTTP 400.',
+  })
   list(@Query() q: PublicQuery) {
     return this.races.list(q);
   }
@@ -99,6 +103,7 @@ export class OrganizerRacesController {
   @ApiOperation({
     summary: 'API-15 · Chi tiết cấu hình',
     description:
+      'canhBaoCauHinh nêu cự ly thiếu cấu hình, COT đích sớm hơn CP bắt buộc hoặc thiếu BIB khi đạt sức chứa. ' +
       'gioiHanCotPhut là số phút từ giờ súng thực tế của wave mà VĐV tham gia. Qua trạm đúng hạn vẫn đạt COT.',
   })
   detail(@Req() r: AuthRequest, @Param('maGiai') id: string) {

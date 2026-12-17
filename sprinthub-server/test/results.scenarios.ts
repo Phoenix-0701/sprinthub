@@ -2,12 +2,29 @@ import { randomUUID } from 'node:crypto';
 import { ResultWorker } from '../src/results/result-worker.js';
 import { timingFixture } from './timing.scenarios.js';
 import type { registrationFixture } from './registration.scenarios.js';
-import { reportingScenarios } from './reporting.scenarios.js';
+import {
+  reportingScenarios,
+  data as layout,
+  png,
+} from './reporting.scenarios.js';
 export function resultFixture(setup: ReturnType<typeof registrationFixture>) {
-  return async function fixture(missing = false) {
+  return async function fixture(
+    missing = false,
+    activePeer?: Parameters<typeof registrationFixture>[1],
+  ) {
     const s = await timingFixture(setup)(),
       chip = randomUUID(),
       reg = await s.register(s.other, chip);
+    let peer: { id: string; token: string } | undefined;
+    if (activePeer) {
+      const runner = await activePeer('peer@uc10.invalid');
+      await s.prisma.user.update({
+        where: { id: runner.user.id },
+        data: { gender: 'MALE', dateOfBirth: new Date('1998-08-20') },
+      });
+      const token = 'Bearer ' + runner.session.accessToken;
+      peer = { id: await s.register(token, 'other-chip'), token };
+    }
     await s.ready(s.start);
     await s.ready(s.finish);
     await s.gun().expect(200);
@@ -16,6 +33,12 @@ export function resultFixture(setup: ReturnType<typeof registrationFixture>) {
     if (!missing)
       await s.live(s.start, randomUUID(), chip, gun + 500).expect(200);
     await s.live(s.finish, randomUUID(), chip, gun + 60000).expect(200);
+    if (peer) {
+      await s.live(s.start, randomUUID(), 'other-chip', gun + 1000).expect(200);
+      await s
+        .live(s.finish, randomUUID(), 'other-chip', gun + 61000)
+        .expect(200);
+    }
     await s.close().expect(200);
     const result = (await s.result(reg)).id,
       board = (
@@ -79,6 +102,7 @@ export function resultFixture(setup: ReturnType<typeof registrationFixture>) {
     return {
       ...s,
       reg,
+      peer,
       gunTime: gun,
       resultId: result,
       board,
@@ -100,6 +124,158 @@ export function resultScenarios(
 ) {
   const fixture = resultFixture(setup);
   reportingScenarios(fixture, env, active);
+  it('P1+K05: reject a provisional board with a missing approved runner', async () => {
+    const s = await fixture(false, active);
+    const row = await s.prisma.leaderboardEntry.findFirstOrThrow({
+      where: { registrationId: s.peer!.id },
+    });
+    await s.prisma.$transaction([
+      s.prisma.leaderboardEntry.delete({
+        where: { athleteResultId: row.athleteResultId },
+      }),
+      s.prisma.athleteResult.delete({ where: { id: row.athleteResultId } }),
+    ]);
+    expect((await s.verify().expect(409)).body.code).toBe(
+      'RESULT_ROSTER_MISMATCH',
+    );
+    expect(await s.prisma.leaderboardVersion.count()).toBe(1);
+  }, 30000);
+  it('P1+K05: manually supplementing an invalid read keeps the original evidence only in history', async () => {
+    const s = await fixture();
+    const where = { checkpointId: s.start.id };
+    const original = await s.prisma.checkpointScan.findFirstOrThrow({ where });
+    expect(original.selectedRawReadId).toBeTruthy();
+    await s.prisma.checkpointScan.updateMany({
+      where,
+      data: { passageStatus: 'INVALID', isAbnormal: true },
+    });
+    await s.http
+      .put(s.operator + '/results/' + s.resultId + '/resolve-anomaly')
+      .set('Authorization', s.auth)
+      .send({
+        action: 'SUPPLEMENT_STATION_TIME',
+        maTram: s.start.id,
+        timestampBoSung: new Date(s.gunTime + 5000).toISOString(),
+        lyDo: 'Đối chiếu sổ trạm',
+      })
+      .expect(200);
+    expect(await s.prisma.checkpointScan.findFirst({ where })).toMatchObject({
+      passageStatus: 'MANUALLY_ADDED',
+      syncSource: 'MANUAL_BACKUP',
+      selectedRawReadId: null,
+    });
+    expect(
+      await s.prisma.auditLog.findFirst({
+        where: { action: 'REPLACE_INVALID_PASSAGE' },
+      }),
+    ).toMatchObject({
+      beforeData: { selectedRawReadId: original.selectedRawReadId },
+      afterData: { selectedRawReadId: null },
+    });
+    expect(
+      await s.prisma.rawChipRead.count({
+        where: { id: original.selectedRawReadId! },
+      }),
+    ).toBe(1);
+  }, 30000);
+  it('P0-01: rounded rankings skip the position after two tied finishers', async () => {
+    const s = await timingFixture(setup)();
+    const tokens = [s.auth, s.other];
+    for (const email of ['c@rank.invalid', 'd@rank.invalid']) {
+      const runner = await active(email);
+      await s.prisma.user.update({
+        where: { id: runner.user.id },
+        data: { gender: 'MALE', dateOfBirth: new Date('1998-08-20') },
+      });
+      tokens.push('Bearer ' + runner.session.accessToken);
+    }
+    const orders: string[] = [];
+    for (const [i, token] of tokens.entries())
+      orders.push(await s.register(token, 'RANK-' + i));
+    await s.ready(s.start);
+    await s.ready(s.finish);
+    await s.gun().expect(200);
+    const gun = Date.now() - 120000;
+    await s.adjust(gun).expect(200);
+    for (const [i, ms] of [30000, 31001, 31999, 32001].entries()) {
+      await s.live(s.start, randomUUID(), 'RANK-' + i, gun + 1000).expect(200);
+      await s.live(s.finish, randomUUID(), 'RANK-' + i, gun + ms).expect(200);
+    }
+    const rows = await Promise.all(orders.map((id) => s.result(id)));
+    expect(rows.map((r) => r.gunTimeSeconds)).toEqual([30, 32, 32, 33]);
+    expect(rows.map((r) => r.genderRank)).toEqual([1, 2, 2, 4]);
+    expect(rows.map((r) => r.ageGroupRank)).toEqual([1, 2, 2, 4]);
+  }, 40000);
+  it('P0-03: runner projection, reviewer scope and explicit re-review on a newer version', async () => {
+    const s = await fixture(false, active),
+      staff = await active('handler@uc10.invalid');
+    const token = 'Bearer ' + staff.session.accessToken;
+    await s.verify().expect(200);
+    await s.ready(s.start);
+    await s.ready(s.finish);
+    await s.finalize().expect(200);
+    const id = (await s.create().expect(201)).body.maKhieuNai;
+    await s.detail(id, token).expect(404);
+    await s.prisma.raceStaff.create({
+      data: {
+        id: staff.user.id,
+        title: 'TECHNICAL_SPECIALIST',
+        technicalSpecialist: { create: {} },
+        assignments: {
+          create: { raceId: s.race.id, grantedRights: ['HANDLE_COMPLAINTS'] },
+        },
+      },
+    });
+    const swap = {
+      action: 'SWAP_OR_REBIND_CHIP_BIB',
+      maDangKyA: s.reg,
+      maChipMoiA: 'chip-one',
+      maDangKyB: s.peer!.id,
+      maChipMoiB: 'other-chip',
+    };
+    await s.decide(id, 'ACCEPTED', swap, token).expect(200);
+    await s.detail(id, s.peer!.token).expect(404);
+    const visible = (await s.detail(id).expect(200)).body;
+    expect(JSON.stringify(visible)).not.toContain(s.peer!.id);
+    expect(visible.duLieuDeXuatSua).toEqual({ action: swap.action });
+    expect(visible.phienBanKhieuNai).toBe(1);
+    expect(JSON.stringify(visible)).not.toMatch(
+      /other-chip|other-registration|afterData|maChipMoi|actorUserId/,
+    );
+    for (const actor of [s.auth, token]) {
+      const internal = (await s.detail(id, actor).expect(200)).body;
+      expect(internal.duLieuDeXuatSua).toEqual(swap);
+      expect(internal.lichSu.at(-1).afterData.change).toEqual(swap);
+    }
+    const at = (sec: number) => ({
+      action: 'UPDATE_STATION_TIME',
+      maDangKy: s.reg,
+      maTram: s.finish.id,
+      timestampMoi: new Date(s.gunTime + sec * 1000).toISOString(),
+    });
+    await s.correct(1, at(61)).expect(201);
+    expect(
+      (await s.correct(2, swap, randomUUID(), id).expect(409)).body.code,
+    ).toBe('DISPUTE_VERSION_CONFLICT');
+    await s.decide(id, 'ACCEPTED', at(62)).expect(409);
+    expect((await s.detail(id).expect(200)).body).toMatchObject({
+      phienBanKhieuNai: 1,
+      phienBanHienHanh: 2,
+      phienBanDaDoiChieu: 1,
+    });
+    await s.http
+      .post(s.operator + '/disputes/' + id + '/resolve')
+      .set('Authorization', token)
+      .send({
+        quyetDinh: 'ACCEPTED',
+        phienBanDaDoiChieu: 2,
+        lyDoQuyetDinh: 'Đã kiểm tra lại',
+        duLieuDeXuatSua: at(62),
+      })
+      .expect(200);
+    await s.correct(2, at(62), randomUUID(), id).expect(201);
+    expect((await s.detail(id).expect(200)).body.ttXuLy).toBe('ACCEPTED');
+  }, 40000);
   it('UC09-10 review: scope, raw evidence, override, forced finalization and 13 Swagger operations', async () => {
     const s = await fixture(true);
     const doc = (await s.http.get('/docs-json').expect(200)).body;
@@ -556,6 +732,12 @@ export function resultScenarios(
     await s.finalize().expect(200);
     const dispute = (await s.create().expect(201)).body.maKhieuNai;
     const original = (await s.publish().expect(200)).body.firstPublishedAt;
+    await s.http
+      .put(s.base + '/organizer/races/' + s.race.id + '/certificate-template')
+      .set('Authorization', s.auth)
+      .field('layoutConfigJson', JSON.stringify(layout))
+      .attach('backgroundImage', png, 'approved.png')
+      .expect(200);
     const cert = await s.prisma.eCertificate.create({
       data: { athleteResultId: s.resultId, pdfFileUrl: 'db:old' },
     });
@@ -641,9 +823,16 @@ export function resultScenarios(
       .spyOn(Date, 'now')
       .mockReturnValue(Date.parse(original) + 51 * 3600000);
     try {
-      expect((await s.create().expect(422)).body.code).toBe(
-        'DISPUTE_WINDOW_EXPIRED',
-      );
+      // Moving PGlite's clock forward 51 hours also expires the 15-minute
+      // access token. The seven-day session can still issue a fresh one.
+      const renewed = await s.http
+        .post(s.base + '/auth/refresh')
+        .send({ refreshToken: s.b.session.refreshToken })
+        .expect(200);
+      const late = await s
+        .create('Bearer ' + renewed.body.accessToken)
+        .expect(422);
+      expect(late.body.code).toBe('DISPUTE_WINDOW_EXPIRED');
     } finally {
       clock.mockRestore();
     }

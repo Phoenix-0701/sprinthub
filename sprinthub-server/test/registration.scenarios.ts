@@ -7,9 +7,10 @@ import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { createHmac, randomUUID } from 'node:crypto';
 import Excel from 'exceljs';
-type Active = (
-  email: string,
-) => Promise<{ user: { id: string }; session: { accessToken: string } }>;
+type Active = (email: string) => Promise<{
+  user: { id: string };
+  session: { accessToken: string; refreshToken: string };
+}>;
 const secret = 'uc05_only_for_tests_0123456789ABCDEF';
 function sign(fields: Record<string, string>) {
   const encoded = Object.keys(fields)
@@ -27,7 +28,7 @@ export function registrationFixture(
   env: () => { app: NestExpressApplication; prisma: PrismaClient },
   active: Active,
 ) {
-  return async function setup(fee = 100000, capacity = 5) {
+  return async function setup(fee = 100000, capacity = 5, complete = true) {
     const { app, prisma } = env(),
       http = request(app.getHttpServer()),
       base = '/api/v1';
@@ -57,6 +58,26 @@ export function registrationFixture(
         entryFee: fee,
         capacity,
         minAge: 12,
+        ...(complete
+          ? {
+              startWaves: { create: { scheduledStartTime: race.eventDate } },
+              checkpoints: {
+                create: [
+                  {
+                    sequenceOrder: 0,
+                    checkpointType: 'START' as const,
+                    cumulativeDistanceKm: 0,
+                  },
+                  {
+                    sequenceOrder: 1,
+                    checkpointType: 'FINISH' as const,
+                    cumulativeDistanceKm: 5,
+                    cutoffDurationSeconds: 7200,
+                  },
+                ],
+              },
+            }
+          : {}),
         ageGroups: {
           create: {
             label: '12+',
@@ -137,6 +158,157 @@ export function registrationScenarios(
 ) {
   const setup = registrationFixture(env, active);
   operationsScenarios(setup);
+  it('P0-01: inclusive 29/30 boundary follows the race date in Vietnam', async () => {
+    const s = await setup();
+    const year = new Date().getUTCFullYear() + 1;
+    // Jan 2, 00:15 in Vietnam, still Jan 1 UTC.
+    await s.prisma.race.update({
+      where: { id: s.race.id },
+      data: { eventDate: new Date(Date.UTC(year, 0, 1, 17, 15)) },
+    });
+    await s.prisma.ageGroup.updateMany({
+      where: { distanceId: s.dist.id },
+      data: { maxAge: 29, label: '12–29' },
+    });
+    await s.prisma.ageGroup.create({
+      data: {
+        distanceId: s.dist.id,
+        minAge: 30,
+        maxAge: 125,
+        genderCategory: 'MALE',
+        label: '30+',
+      },
+    });
+    for (const [user, token, day, age, label] of [
+      [s.a.user.id, s.auth, 3, 29, '12–29'],
+      [s.b.user.id, s.other, 2, 30, '30+'],
+    ] as const) {
+      await s.prisma.user.update({
+        where: { id: user },
+        data: { dateOfBirth: new Date(Date.UTC(year - 30, 0, day)) },
+      });
+      const id = (await s.register(token).expect(201)).body.maDangKy;
+      expect(
+        await s.prisma.registrationOrder.findUniqueOrThrow({ where: { id } }),
+      ).toMatchObject({
+        ageOnRaceDaySnapshot: age,
+        ageGroupLabelSnapshot: label,
+      });
+    }
+  }, 30000);
+  it('P0-01: protect used ranges and race-day ages, retain historical labels', async () => {
+    const s = await setup();
+    const path = s.base + '/organizer/distances/' + s.dist.id + '/age-groups';
+    const edit = (ageGroups: object[]) =>
+      s.http.put(path).set('Authorization', s.auth).send({ ageGroups });
+    const g = await s.prisma.ageGroup.findFirstOrThrow({
+      where: { distanceId: s.dist.id },
+    });
+    const row = {
+      maNhomTuoi: g.id,
+      tenNhom: 'New label',
+      gioiTinhPhanHang: 'MALE',
+      tuoiMin: 12,
+      tuoiMax: 125,
+    };
+    const id = (await s.register().expect(201)).body.maDangKy;
+    await edit([{ ...row, tuoiMax: 105 }]).expect(409);
+    await edit([{ ...row, gioiTinhPhanHang: 'FEMALE' }]).expect(409);
+    await edit([row]).expect(200);
+    const changeDate = (time: number) =>
+      s.http
+        .put(s.base + '/organizer/races/' + s.race.id)
+        .set('Authorization', s.auth)
+        .send({
+          tenGiai: 'UC05',
+          moTa: 'Test',
+          diaDiem: 'HCM',
+          donViToChuc: 'BTC',
+          quyMoDuKien: 100,
+          thongTinLienHe: 'BTC',
+          dieuLeUrl: 'https://example.org/rules',
+          phienBanDieuLe: '1',
+          hanMoDangKy: s.race.registrationOpensAt!.toISOString(),
+          hanDongDangKy: s.race.registrationDeadline!.toISOString(),
+          thoiGianToChuc: new Date(time).toISOString(),
+        });
+    const localMidnight =
+      Math.floor((+s.race.eventDate! + 7 * 3600000) / 86400000) * 86400000 -
+      7 * 3600000;
+    // Even a historical race missing its dossier must keep its approved schedule.
+    expect(
+      (await changeDate(localMidnight + 12 * 3600000).expect(409)).body.code,
+    ).toBe('RACE_CONFIG_LOCKED');
+    // Isolate the independent age guard on an editable legacy record.
+    await s.prisma.race.update({
+      where: { id: s.race.id },
+      data: { status: 'DRAFT' },
+    });
+    await changeDate(localMidnight + 12 * 3600000).expect(200);
+    expect(
+      (await changeDate(+s.race.eventDate! + 370 * 86400000).expect(409)).body
+        .code,
+    ).toBe('RACE_AGE_SNAPSHOT_CONFLICT');
+    expect(
+      (await s.prisma.registrationOrder.findUniqueOrThrow({ where: { id } }))
+        .ageGroupLabelSnapshot,
+    ).toBe('12+');
+  }, 30000);
+  it('P0-04: renewal is scoped to the submitter or runner and rolls the entire Excel batch back', async () => {
+    const s = await setup(),
+      rep = await active('another-rep@uc05.invalid');
+    const admin = 'Bearer ' + rep.session.accessToken;
+    await s.prisma.raceGroupRepresentative.createMany({
+      data: [s.a.user.id, rep.user.id].map((userId) => ({
+        userId,
+        raceId: s.race.id,
+      })),
+    });
+    const group = async (token: string, emails: string[], status: number) => {
+      const wb = new Excel.Workbook();
+      wb.addWorksheet('VDV').addRows([
+        ['email', 'coAo'],
+        ...emails.map((e) => [e + '@uc05.invalid', 'L']),
+      ]);
+      return s.http
+        .post(s.base + '/registrations/group-excel')
+        .set('Authorization', token)
+        .field('maCuLy', s.dist.id)
+        .field('dongYDieuLe', 'true')
+        .field('phienBanDieuLe', '1')
+        .attach(
+          'fileExcel',
+          Buffer.from(await wb.xlsx.writeBuffer()),
+          'runners.xlsx',
+        )
+        .expect(status);
+    };
+    const id = (await group(s.auth, ['b'], 201)).body.items[0].maDangKy;
+    const expire = () =>
+      s.prisma.registrationOrder.update({
+        where: { id },
+        data: {
+          createdAt: new Date(Date.now() - 3600000),
+          paymentExpiresAt: new Date(Date.now() - 60000),
+        },
+      });
+    await expire();
+    await group(admin, ['b'], 403);
+    await group(s.auth, ['b'], 201);
+    await expire();
+    await s.register(s.other).expect(201);
+    await expire();
+    await group(s.auth, ['a', 'b'], 403);
+    expect(await s.prisma.registrationOrder.count()).toBe(1);
+    expect(
+      await s.prisma.registrationOrder.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({ shirtSize: 'M', submittedByUserId: s.b.user.id });
+    expect(
+      await s.prisma.auditLog.count({
+        where: { entityId: id, action: 'RENEW_REGISTRATION_HOLD' },
+      }),
+    ).toBe(2);
+  }, 30000);
   timingScenarios(setup);
   rfidBridgeScenario(setup, env);
   resultScenarios(setup, env, active);
@@ -226,6 +398,123 @@ export function registrationScenarios(
     expect(detail.soTienPhaiThu).toBe(100000);
     expect(detail.giaoDich).toHaveLength(2);
   }, 30000);
+  it('P1-10/11: preserve final wave and declared gender, hide incomplete courses, warn on a shortage', async () => {
+    const s = await setup(0);
+    const url = s.base + '/organizer/';
+    const where = { distanceId: s.dist.id };
+    const wave = await s.prisma.startWave.findFirstOrThrow({ where });
+    const age = await s.prisma.ageGroup.findFirstOrThrow({ where });
+    const female = await s.prisma.ageGroup.create({
+      data: {
+        ...where,
+        genderCategory: 'FEMALE',
+        label: '12+',
+        minAge: 12,
+        maxAge: 125,
+      },
+    });
+    for (const item of [
+      'waves/' + wave.id,
+      'age-groups/' + age.id,
+      'age-groups/' + female.id,
+    ]) {
+      expect(
+        (
+          await s.http
+            .delete(url + item)
+            .set('Authorization', s.auth)
+            .expect(409)
+        ).body.code,
+      ).toBe('COURSE_NOT_READY');
+    }
+    await s.prisma.raceDistance.update({
+      where: { id: s.dist.id },
+      data: { bibEnd: 1 },
+    });
+    const managed = await s.http
+      .get(url + 'races/' + s.race.id)
+      .set('Authorization', s.auth)
+      .expect(200);
+    expect(managed.body.canhBaoCauHinh).toEqual([
+      expect.objectContaining({ code: 'BIB_POOL_SHORTAGE' }),
+    ]);
+    await s.prisma.startWave.deleteMany({ where });
+    expect((await s.register().expect(409)).body.code).toBe('COURSE_NOT_READY');
+    expect(
+      (await s.http.get(s.base + '/public/races/' + s.race.id).expect(200)).body
+        .cuLy,
+    ).toEqual([]);
+  });
+  it('P1-13: expose amount mismatches, settled and late cancellations, avoid duplicate refunds', async () => {
+    const s = await setup();
+    const a = (await s.register().expect(201)).body.maDangKy,
+      b = (await s.register(s.other).expect(201)).body.maDangKy;
+    const p = (await s.online(a).expect(201)).body.maGiaoDich;
+    const late = (await s.online(b, randomUUID(), s.other).expect(201)).body
+      .maGiaoDich;
+    const wrong = (await s.online(b, randomUUID(), s.other).expect(201)).body
+      .maGiaoDich;
+    const queue = (type: string) =>
+      s.http
+        .get(
+          s.base +
+            '/organizer/races/' +
+            s.race.id +
+            '/payments/pending-reconciliation',
+        )
+        .set('Authorization', s.auth)
+        .query({ type })
+        .expect(200);
+    await s.http
+      .get(s.hook)
+      .query(s.callback(wrong, '712', '00', '12000'))
+      .expect(200);
+    expect((await queue('AMOUNT_MISMATCH')).body.items[0]).toMatchObject({
+      maGiaoDich: wrong,
+      soTienCongBao: '120',
+      tienTeCongBao: 'VND',
+    });
+    await s.http.get(s.hook).query(s.callback(p, '713')).expect(200);
+    await s.prisma.paymentRefund.create({
+      data: {
+        transactionId: p,
+        deduplicationKey: 'partial',
+        amount: 10000,
+        reason: 'OTHER',
+        status: 'SUCCEEDED',
+        completedAt: new Date(),
+        processedByUserId: s.a.user.id,
+        externalReference: 'txn-1',
+      },
+    });
+    await s.http
+      .patch(s.base + '/organizer/races/' + s.race.id + '/cancel')
+      .set('Authorization', s.auth)
+      .send({ lyDoHuy: 'Hủy vì thời tiết' })
+      .expect(200);
+    for (let i = 0; i < 2; i++)
+      await s.http.get(s.hook).query(s.callback(late, '714')).expect(200);
+    const pending = (await queue('REFUND_PENDING')).body;
+    expect(pending.total).toBe(2);
+    expect(pending.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          maGiaoDich: p,
+          lyDoHoan: 'RACE_CANCELED',
+          conLai: '90000',
+        }),
+        expect.objectContaining({
+          maGiaoDich: late,
+          ttGiaoDich: 'PAID_REFUND_REQUIRED',
+          lyDoHoan: 'RACE_CANCELED',
+        }),
+      ]),
+    );
+    expect(
+      await s.prisma.paymentRefund.count({ where: { transactionId: late } }),
+    ).toBe(1);
+    expect((await queue('LATE_PAID_HOLD')).body.total).toBe(0);
+  }, 30000);
   it('07: canceling one distance blocks new seats and sends an existing late payment to reconciliation', async () => {
     const s = await setup();
     await s.prisma.raceDistance.create({
@@ -258,7 +547,9 @@ export function registrationScenarios(
         .paymentStatus,
     ).toBe('PAID_WAITLIST_OR_REFUND');
     expect(
-      await s.prisma.paymentRefund.count({ where: { transactionId: attempt } }),
+      await s.prisma.paymentRefund.count({
+        where: { transactionId: attempt, reason: 'DISTANCE_CANCELED' },
+      }),
     ).toBe(1);
   }, 30000);
   it('05: renew a hold individually and through Excel while preserving the price, classification and payment attempts', async () => {

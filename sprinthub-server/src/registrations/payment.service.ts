@@ -117,6 +117,7 @@ export class PaymentService {
             data: {
               paymentStatus: 'PAYMENT_PENDING',
               reservationStatus: 'CONFIRMED',
+              manualHoldTransactionId: id,
               paymentExpiresAt: null,
             },
           });
@@ -189,6 +190,7 @@ export class PaymentService {
         'OVERPAID_REFUND_REQUIRED',
         'PAID_OVER_CAPACITY',
         'PAID_AFTER_CUTOFF',
+        'PAID_REFUND_REQUIRED',
       ].includes(current.status);
       if (
         !current.amount.mul(100).equals(p.amount100) ||
@@ -242,7 +244,10 @@ export class PaymentService {
         where: { transactionId: p.ref },
         data: { providerTransactionId: p.providerRef },
       });
-      await capturePayment(tx, o, distance, current, now, p.paidAt);
+      await capturePayment(tx, o, distance, current, now, {
+        channel: 'VNPAY',
+        paidAt: p.paidAt,
+      });
       await record();
       return ack('00', 'Confirm Success');
     });

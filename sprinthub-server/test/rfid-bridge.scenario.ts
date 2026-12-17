@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { registrationFixture } from './registration.scenarios.js';
@@ -66,13 +67,13 @@ export function rfidBridgeScenario(
   async function mixedStations() {
     const s = await timingFixture(setup)();
     const chip = 'BRIDGE-' + s.race.id;
-    await s.register(s.other, chip);
+    const registration = await s.register(s.other, chip);
     await s.prisma.checkpoint.update({
       where: { id: s.start.id },
       data: { bridgeReaderId: 'R' },
     });
     let previous = {};
-    const beat = async (seq: number, closedAt?: string) => {
+    const beat = async (seq: number, closedAt?: string, offsetMs = 0) => {
       const t1 = new Date().toISOString();
       const response = (
         await s.http
@@ -92,10 +93,12 @@ export function rfidBridgeScenario(
               observedAt: t1,
               mode: closedAt ? 'TEST' : 'OPERATION',
               readerHealthy: true,
+              antennas: '11111111',
+              mappingReady: true,
               clockRunning: true,
               timeSource: 'MANUAL',
               clockBasis: 'CALENDAR',
-              offsetMs: 0,
+              offsetMs,
               uncertaintyMs: 1,
             },
           })
@@ -140,8 +143,572 @@ export function rfidBridgeScenario(
       seqNo,
       timestampGoc: new Date(gun + ms).toISOString(),
     });
-    return { s, chip, gun, beat, live, batch, read };
+    return { s, chip, gun, beat, live, batch, read, registration };
   }
+
+  it('P0+06: a bounce on a second passage cannot erase an audited START or clear review', async () => {
+    const { s, registration, chip, gun, live, read } = await mixedStations();
+    const first = read(1, -4000);
+    await live(first).expect(200);
+    await s.live(s.finish, 'end-' + chip, chip, gun + 60000).expect(200);
+    await s.adjust(gun - 5000).expect(200);
+    expect(await s.result(registration)).toMatchObject({
+      competitionStatus: 'FINISHED',
+      chipTimeMs: 64000n,
+    });
+    expect((await live(read(2, 30000)).expect(200)).body.code).toBe(
+      'MULTIPLE_PASSAGES',
+    );
+    for (const row of [read(3, 30100), read(4, 30200)]) {
+      await live(row).expect(200);
+      expect(
+        await s.prisma.checkpointScan.findFirstOrThrow({
+          where: { checkpointId: s.start.id },
+        }),
+      ).toMatchObject({
+        scanCode: first.maLuotDoc,
+        passageStatus: 'NEEDS_VERIFICATION',
+        isAbnormal: true,
+        rfidReview: null,
+      });
+      expect(await s.result(registration)).toMatchObject({
+        competitionStatus: 'NEEDS_VERIFICATION',
+        genderRank: null,
+        ageGroupRank: null,
+        chipTimeMs: 64000n,
+      });
+    }
+    expect((await live(first).expect(200)).body).toMatchObject({
+      status: 'DUPLICATE',
+      evidenceOnly: true,
+    });
+  }, 40000);
+  it.each([-300, -4000])(
+    'P0-06: recover one newly eligible START at %i ms and keep the original ACK',
+    async (delta) => {
+      const { s, registration, chip, gun, live, read } = await mixedStations();
+      const warm = read(1, -30000),
+        first = read(2, delta);
+      await live(warm).expect(200);
+      await live(first).expect(200);
+      await s.live(s.finish, 'end-' + chip, chip, gun + 60000).expect(200);
+      const updated = (await s.adjust(gun - 5000).expect(200)).body;
+      expect(updated.doiChieuStart).toEqual({
+        khoiPhuc: [first.maLuotDoc],
+        canXacMinh: [],
+      });
+      expect(await s.result(registration)).toMatchObject({
+        competitionStatus: 'FINISHED',
+        chipTimeMs: BigInt(60000 - delta),
+        gunTimeMs: BigInt(65000),
+        genderRank: 1,
+        ageGroupRank: 1,
+      });
+      expect((await live(first).expect(200)).body).toMatchObject({
+        status: 'DUPLICATE',
+        evidenceOnly: true,
+      });
+      await live(read(3, 120)).expect(200);
+      expect(
+        await s.prisma.checkpointScan.findFirstOrThrow({
+          where: { checkpointId: s.start.id },
+        }),
+      ).toMatchObject({
+        scanCode: first.maLuotDoc,
+        passageStatus: 'VALID',
+        rawTimestamp: new Date(first.timestampGoc),
+      });
+      expect(
+        await s.prisma.auditLog.count({
+          where: { entityId: registration, action: 'START_REEVALUATED' },
+        }),
+      ).toBe(1);
+    },
+    40000,
+  );
+
+  it('P0-06: a choice is required for competing STARTs and cannot move the wrong wave', async () => {
+    const { s, gun, live, read } = await mixedStations();
+    const a = read(1, -2500),
+      b = read(2, -300);
+    await live(a).expect(200);
+    await live(b).expect(200);
+    const response = await s.adjust(gun - 4000).expect(409);
+    expect(response.body.code).toBe('START_SELECTION_REQUIRED');
+    expect(response.body.candidates[0].luotDoc).toHaveLength(2);
+    const retry = (codes: string[]) =>
+      s.http
+        .put(s.operator + '/waves/' + s.wave.id + '/adjust-gun-start')
+        .set('Authorization', s.auth)
+        .send({
+          gunStartTimeMoi: new Date(gun - 4000).toISOString(),
+          lyDoHieuChinh: 'Kiểm tra video',
+          maLuotDocStartDaChon: codes,
+        });
+    await retry(['unknown']).expect(409);
+    await retry([a.maLuotDoc, b.maLuotDoc]).expect(409);
+    expect(
+      (await s.prisma.startWave.findUniqueOrThrow({ where: { id: s.wave.id } }))
+        .gunStartTime,
+    ).toEqual(new Date(gun));
+    await retry([b.maLuotDoc]).expect(200);
+    expect(await s.prisma.checkpointScan.findFirstOrThrow()).toMatchObject({
+      scanCode: b.maLuotDoc,
+      passageStatus: 'VALID',
+    });
+  }, 40000);
+
+  it.each([true, false])(
+    'P0-06: choose between an early and an existing automatic START (retain current = %s)',
+    async (retain) => {
+      const { s, gun, live, read } = await mixedStations();
+      const early = read(1, -300),
+        current = read(2, 120);
+      await live(early).expect(200);
+      await live(current).expect(200);
+      const error = (await s.adjust(gun - 500).expect(409)).body;
+      expect(error.code).toBe('START_SELECTION_REQUIRED');
+      expect(error.candidates[0].luotDoc).toHaveLength(2);
+      const selected = retain ? current : early;
+      await s.http
+        .put(s.operator + '/waves/' + s.wave.id + '/adjust-gun-start')
+        .set('Authorization', s.auth)
+        .send({
+          gunStartTimeMoi: new Date(gun - 500).toISOString(),
+          lyDoHieuChinh: 'Đối chiếu camera cả hai lượt',
+          maLuotDocStartDaChon: [selected.maLuotDoc],
+        })
+        .expect(200);
+      expect(await s.prisma.checkpointScan.findFirstOrThrow()).toMatchObject({
+        scanCode: selected.maLuotDoc,
+        passageStatus: 'VALID',
+      });
+      expect(
+        await s.prisma.auditLog.count({
+          where: { action: retain ? 'START_RETAINED' : 'START_REEVALUATED' },
+        }),
+      ).toBe(1);
+    },
+    40000,
+  );
+  it('P0-06: a gate conflict survives recovery and an operator override wins on the next adjustment', async () => {
+    const { s, registration, gun, batch, read } = await mixedStations();
+    const a = read(1, -2000);
+    await batch([{ ...a, gateConflict: true }, read(2, -8000)]).expect(200);
+    expect(
+      (await s.adjust(gun - 4000).expect(200)).body.doiChieuStart.canXacMinh,
+    ).toEqual([a.maLuotDoc]);
+    expect(await s.prisma.checkpointScan.findFirstOrThrow()).toMatchObject({
+      rfidReview: 'SHARED_GATE_CONFLICT',
+    });
+    const result = await s.result(registration);
+    await s.http
+      .put(s.operator + '/results/' + result.id + '/resolve-anomaly')
+      .set('Authorization', s.auth)
+      .send({
+        action: 'UPDATE_STATION_TIME',
+        maTram: s.start.id,
+        timestampBoSung: new Date(gun - 1000).toISOString(),
+        lyDo: 'Đã xem video',
+      })
+      .expect(200);
+    await s.adjust(gun - 9000).expect(200);
+    expect(await s.prisma.checkpointScan.findFirstOrThrow()).toMatchObject({
+      passageStatus: 'OVERRIDDEN',
+      rawTimestamp: new Date(gun - 1000),
+      verifiedByUserId: s.a.user.id,
+    });
+  }, 40000);
+
+  it('P0-06: a bad decoder clock requires review even after the time moves inside the wave', async () => {
+    const { s, gun, live, read } = await mixedStations();
+    await live(read(1, -1200)).expect(200);
+    await s.prisma.stationClockSample.create({
+      data: {
+        checkpointId: s.start.id,
+        readerId: 'R',
+        sourceBox: 'R',
+        observedAt: new Date(gun),
+        receivedAt: new Date(),
+        offsetMs: 1400,
+        uncertaintyMs: 1,
+        reviewFrom: new Date(gun - 3000),
+      },
+    });
+    await s.adjust(gun - 2000).expect(200);
+    expect(await s.prisma.checkpointScan.findFirstOrThrow()).toMatchObject({
+      passageStatus: 'NEEDS_VERIFICATION',
+      rfidReview: 'DECODER_CLOCK_DRIFT',
+    });
+  }, 40000);
+
+  it.each([true, false])(
+    'P0-06: API-77 restores START only in a new version (via complaint = %s)',
+    async (disputed) => {
+      const { s, gun, live, read, beat, registration } = await mixedStations();
+      const a = read(1, -2500);
+      await live(a).expect(200);
+      if (disputed) await live(read(2, -2100)).expect(200);
+      const { closedAt, maPhienBan } = (await s.close().expect(200)).body;
+      const old = await s.result(registration);
+      await s.http
+        .put(s.operator + '/results/' + old.id + '/resolve-anomaly')
+        .set('Authorization', s.auth)
+        .send({ action: 'CONFIRM_DNF', lyDo: 'Bỏ cuộc theo biên bản' })
+        .expect(200);
+      await s.ready(s.finish);
+      await beat(disputed ? 2 : 1, closedAt);
+      await beat(disputed ? 2 : 1, closedAt);
+      await s.http
+        .post(s.operator + '/result-boards/' + maPhienBan + '/verify')
+        .set('Authorization', s.auth)
+        .expect(200);
+      await s.http
+        .post(s.base + '/organizer/result-boards/' + maPhienBan + '/finalize')
+        .set('Authorization', s.auth)
+        .send({})
+        .expect(200);
+      const key = randomUUID();
+      const proposed = {
+        action: 'UPDATE_GUN_START',
+        maWave: s.wave.id,
+        gunStartTimeMoi: new Date(gun - 3000).toISOString(),
+      };
+      const change = disputed
+        ? { ...proposed, maLuotDocStartDaChon: [a.maLuotDoc] }
+        : proposed;
+      let maKhieuNai: string | undefined;
+      if (disputed) {
+        maKhieuNai = (
+          await s.http
+            .post(s.base + '/runner/disputes')
+            .set('Authorization', s.other)
+            .field('maKQ_VDV', old.id)
+            .field('loaiKhieuNai', 'TIMING')
+            .field('moTa', 'Kiểm tra giờ xuất phát')
+            .attach('tepMinhChungs[]', Buffer.from('start'), 'gun.txt')
+            .expect(201)
+        ).body.maKhieuNai;
+        const decide = (duLieuDeXuatSua: object) =>
+          s.http
+            .post(s.operator + '/disputes/' + maKhieuNai + '/resolve')
+            .set('Authorization', s.auth)
+            .send({
+              quyetDinh: 'ACCEPTED',
+              lyDoQuyetDinh: 'Đối chiếu giờ',
+              duLieuDeXuatSua,
+            });
+        expect((await decide(proposed).expect(409)).body.code).toBe(
+          'START_SELECTION_REQUIRED',
+        );
+        await decide(change).expect(200);
+        expect(await s.prisma.checkpointScan.count()).toBe(0);
+        expect(
+          (
+            await s.prisma.startWave.findUniqueOrThrow({
+              where: { id: s.wave.id },
+            })
+          ).gunStartTime,
+        ).toEqual(new Date(gun));
+      }
+      const correct = () =>
+        s.http
+          .post(s.base + '/organizer/distances/' + s.dist.id + '/corrections')
+          .set('Authorization', s.auth)
+          .set('Idempotency-Key', key)
+          .send({
+            expectedVersion: 1,
+            lyDoHieuChinh: 'Kiểm tra đồng hồ',
+            maKhieuNai,
+            thayDoi: change,
+          });
+      const res = (await correct().expect(201)).body;
+      expect(res.doiChieuStart.khoiPhuc).toEqual([a.maLuotDoc]);
+      expect((await correct().expect(201)).body).toEqual(res);
+      const versions = await s.prisma.leaderboardEntry.findMany({
+        where: { registrationId: registration },
+        orderBy: { leaderboardVersion: { versionNumber: 'asc' } },
+        include: { athleteResult: true },
+      });
+      expect(versions.map((v) => v.athleteResult.competitionStatus)).toEqual([
+        'DNF',
+        'DNF',
+      ]);
+      expect(versions[0].athleteResult.timingEvidence).toMatchObject({
+        passages: [],
+      });
+      expect(versions[1].athleteResult.timingEvidence).toMatchObject({
+        passages: [{ timestamp: a.timestampGoc }],
+      });
+    },
+    40000,
+  );
+
+  it('T13 preserves early evidence, replays once and replaces a provisional START with a valid timestamp', async () => {
+    const { s, chip, live, batch, read } = await mixedStations();
+    const before = read(1, -4000),
+      near = read(2, -150),
+      valid = read(3, 80);
+    expect((await live(before).expect(200)).body.code).toBe(
+      'PRESTART_EVIDENCE',
+    );
+    expect(
+      await s.prisma.checkpointScan.count({ where: { chipId: chip } }),
+    ).toBe(0);
+    const report = await batch([near, near]).expect(200);
+    expect(report.body.items.map((i: { code: string }) => i.code)).toEqual([
+      'START_CLOCK_REVIEW',
+      'ALREADY_RECORDED',
+    ]);
+    expect(
+      report.body.items.map((i: { evidenceOnly?: boolean }) => i.evidenceOnly),
+    ).toEqual([true, true]);
+    const current = () =>
+      s.prisma.checkpointScan.findFirstOrThrow({ where: { chipId: chip } });
+    expect(await current()).toMatchObject({
+      passageStatus: 'NEEDS_VERIFICATION',
+      isAbnormal: true,
+    });
+    const logs = await s.prisma.auditLog.findMany({
+      where: { action: 'START_CLOCK_REVIEW' },
+    });
+    expect(logs).toHaveLength(1);
+    expect(logs[0].afterData).toMatchObject({
+      deltaMs: -150,
+      original: near.timestampGoc,
+    });
+    await live(valid).expect(200);
+    expect(await current()).toMatchObject({
+      passageStatus: 'VALID',
+      isAbnormal: false,
+      scanCode: valid.maLuotDoc,
+    });
+    expect(
+      await s.prisma.rawChipRead.count({
+        where: { chipId: chip, evidenceOnly: true },
+      }),
+    ).toBe(2);
+  }, 40000);
+
+  it('RFID 01 · two stations at one gate cannot turn a 10 ms crossing into a ranked finish', async () => {
+    const { s, chip, registration, gun, live, read } = await mixedStations();
+    await s.prisma.checkpoint.update({
+      where: { id: s.finish.id },
+      data: { bridgeReaderId: 'R' },
+    });
+    // Older bridge with no gateConflict field, backup sent in reverse order.
+    await s.live(s.finish, 'end-' + chip, chip, gun + 5005).expect(200);
+    await live(read(1, 4995)).expect(200);
+    const { maPhienBan } = (await s.close().expect(200)).body;
+    const r = await s.result(registration);
+    expect(r).toMatchObject({
+      competitionStatus: 'NEEDS_VERIFICATION',
+      genderRank: null,
+      ageGroupRank: null,
+    });
+    expect(r.timingEvidence).toMatchObject({
+      flags: expect.arrayContaining(['SHARED_GATE_CONFLICT']),
+    });
+    expect(
+      await s.prisma.checkpointScan.count({
+        where: { chipId: chip, rfidReview: 'SHARED_GATE_CONFLICT' },
+      }),
+    ).toBe(2);
+    await s.http
+      .post(s.operator + '/result-boards/' + maPhienBan + '/verify')
+      .set('Authorization', s.auth)
+      .expect(409);
+    await s.http
+      .put(s.operator + '/results/' + r.id + '/resolve-anomaly')
+      .set('Authorization', s.auth)
+      .send({ action: 'CONFIRM_FINISHED', lyDo: 'Kiểm tra cùng cổng' })
+      .expect(409);
+  }, 40000);
+
+  it('RFID 01 · a debounced gate conflict survives replay and recomputation', async () => {
+    const { s, chip, batch, read, registration } = await mixedStations();
+    const rows = [read(1, 4995), { ...read(2, 5005), gateConflict: true }];
+    await batch(rows).expect(200);
+    await batch(rows).expect(200);
+    await s.close().expect(200);
+    expect(await s.prisma.rawChipRead.count({ where: { chipId: chip } })).toBe(
+      2,
+    );
+    expect(
+      await s.prisma.checkpointScan.findMany({ where: { chipId: chip } }),
+    ).toMatchObject([
+      {
+        checkpointId: s.start.id,
+        passageStatus: 'NEEDS_VERIFICATION',
+        rfidReview: 'SHARED_GATE_CONFLICT',
+      },
+    ]);
+    expect((await s.result(registration)).competitionStatus).toBe(
+      'NEEDS_VERIFICATION',
+    );
+  }, 40000);
+
+  it.each([true, false])(
+    'RFID 02 · alarm survives recovery and protects the timing interval (read before alarm=%s)',
+    async (before) => {
+      const { s, chip, registration, beat, gun, read, batch } =
+        await mixedStations();
+      const timestamp = Date.now() - gun;
+      const start = read(1, timestamp);
+      if (before) await batch([start]).expect(200);
+      await beat(before ? 1 : 0, undefined, -1400);
+      await beat(before ? 1 : 0);
+      if (!before) await batch([start]).expect(200);
+      await s.live(s.finish, 'fin-' + chip, chip, Date.now()).expect(200);
+      const { maPhienBan } = (await s.close().expect(200)).body;
+      const result = await s.result(registration);
+      expect(result).toMatchObject({
+        competitionStatus: 'NEEDS_VERIFICATION',
+        genderRank: null,
+        ageGroupRank: null,
+      });
+      expect(result.timingEvidence).toMatchObject({
+        flags: expect.arrayContaining(['DECODER_CLOCK_DRIFT']),
+      });
+      const point = () =>
+        s.prisma.checkpointScan.findFirstOrThrow({
+          where: { chipId: chip, checkpointId: s.start.id },
+        });
+      expect(await point()).toMatchObject({
+        rfidReview: 'DECODER_CLOCK_DRIFT',
+        isAbnormal: true,
+      });
+      const verify = () =>
+        s.http
+          .post(s.operator + '/result-boards/' + maPhienBan + '/verify')
+          .set('Authorization', s.auth);
+      await verify().expect(409);
+      await s.http
+        .post(s.base + '/organizer/result-boards/' + maPhienBan + '/finalize')
+        .set('Authorization', s.auth)
+        .send({ chotBatChap: true, lyDoChotBatChap: 'Đã đồng bộ' })
+        .expect(409);
+      const resolve = (body: object) =>
+        s.http
+          .put(s.operator + '/results/' + result.id + '/resolve-anomaly')
+          .set('Authorization', s.auth)
+          .send(body);
+      await resolve({
+        action: 'CONFIRM_FINISHED',
+        lyDo: 'Đã nhận đủ dữ liệu',
+      }).expect(409);
+      await resolve({
+        action: 'UPDATE_STATION_TIME',
+        maTram: s.start.id,
+        timestampBoSung: new Date(gun + 1000).toISOString(),
+        lyDo: 'Đối chiếu biên bản giờ chuẩn',
+      }).expect(200);
+      expect(await point()).toMatchObject({
+        rfidReview: null,
+        isAbnormal: false,
+        passageStatus: 'OVERRIDDEN',
+      });
+      expect(await s.result(registration)).toMatchObject({
+        competitionStatus: 'FINISHED',
+        genderRank: 1,
+      });
+      await verify().expect(200);
+    },
+    40000,
+  );
+
+  it('RFID 02 · a late alarm reopens a VERIFIED board, including the operator evidence and manual replay', async () => {
+    const { s, chip, registration, beat, gun, read, batch } =
+      await mixedStations();
+    const start = read(1, Date.now() - gun - 1000);
+    await batch([start]).expect(200);
+    await s.live(s.finish, 'end-' + chip, chip, Date.now()).expect(200);
+    const { maPhienBan, closedAt } = (await s.close().expect(200)).body;
+    const verify = () =>
+      s.http
+        .post(s.operator + '/result-boards/' + maPhienBan + '/verify')
+        .set('Authorization', s.auth);
+    await verify().expect(200);
+    expect((await s.result(registration)).genderRank).toBe(1);
+    await beat(1, closedAt, -1400);
+    await beat(1, closedAt);
+    const board = await s.prisma.leaderboardVersion.findUniqueOrThrow({
+      where: { id: maPhienBan },
+    });
+    expect(board.status).toBe('PROVISIONAL');
+    const result = await s.result(registration);
+    expect(result).toMatchObject({
+      competitionStatus: 'NEEDS_VERIFICATION',
+      genderRank: null,
+    });
+    await verify().expect(409);
+    const issues = await s.http
+      .get(
+        s.operator +
+          '/distances/' +
+          s.dist.id +
+          '/anomalies?flagType=DECODER_CLOCK_DRIFT',
+      )
+      .set('Authorization', s.auth)
+      .expect(200);
+    expect(issues.body.total).toBe(1);
+    const logs = await s.http
+      .get(s.operator + '/registrations/' + registration + '/read-logs')
+      .set('Authorization', s.auth)
+      .expect(200);
+    expect(logs.body.mocQuaTram).toContainEqual(
+      expect.objectContaining({
+        rfidReview: 'DECODER_CLOCK_DRIFT',
+        scanCode: start.maLuotDoc,
+      }),
+    );
+    expect(logs.body.auditLog).toContainEqual(
+      expect.objectContaining({
+        action: 'DECODER_CLOCK_DRIFT',
+        afterData: expect.objectContaining({
+          maTram: s.start.id,
+          sourceBox: 'R',
+        }),
+      }),
+    );
+    await s.http
+      .put(s.operator + '/results/' + result.id + '/resolve-anomaly')
+      .set('Authorization', s.auth)
+      .send({
+        action: 'UPDATE_STATION_TIME',
+        maTram: s.start.id,
+        timestampBoSung: new Date(gun + 1500).toISOString(),
+        lyDo: 'Biên bản độc lập',
+      })
+      .expect(200);
+    const extra = read(2, Date.now() - gun - 1500);
+    const ack = await batch([extra, extra]).expect(200);
+    expect(ack.body.items).toMatchObject([
+      { code: 'RAW_EVIDENCE_ONLY', evidenceOnly: true },
+      { code: 'ALREADY_RECORDED', evidenceOnly: true },
+    ]);
+    await verify().expect(200);
+  }, 40000);
+
+  it('RFID 02 · a fast clock still qualifies for review on delayed delivery after recovery during the race', async () => {
+    const { s, chip, gun, read, batch, beat } = await mixedStations();
+    await beat(0, undefined, 1400);
+    const split = read(1, Date.now() - gun + 1000);
+    await beat(0);
+    const reply = await batch([split]).expect(200);
+    expect(reply.body.items[0]).toMatchObject({
+      status: 'ACCEPTED',
+      code: 'DECODER_CLOCK_DRIFT',
+    });
+    expect(
+      await s.prisma.checkpointScan.findFirstOrThrow({
+        where: { chipId: chip, checkpointId: s.start.id },
+      }),
+    ).toMatchObject({
+      passageStatus: 'NEEDS_VERIFICATION',
+      rfidReview: 'DECODER_CLOCK_DRIFT',
+    });
+  }, 40000);
 
   it('RFID C · wrong reader rejects live and entire batch, organizer backup stays audited', async () => {
     const { s, live, batch, read } = await mixedStations();

@@ -12,6 +12,39 @@ export interface AuthIdentity {
 export const tokenHash = (value: string) =>
   createHash('sha256').update(value).digest('hex');
 export const opaqueToken = () => randomBytes(32).toString('base64url');
+type SignedAccess = {
+  accessToken: string;
+  expiresAtSeconds: number;
+  sessionExpiresAt: Date;
+};
+function requireLogin(): never {
+  return authError(
+    401,
+    'SESSION_INVALID',
+    'Phiên đã hết hạn hoặc sắp hết hạn. Vui lòng đăng nhập lại.',
+  );
+}
+
+// JWT NumericDate values use whole seconds. Never round a short session up.
+export function accessWindow(sessionExpiresAt: Date, now: Date) {
+  const issuedAt = Math.floor(now.getTime() / 1000);
+  const ttl = Math.min(
+    900,
+    Math.floor((sessionExpiresAt.getTime() - now.getTime()) / 1000),
+  );
+  if (!Number.isFinite(ttl) || ttl < 1) return requireLogin();
+  return { issuedAt, expiresAtSeconds: issuedAt + ttl };
+}
+export function accessResponse(signed: SignedAccess, now: Date) {
+  const { issuedAt, expiresAtSeconds } = accessWindow(
+    signed.sessionExpiresAt,
+    now,
+  );
+  const expiresIn =
+    Math.min(signed.expiresAtSeconds, expiresAtSeconds) - issuedAt;
+  if (expiresIn < 1) return requireLogin();
+  return { accessToken: signed.accessToken, tokenType: 'Bearer', expiresIn };
+}
 @Injectable()
 export class TokenService {
   private readonly key: Uint8Array;
@@ -21,30 +54,38 @@ export class TokenService {
       'hex',
     );
   }
-  async sign(identity: AuthIdentity, sessionExpiresAt: Date) {
-    const now = Math.floor(Date.now() / 1000);
-    const expiresAt = Math.min(
-      now + 15 * 60,
-      Math.floor(sessionExpiresAt.getTime() / 1000),
-    );
-    return new SignJWT({ sid: identity.sessionId, tokenUse: 'access' })
+  async sign(
+    identity: AuthIdentity,
+    sessionExpiresAt: Date,
+    now: Date,
+  ): Promise<SignedAccess> {
+    const { issuedAt, expiresAtSeconds } = accessWindow(sessionExpiresAt, now);
+    const accessToken = await new SignJWT({
+      sid: identity.sessionId,
+      tokenUse: 'access',
+    })
       .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
       .setSubject(identity.userId)
       .setIssuer('sprinthub-server')
       .setAudience('sprinthub-api')
-      .setIssuedAt(now)
-      .setExpirationTime(expiresAt)
+      .setIssuedAt(issuedAt)
+      .setExpirationTime(expiresAtSeconds)
       .sign(this.key);
+    return { accessToken, expiresAtSeconds, sessionExpiresAt };
   }
-  async verify(token: string): Promise<AuthIdentity> {
+  async verify(token: string, currentDate: Date): Promise<AuthIdentity> {
     try {
       const { payload } = await jwtVerify(token, this.key, {
         algorithms: ['HS256'],
+        currentDate,
         issuer: 'sprinthub-server',
         audience: 'sprinthub-api',
         requiredClaims: ['sub', 'sid', 'exp', 'iat'],
       });
       if (
+        !Number.isSafeInteger(payload.iat) ||
+        !Number.isSafeInteger(payload.exp) ||
+        payload.exp! <= payload.iat! ||
         payload.tokenUse !== 'access' ||
         typeof payload.sub !== 'string' ||
         typeof payload.sid !== 'string'

@@ -1,3 +1,4 @@
+import { pinTemplate } from '../reporting/certificate-template.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -12,7 +13,8 @@ import {
 import { audit, json, scope } from './scope.js';
 import { parseChange, type Correction } from './inputs.js';
 import { applyChange } from './changes.js';
-import { completeResults, queueNews } from './boards.service.js';
+import { checkClassification } from '../registrations/classification.js';
+import { checkRoster, completeResults, queueNews } from './boards.service.js';
 function printable(r: AthleteResult) {
   return [
     r.competitionStatus,
@@ -71,6 +73,14 @@ export class CorrectionsService {
             });
             if (!complaint) return absent();
             if (
+              complaint.resolutionStatus === 'PENDING_CORRECTION' &&
+              complaint.reviewedVersion !== previous.versionNumber
+            )
+              conflict(
+                'DISPUTE_VERSION_CONFLICT',
+                'Bảng đã thay đổi. Cần xét lại đề xuất tại API-76 trên phiên bản hiện hành.',
+              );
+            if (
               complaint.resolutionStatus !== 'PENDING_CORRECTION' ||
               !isDeepStrictEqual(complaint.proposedChange, json(c))
             )
@@ -79,6 +89,8 @@ export class CorrectionsService {
                 'Đơn phải đang chờ hiệu chỉnh đúng nội dung đã đề xuất.',
               );
           }
+          await checkClassification(tx, id);
+          await checkRoster(tx, previous.id, id);
           const before = await tx.leaderboardEntry.findMany({
             where: { leaderboardVersionId: previous.id },
             include: {
@@ -127,7 +139,14 @@ export class CorrectionsService {
             await tx.athleteResult.createMany({ data: rows });
             await tx.leaderboardEntry.createMany({ data: links });
           }
-          await applyChange(tx, id, next.id, user, c, d.lyDoHieuChinh);
+          const doiChieuStart = await applyChange(
+            tx,
+            id,
+            next.id,
+            user,
+            c,
+            d.lyDoHieuChinh,
+          );
           await completeResults(tx, next.id);
           await tx.leaderboardVersion.update({
             where: { id: next.id },
@@ -151,15 +170,34 @@ export class CorrectionsService {
             include: { athleteResult: true },
           });
           const prior = new Map(before.map((e) => [e.registrationId, e]));
+          if (after.length !== prior.size)
+            conflict(
+              'RESULT_ROSTER_MISMATCH',
+              'Hiệu chỉnh không được thay đổi danh sách thi đấu.',
+            );
+          const priorEntry = (registrationId: string) =>
+            prior.get(registrationId) ??
+            conflict(
+              'RESULT_ROSTER_MISMATCH',
+              'Đơn không có trong phiên bản trước.',
+            );
           const affected = after.filter((e) => {
-            const old = prior.get(e.registrationId)!.athleteResult,
+            const old = priorEntry(e.registrationId).athleteResult,
               latest = e.athleteResult;
             return (
               !isDeepStrictEqual(printable(old), printable(latest)) ||
               !isDeepStrictEqual(old.timingEvidence, latest.timingEvidence)
             );
           });
-          const registrations = affected.map((e) => e.registrationId);
+          const registrations = affected
+            .filter(
+              (e) =>
+                !isDeepStrictEqual(
+                  printable(priorEntry(e.registrationId).athleteResult),
+                  printable(e.athleteResult),
+                ),
+            )
+            .map((e) => e.registrationId);
           const revoked = await tx.eCertificate.findMany({
             where: {
               validityStatus: 'VALID',
@@ -189,12 +227,16 @@ export class CorrectionsService {
               unfinishedJobs.map((j) => j.athleteResultId),
             ),
             changed = new Set(registrations);
-          const jobs = after.filter(
+          const candidates = after.filter(
             (e) =>
               e.athleteResult.competitionStatus === 'FINISHED' &&
               (changed.has(e.registrationId) ||
-                inFlight.has(prior.get(e.registrationId)!.athleteResultId)),
+                inFlight.has(priorEntry(e.registrationId).athleteResultId)),
           );
+          const certificateTemplateRequired =
+            candidates.length > 0 &&
+            !(await pinTemplate(tx, next.id, distance.raceId));
+          const jobs = certificateTemplateRequired ? [] : candidates;
           if (jobs.length)
             await tx.outboxJob.createMany({
               data: jobs.map((e) => ({
@@ -240,6 +282,7 @@ export class CorrectionsService {
           }
           const response = {
             maCuLy: id,
+            ...(doiChieuStart ? { doiChieuStart } : {}),
             previousVersion: previous.versionNumber,
             newVersion: next.versionNumber,
             maPhienBanMoi: next.id,
@@ -250,6 +293,7 @@ export class CorrectionsService {
             invalidatedCertificateIds: revoked.map((v) => v.id),
             postProcessStatus: 'QUEUED_IN_OUTBOX',
             certificateJobCount: jobs.length,
+            certificateTemplateRequired,
           };
           await audit(
             tx,

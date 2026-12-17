@@ -20,7 +20,13 @@ const optional = () => ValidateIf((_o, v) => v !== undefined);
 const payment = [...Object.values(OrderPaymentStatus), 'OVERPAID' as const],
   approval = Object.values(OrderApprovalStatus),
   kit = Object.values(RaceKitStatus);
-const queues = ['MANUAL_PENDING', 'OVERPAID', 'LATE_PAID_HOLD'] as const;
+const queues = [
+  'MANUAL_PENDING',
+  'OVERPAID',
+  'LATE_PAID_HOLD',
+  'REFUND_PENDING',
+  'AMOUNT_MISMATCH',
+] as const;
 export class PageQuery {
   @ApiPropertyOptional({ type: Number })
   @optional()

@@ -124,6 +124,13 @@ export const raceResponses = {
     ...detailFields,
     maGiaiGoc: nullable(textValue),
     hoSo: nullable(dossier),
+    canhBaoCauHinh: arrayOf(
+      objectSchema({
+        code: textValue,
+        message: textValue,
+        maCuLy: nullable(textValue),
+      }),
+    ),
   }),
   draft: objectSchema({ ...raceFields, status: values('DRAFT') }),
   save: objectSchema(raceFields),

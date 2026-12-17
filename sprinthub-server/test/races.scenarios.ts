@@ -174,6 +174,22 @@ export function raceScenarios(
     await submit(id, 'false', Buffer.from(bytes)).expect(400);
     await submit(id, 'true', Buffer.from('wrong')).expect(400);
     await submit(id, 'true', Buffer.from(bytes)).expect(200);
+    await http
+      .put(url)
+      .set('Authorization', token)
+      .send({ ...d, tenGiai: 'Tên đã khác' })
+      .expect(409);
+    await http
+      .put(url)
+      .set('Authorization', token)
+      .send({ choPhepTheoDoiTrucTiep: false })
+      .expect(200);
+    const approved = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: id, action: 'APPROVE_DOSSIER' },
+    });
+    expect(approved.afterData).toMatchObject({
+      snapshot: { tenGiai: 'Giải A' },
+    });
     await submit(clone, 'true', Buffer.from(bytes)).expect(200);
     expect(
       (await http.get(pub + '?keyword=Giải&status=APPROVED').expect(200)).body

@@ -1,10 +1,10 @@
+import { IsSupportedDate } from '../common/http/iso-date.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
   IsEnum,
-  IsISO8601,
   IsOptional,
   IsString,
   Length,
@@ -94,8 +94,7 @@ export class UpdateProfileDto {
   gioiTinh?: Gender | null;
   @ApiPropertyOptional({ example: '1998-05-20', nullable: true })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  @IsISO8601({ strict: true })
+  @IsSupportedDate('day')
   ngaySinh?: string | null;
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()

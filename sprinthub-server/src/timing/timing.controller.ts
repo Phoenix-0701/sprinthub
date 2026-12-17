@@ -27,6 +27,7 @@ import {
   ApiOkResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { ErrorResponseDto } from '../common/http/error-response.dto.js';
 import { timingResponses } from './timing.responses.js';
@@ -67,9 +68,16 @@ const readerForbidden = () =>
     description:
       'CHECKPOINT_SCOPE_MISMATCH khi khóa thuộc trạm khác. BRIDGE_READER_REQUIRED khi maDauDoc khác mã hộp đã gán cho trạm bridge.',
   });
+const stationLimit = () =>
+  ApiTooManyRequestsResponse({
+    type: ErrorResponseDto,
+    description:
+      '120 yêu cầu/phút theo trạm và thao tác, Hạn mức đầu vào theo IP và thao tác tối thiểu 2400/phút, không phụ thuộc header. Người dùng đã xác thực có hạn mức riêng theo thao tác. Tôn trọng Retry-After.',
+  });
 const bridge = () =>
   applyDecorators(
     UseGuards(StationKeyGuard),
+    stationLimit(),
     ApiSecurity('stationKey'),
     readerForbidden(),
   );
@@ -104,6 +112,7 @@ export class TimingController {
   @Post('rfid/stations/:maTram/heartbeat')
   @HttpCode(200)
   @UseGuards(HeartbeatGuard)
+  @stationLimit()
   @ApiBearerAuth()
   @ApiSecurity('stationKey')
   @readerForbidden()
@@ -115,7 +124,7 @@ export class TimingController {
   @ApiOperation({
     summary: 'API-57 · Nhịp trạm và độ lệch đồng hồ',
     description:
-      'Trạm bridge dùng khóa trạm và đúng mã hộp. Dùng JWT của nhân sự trực trạm thay khóa ở trạm bridge sẽ nhận 403 BRIDGE_READER_REQUIRED. Bridge đọc lại hộp sau khi nhận timingClosedAt rồi gửi reconciledForCloseAt. Server chỉ xác nhận khi ACK liên tiếp đã bao phủ các lượt RFID đã lưu của hộp tại trạm. Trạm chưa gán hộp hỗ trợ JWT theo phân công.',
+      'Trạm bridge dùng khóa trạm và đúng mã hộp. Dùng JWT của nhân sự trực trạm thay khóa ở trạm bridge sẽ nhận 403 BRIDGE_READER_REQUIRED. Để sẵn sàng, decoder phải gửi antennas có cổng kết nối, đủ requiredAntennas và mappingReady=true. Bridge đọc lại hộp sau khi nhận timingClosedAt rồi gửi reconciledForCloseAt. Server chỉ xác nhận khi ACK liên tiếp đã bao phủ các lượt RFID đã lưu của hộp tại trạm. Trạm chưa gán hộp hỗ trợ JWT theo phân công. Cảnh báo đồng hồ có thể đưa các mốc đã nhận về trạng thái cần xác minh, kể cả sau khi đã duyệt bảng. allDataSynced chỉ xác nhận tình trạng đồng bộ.',
   })
   heartbeat(
     @Req() req: TimingRequest,
@@ -146,7 +155,7 @@ export class TimingController {
   @ApiOperation({
     summary: 'API-58 · Xuất phát wave',
     description:
-      'Trạm bridge cần heartbeat mới, decoder hoạt động và đồng hồ đạt ngưỡng cả hai đường truyền. Lỗi 409 STATIONS_NOT_READY_FOR_START hoặc STATION_CLOCK_OUT_OF_SYNC.',
+      'Phát súng đầu tiên khóa duyệt đơn toàn giải, kể cả cự ly chưa xuất phát. Khoản đã thu của đơn còn chờ duyệt vào REFUND_PENDING ở API-47. Hệ thống không tự chuyển tiền. Trạm bridge cần heartbeat mới, decoder hoạt động và đủ ăng-ten, ánh xạ thẻ và sai lệch decoder so với máy chủ cộng độ bất định tối đa 500 ms. Lỗi 409 STATIONS_NOT_READY_FOR_START hoặc STATION_CLOCK_OUT_OF_SYNC.',
   })
   gun(
     @Req() req: AuthRequest,
@@ -160,7 +169,7 @@ export class TimingController {
   @member()
   @ApiOkResponse({
     description:
-      'Giờ súng sau hiệu chỉnh, phiên bản kết quả và số lượng VĐV theo phân loại.',
+      'Giờ súng, số lượng VĐV theo phân loại và các mã START khôi phục hoặc cần xác minh. Khi có nhiều ứng viên, trả 409 START_SELECTION_REQUIRED kèm candidates.',
     schema: timingResponses.adjustedGunStart,
   })
   @ApiOperation({ summary: 'API-59 · Hiệu chỉnh giờ súng' })
@@ -203,7 +212,7 @@ export class TimingController {
   @ApiOperation({
     summary: 'API-61 · Lượt đọc trực tiếp',
     description:
-      'Trạm bridge yêu cầu đúng maDauDoc. Ghi thêm lượt gốc sau khi đã đối soát sẽ hủy xác nhận của trạm, kể cả khi lọc dội. Gửi lại cùng lượt đã ghi giữ nguyên xác nhận.',
+      'Trạm bridge yêu cầu đúng maDauDoc. Lượt trước súng ở START đã gán bridge được giữ làm bằng chứng, không dùng để xếp hạng. Ghi thêm lượt gốc sau khi đã đối soát sẽ hủy xác nhận của trạm, kể cả khi lọc dội. Gửi lại cùng lượt đã ghi giữ nguyên xác nhận. Khi evidenceOnly=true, lượt đọc chỉ dùng làm bằng chứng.',
   })
   async live(@Req() req: TimingRequest, @Body() d: LiveRead) {
     stationScope(req.stationId, d.maTram);
@@ -235,7 +244,7 @@ export class TimingController {
   @ApiOperation({
     summary: 'API-62 · Đồng bộ bộ đệm trạm',
     description:
-      'Trạm bridge từ chối cả lô nếu maDauDoc sai. Lượt gốc mới yêu cầu đối soát lại sau đóng. Gửi lại cùng mã và nội dung giữ nguyên xác nhận.',
+      'Trạm bridge từ chối cả lô nếu maDauDoc sai. Mã START_CLOCK_REVIEW hoặc PRESTART_EVIDENCE biểu thị lượt START trước súng được lưu để đối chiếu. Lượt gốc mới yêu cầu đối soát lại sau đóng. Khi evidenceOnly=true, kể cả khi gửi lại, Bridge không tăng vòng. Xung đột cổng chung hoặc lệch đồng hồ cần xác minh trước khi xếp hạng.',
   })
   batch(@Req() req: TimingRequest, @Body() d: BatchInput) {
     stationScope(req.stationId, d.maTram);

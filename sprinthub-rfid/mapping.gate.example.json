@@ -1,0 +1,86 @@
+{
+  "assignments": [
+    {
+      "box": "D-8452",
+      "station": "PAD-1",
+      "race": "RACE_001",
+      "fromFile": 8,
+      "offset": "+07:00",
+      "requiredAntennas": "11000000",
+      "markerCodes": [
+        "99999"
+      ]
+    },
+    {
+      "box": "D-8453",
+      "station": "PAD-1",
+      "race": "RACE_001",
+      "fromFile": 8,
+      "offset": "+07:00",
+      "requiredAntennas": "11000000",
+      "markerCodes": [
+        "99999"
+      ]
+    }
+  ],
+  "courses": [
+    {
+      "id": "5K",
+      "race": "RACE_001",
+      "visits": [
+        {
+          "gate": "PAD-1",
+          "checkpoint": "START_5K",
+          "fromUtc": "2026-12-19T23:00:00.000Z",
+          "untilUtc": "2026-12-19T23:10:00.000Z"
+        },
+        {
+          "gate": "PAD-1",
+          "checkpoint": "LAP_5K",
+          "minAfterSeconds": 300,
+          "maxAfterSeconds": 2700
+        },
+        {
+          "gate": "PAD-1",
+          "checkpoint": "FINISH_5K",
+          "minAfterSeconds": 300,
+          "maxAfterSeconds": 2700
+        }
+      ]
+    },
+    {
+      "id": "10K",
+      "race": "RACE_001",
+      "visits": [
+        {
+          "gate": "PAD-1",
+          "checkpoint": "START_10K",
+          "fromUtc": "2026-12-19T23:00:00.000Z",
+          "untilUtc": "2026-12-19T23:10:00.000Z"
+        },
+        {
+          "gate": "PAD-1",
+          "checkpoint": "FINISH_10K",
+          "fromUtc": "2026-12-19T23:10:00.000Z",
+          "untilUtc": "2026-12-20T02:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "course": "5K",
+      "race": "RACE_001",
+      "bibSet": "8801",
+      "code": "125",
+      "chip": "CHIP_125"
+    },
+    {
+      "course": "10K",
+      "race": "RACE_001",
+      "bibSet": "8801",
+      "code": "126",
+      "chip": "CHIP_126"
+    }
+  ]
+}

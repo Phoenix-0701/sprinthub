@@ -1,3 +1,5 @@
+import * as serverTime from '../src/prisma/database-time.js';
+import * as authDb from '../src/auth/auth.database.js';
 import { registrationScenarios } from './registration.scenarios.js';
 import { configurationScenarios } from './configuration.scenarios.js';
 import { raceScenarios } from './races.scenarios.js';
@@ -53,7 +55,9 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
     prisma = new PrismaClient({
       datasources: {
         db: {
-          url: `postgresql://postgres:postgres@127.0.0.1:${address.port}/postgres?connection_limit=1&sslmode=disable`,
+          // PGlite allows just one socket. Keep it for the full suite so pool
+          // rotation cannot race the previous socket's shutdown in long runs.
+          url: `postgresql://postgres:postgres@127.0.0.1:${address.port}/postgres?connection_limit=1&sslmode=disable&max_connection_lifetime=1800&max_idle_connection_lifetime=600`,
         },
       },
     });
@@ -63,8 +67,12 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
     const throttle = vi
       .spyOn(ThrottlerGuard.prototype, 'canActivate')
       .mockResolvedValue(true);
-    restoreThrottle = () => throttle.mockRestore();
-    await prisma.$executeRawUnsafe('TRUNCATE users, outbox_jobs CASCADE');
+    restoreThrottle = () => {
+      throttle.mockRestore();
+    };
+    await prisma.$executeRawUnsafe(
+      'TRUNCATE users, rfid_chips, outbox_jobs CASCADE',
+    );
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue(prisma)
@@ -515,7 +523,15 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
     const current = await latestMail('runner@test.invalid');
     const send = vi.spyOn(mail, 'send').mockResolvedValue();
     const worker = app.get(MailWorker);
+    // The live email takes precedence over the superseded one.
+    send.mockRejectedValueOnce(new Error('private-provider-data'));
     await worker.runOnce();
+    expect(send).toHaveBeenCalledWith(
+      current.job.id,
+      expect.objectContaining({ token: current.raw }),
+    );
+    await worker.runOnce();
+    expect(send).toHaveBeenCalledTimes(1);
     expect(
       (
         await prisma.outboxJob.findUniqueOrThrow({
@@ -523,8 +539,6 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
         })
       ).status,
     ).toBe('CANCELED');
-    send.mockRejectedValueOnce(new Error('private-provider-data'));
-    await worker.runOnce();
     const pending = await prisma.outboxJob.findUniqueOrThrow({
       where: { id: current.job.id },
     });
@@ -543,6 +557,240 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
         })
       ).status,
     ).toBe('COMPLETED');
+  });
+  it.each(['UTC', 'Asia/Ho_Chi_Minh'])(
+    'P2+19: token and outbox scheduling obey UTC in %s',
+    async (zone) => {
+      if (zone === 'UTC') await prisma.$executeRaw`SET TIME ZONE 'UTC'`;
+      else await prisma.$executeRaw`SET TIME ZONE 'Asia/Ho_Chi_Minh'`;
+      try {
+        const u = await register();
+        const { job } = await latestMail(u.email);
+        const worker = app.get(MailWorker);
+        const now = await serverTime.databaseNow(prisma);
+        expect(Math.abs(+job.availableAt - +now)).toBeLessThan(10000);
+        expect(Math.abs(+job.createdAt - +now)).toBeLessThan(10000);
+        const send = vi
+          .spyOn(mail, 'send')
+          .mockRejectedValueOnce(new Error('offline'))
+          .mockResolvedValue();
+        await worker.runOnce();
+        const where = { id: job.id };
+        const retry = await prisma.outboxJob.findUniqueOrThrow({ where });
+        expect(retry.status).toBe('PENDING');
+        expect(+retry.availableAt - +now).toBeGreaterThanOrEqual(29000);
+        await worker.runOnce();
+        expect(send).toHaveBeenCalledTimes(1);
+        await prisma.outboxJob.update({ where, data: { availableAt: now } });
+        await worker.runOnce();
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(
+          (await prisma.outboxJob.findUniqueOrThrow({ where })).status,
+        ).toBe('COMPLETED');
+      } finally {
+        await prisma.$executeRaw`SET TIME ZONE 'UTC'`;
+      }
+    },
+    30000,
+  );
+  it('P2-19: a reset outranks 900 older notices, but notices have a guaranteed turn', async () => {
+    const { user } = await active();
+    await prisma.organizer.create({ data: { id: user.id } });
+    const race = await prisma.race.create({
+      data: { name: 'Mail', organizerId: user.id },
+    });
+    const note = await prisma.raceNotification.create({
+      data: { userId: user.id, raceId: race.id, message: 'Update' },
+    });
+    const old = new Date(1700000000000);
+    await prisma.outboxJob.createMany({
+      data: Array.from({ length: 900 }, (_, i) => ({
+        type: 'SEND_NOTIFICATION' as const,
+        deduplicationKey: 'notify-' + i,
+        createdAt: old,
+        availableAt: old,
+        payload: { channel: 'ANNOUNCEMENT_EMAIL', notificationId: note.id },
+      })),
+    });
+    const emails = ['one', 'two', 'three'].map((x) => x + '@example.invalid');
+    for (const email of emails) await register(email);
+    await post('forgot-password').send({ email: user.email }).expect(200);
+    const reset = await latestMail(user.email, 'RESET_PASSWORD');
+    const worker = app.get(MailWorker);
+    const send = vi.spyOn(mail, 'deliver').mockResolvedValue();
+    for (let n = 0; n < 5; n++) await worker.runOnce();
+    expect(send.mock.calls.map((c) => c[1])).toEqual([
+      user.email,
+      emails[0],
+      emails[1],
+      user.email,
+      emails[2],
+    ]);
+    expect(send.mock.calls[0][0]).toBe(reset.job.id);
+    expect(send.mock.calls[3][3]).toBe('Update');
+    expect(
+      await prisma.outboxJob.count({
+        where: {
+          status: 'PENDING',
+          deduplicationKey: { startsWith: 'notify-' },
+        },
+      }),
+    ).toBe(899);
+  }, 30000);
+  it('P2-19: a retry waits its turn and stops after maxAttempts without exposing provider data', async () => {
+    const u = await register();
+    const { job } = await latestMail(u.email);
+    const where = { id: job.id };
+    await prisma.outboxJob.update({ where, data: { maxAttempts: 2 } });
+    const worker = app.get(MailWorker);
+    const send = vi
+      .spyOn(mail, 'send')
+      .mockRejectedValue(new Error('secret-provider-error'));
+    const before = await serverTime.databaseNow(prisma);
+    await worker.runOnce();
+    await worker.runOnce();
+    expect(send).toHaveBeenCalledTimes(1);
+    const pending = await prisma.outboxJob.findUniqueOrThrow({ where });
+    expect(pending).toMatchObject({
+      status: 'PENDING',
+      attempts: 1,
+      lastError: 'MAIL_DELIVERY_FAILED',
+      leaseToken: null,
+    });
+    expect(+pending.availableAt - Number(before)).toBeGreaterThanOrEqual(30000);
+    await prisma.outboxJob.update({
+      where,
+      data: { availableAt: new Date(0) },
+    });
+    await worker.runOnce();
+    await worker.runOnce();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await prisma.outboxJob.findUniqueOrThrow({ where })).toMatchObject({
+      status: 'DEAD_LETTER',
+      attempts: 2,
+      leaseToken: null,
+      lastError: 'MAIL_DELIVERY_FAILED',
+    });
+  });
+  it('P2-19: the delivery check cancels a link expiring between claim and send', async () => {
+    const u = await register();
+    const { job, token } = await latestMail(u.email);
+    const send = vi.spyOn(mail, 'send').mockResolvedValue();
+    vi.spyOn(serverTime, 'databaseNow').mockResolvedValueOnce(token.expiresAt);
+    await app.get(MailWorker).runOnce();
+    expect(send).not.toHaveBeenCalled();
+    expect(
+      await prisma.outboxJob.findUniqueOrThrow({ where: { id: job.id } }),
+    ).toMatchObject({ status: 'CANCELED', lastError: 'TOKEN_NO_LONGER_VALID' });
+  });
+  it('P2-20: time is sampled after the user lock, before consuming a refresh token', async () => {
+    const { session } = await active();
+    const s = await prisma.authSession.findFirstOrThrow();
+    const readTime = vi.spyOn(serverTime, 'databaseNow');
+    const original = authDb.lockUser;
+    vi.spyOn(authDb, 'lockUser').mockImplementationOnce(async (tx, id) => {
+      const locked = await original(tx, id);
+      readTime.mockResolvedValueOnce(new Date(+s.expiresAt - 500));
+      return locked;
+    });
+    const expired = await post('refresh')
+      .send({ refreshToken: session.refreshToken })
+      .expect(401);
+    expect(expired.body.code).toBe('SESSION_INVALID');
+    expect(
+      await prisma.refreshToken.count({
+        where: { sessionId: s.id, consumedAt: null },
+      }),
+    ).toBe(1);
+    expect(
+      await prisma.refreshToken.count({ where: { sessionId: s.id } }),
+    ).toBe(1);
+    expect(expired.body).not.toHaveProperty('accessToken');
+    readTime.mockResolvedValueOnce(s.expiresAt);
+    await post('refresh')
+      .send({ refreshToken: session.refreshToken })
+      .expect(401);
+    expect(
+      (await prisma.refreshToken.findFirstOrThrow()).consumedAt,
+    ).toBeNull();
+  });
+  it('P2-20: slow rotation rolls back the attempted consume and replacement', async () => {
+    const { session } = await active();
+    const s = await prisma.authSession.findFirstOrThrow();
+    vi.spyOn(serverTime, 'databaseClock').mockResolvedValueOnce(
+      () => new Date(+s.expiresAt - 1),
+    );
+    await post('refresh')
+      .send({ refreshToken: session.refreshToken })
+      .expect(401);
+    const original = await prisma.refreshToken.findMany({
+      where: { sessionId: s.id },
+    });
+    expect(original).toHaveLength(1);
+    expect(original[0].consumedAt).toBeNull();
+    expect((await prisma.authSession.findFirstOrThrow()).lastUsedAt).toBeNull();
+    const rotated = await post('refresh')
+      .send({ refreshToken: session.refreshToken })
+      .expect(200);
+    expect(rotated.body.expiresIn).toBeGreaterThan(0);
+    expect(rotated.body.expiresIn).toBeLessThanOrEqual(900);
+  });
+  it('P2-20: expiry at final invitation acceptance rolls back the membership', async () => {
+    const { session, user } = await active();
+    const invited = await invite(user.email);
+    const time = await serverTime.databaseNow(prisma);
+    vi.spyOn(serverTime, 'databaseNow')
+      .mockResolvedValueOnce(time)
+      .mockResolvedValueOnce(time)
+      .mockResolvedValueOnce(time)
+      .mockResolvedValueOnce(invited.invitation.expiresAt);
+    const res = await post('accept-invitation')
+      .set('Authorization', bearer(session.accessToken))
+      .send({ invitationToken: invited.raw })
+      .expect(400);
+    expect(res.body.code).toBe('INVITATION_EXPIRED_OR_USED');
+    expect(
+      await prisma.staffAssignment.count({ where: { staffId: user.id } }),
+    ).toBe(0);
+    expect(await prisma.raceStaff.count({ where: { id: user.id } })).toBe(0);
+    expect(
+      (
+        await prisma.staffInvitation.findUniqueOrThrow({
+          where: { id: invited.invitation.id },
+        })
+      ).status,
+    ).toBe('PENDING');
+  });
+  it('P2-21: API-12 rejects ambiguous or impossible dates before querying races', async () => {
+    const query = vi.spyOn(prisma.race, 'findMany');
+    const list = (params: object) =>
+      request(app.getHttpServer()).get('/api/v1/public/races').query(params);
+    for (const fromDate of [
+      '20260501',
+      '2026-02-29',
+      '2026-05-01T08:00:00',
+      '2026-01-01T02:00:00+25:00',
+    ])
+      await list({ fromDate }).expect(400);
+    await list({
+      fromDate: '2024-02-29T00:00:00Z',
+      toDate: '2024-02-29T06:59:59+07:00',
+    }).expect(400);
+    expect(query).not.toHaveBeenCalled();
+    await list({
+      fromDate: '2024-02-29T07:00:00+07:00',
+      toDate: '2024-02-29',
+    }).expect(200);
+    expect(query).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          eventDate: {
+            gte: new Date('2024-02-29T00:00:00Z'),
+            lte: new Date('2024-02-29T23:59:59.999Z'),
+          },
+        }),
+      }),
+    );
   });
   it('publishes UC06 operations, authenticated routes and optional BIB bounds in Swagger', async () => {
     const doc = (
@@ -617,6 +865,31 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
     expect(responses.map((res) => res.status).sort((a, b) => a - b)).toEqual([
       200, 400,
     ]);
+  });
+  it('P1-07: two authenticated staff behind one IP have independent operation limits', async () => {
+    const a = await active(),
+      b = await active('other@quota.invalid');
+    restoreThrottle();
+    const get = (token: string) =>
+      request(app.getHttpServer())
+        .get('/api/v1/users/me/profile')
+        .set('Authorization', bearer(token));
+    for (let i = 0; i < 120; i++) await get(a.session.accessToken).expect(200);
+    const blocked = await get(a.session.accessToken).expect(429);
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    await get(b.session.accessToken).expect(200);
+    await request(app.getHttpServer())
+      .get('/api/v1/runner/registrations')
+      .set('Authorization', bearer(a.session.accessToken))
+      .expect(200);
+    for (const headers of [{}, { 'X-Station-Api-Key': 'invalid' }]) {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/rfid/reads')
+        .set(headers)
+        .send({})
+        .expect(401);
+      expect(res.headers['x-ratelimit-limit']).toBe('2400');
+    }
   });
   it('resend IP throttle rejects a fourth request within 15 minutes', async () => {
     restoreThrottle();

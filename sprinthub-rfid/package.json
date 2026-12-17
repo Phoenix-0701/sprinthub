@@ -5,6 +5,7 @@
   "scripts": {
     "web": "node src/web/start.mjs",
     "bridge": "node src/bridge/start.mjs",
+    "bridge:check": "node src/bridge/check.mjs",
     "decoder": "node src/decoder/start.mjs",
     "receiver": "node scripts/receiver.mjs",
     "tcp-client": "node scripts/tcp-client.mjs",

@@ -1,3 +1,4 @@
+import { databaseNow } from '../prisma/database-time.js';
 import {
   BadRequestException,
   ConflictException,
@@ -76,59 +77,66 @@ export class PersonnelService {
     @Inject(MailService) private mail: MailService,
   ) {}
   list(user: string, raceId: string, q: PersonnelQuery) {
-    return write(this.db, async (tx) => {
-      await owner(tx, user, raceId);
-      const invites = await tx.staffInvitation.findMany({
-        where: {
-          raceId,
-          OR: [
-            { status: 'PENDING', expiresAt: { gt: new Date() } },
-            { status: 'REVOKED' },
-          ],
-        },
-        include: { checkpoints: true },
-        orderBy: { createdAt: 'desc' },
-      });
-      const members = await tx.staffAssignment.findMany({
-        where: { raceId },
-        include: {
-          raceStaff: { include: { user: { select: { email: true } } } },
-          checkpointAssignments: true,
-        },
-        orderBy: { assignedAt: 'desc' },
-      });
-      const rows = [
-        ...members.map((a) => ({
-          maNhanSu: a.staffId,
-          email: a.invitedEmail ?? a.raceStaff.user.email,
-          chucDanh: roleName(a.raceStaff.title),
-          status: a.permissionStatus,
-          quyenChuyenMon: display(a.grantedRights),
-          assignedCheckpointIds: a.checkpointAssignments.map(
-            (c) => c.checkpointId,
+    return this.db.$transaction(
+      async (tx) => {
+        const race = await tx.race.findFirst({
+          where: { id: raceId, organizerId: user },
+          select: { id: true },
+        });
+        if (!race) return missing();
+        const invites = await tx.staffInvitation.findMany({
+          where: {
+            raceId,
+            OR: [
+              { status: 'PENDING', expiresAt: { gt: await databaseNow(tx) } },
+              { status: 'REVOKED' },
+            ],
+          },
+          include: { checkpoints: true },
+          orderBy: { createdAt: 'desc' },
+        });
+        const members = await tx.staffAssignment.findMany({
+          where: { raceId },
+          include: {
+            raceStaff: { include: { user: { select: { email: true } } } },
+            checkpointAssignments: true,
+          },
+          orderBy: { assignedAt: 'desc' },
+        });
+        const rows = [
+          ...members.map((a) => ({
+            maNhanSu: a.staffId,
+            email: a.invitedEmail ?? a.raceStaff.user.email,
+            chucDanh: roleName(a.raceStaff.title),
+            status: a.permissionStatus,
+            quyenChuyenMon: display(a.grantedRights),
+            assignedCheckpointIds: a.checkpointAssignments.map(
+              (c) => c.checkpointId,
+            ),
+            loaiNhiemVu: a.dutyType,
+            khuVucTruc: a.assignedZone,
+          })),
+          ...invites.map((i) => ({
+            maNhanSu: i.id,
+            email: i.email,
+            chucDanh: roleName(i.role),
+            status: i.status === 'REVOKED' ? 'REVOKED' : 'INVITED',
+            quyenChuyenMon: display(i.grantedRights),
+            assignedCheckpointIds: i.checkpoints.map((c) => c.checkpointId),
+            loaiNhiemVu: i.dutyType,
+            khuVucTruc: i.assignedZone,
+          })),
+        ];
+        return {
+          items: rows.filter(
+            (x) =>
+              (!q.chucDanh || x.chucDanh === q.chucDanh) &&
+              (!q.status || x.status === q.status),
           ),
-          loaiNhiemVu: a.dutyType,
-          khuVucTruc: a.assignedZone,
-        })),
-        ...invites.map((i) => ({
-          maNhanSu: i.id,
-          email: i.email,
-          chucDanh: roleName(i.role),
-          status: i.status === 'REVOKED' ? 'REVOKED' : 'INVITED',
-          quyenChuyenMon: display(i.grantedRights),
-          assignedCheckpointIds: i.checkpoints.map((c) => c.checkpointId),
-          loaiNhiemVu: i.dutyType,
-          khuVucTruc: i.assignedZone,
-        })),
-      ];
-      return {
-        items: rows.filter(
-          (x) =>
-            (!q.chucDanh || x.chucDanh === q.chucDanh) &&
-            (!q.status || x.status === q.status),
-        ),
-      };
-    });
+        };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
   }
   invite(user: string, raceId: string, d: SpecialistInput | StaffInput) {
     return write(this.db, async (tx) => {
@@ -148,7 +156,13 @@ export class PersonnelService {
         if (
           specialist &&
           (await tx.registrationEntry.count({
-            where: { runnerId: userId, distance: { raceId } },
+            where: {
+              runnerId: userId,
+              distance: { raceId },
+              registrationOrder: {
+                approvalStatus: { notIn: ['CANCELED', 'REJECTED'] },
+              },
+            },
           }))
         )
           throw new ConflictException({
@@ -167,12 +181,13 @@ export class PersonnelService {
       const ids = specialist ? [] : (d.assignedCheckpointIds ?? []);
       const dutyType = specialist ? null : d.loaiNhiemVu;
       await stationScope(tx, raceId, dutyType, ids);
+      const now = await databaseNow(tx);
       await tx.staffInvitation.updateMany({
         where: {
           raceId,
           email: d.email,
           status: 'PENDING',
-          expiresAt: { lte: new Date() },
+          expiresAt: { lte: now },
         },
         data: { status: 'EXPIRED' },
       });
@@ -190,7 +205,8 @@ export class PersonnelService {
           assignedZone: specialist ? null : d.khuVucTruc,
           invitedByOrganizerId: user,
           tokenHash: tokenHash(token),
-          expiresAt: new Date(Date.now() + 7 * 86400000),
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + 7 * 86400000),
           checkpoints: {
             create: ids.map((checkpointId) => ({ checkpointId })),
           },
@@ -221,7 +237,12 @@ export class PersonnelService {
   }
   change(user: string, raceId: string, id: string, d?: ChangeStaff) {
     return write(this.db, async (tx) => {
-      await owner(tx, user, raceId);
+      const race = await owner(tx, user, raceId);
+      if (d && race.status === 'CANCELED')
+        throw new ConflictException({
+          code: 'RACE_CONFIG_LOCKED',
+          message: 'Giải đã hủy chỉ cho phép thu hồi phân công.',
+        });
       const member = await tx.staffAssignment.findUnique({
         where: { staffId_raceId: { staffId: id, raceId } },
         include: { raceStaff: true, checkpointAssignments: true },
@@ -233,10 +254,11 @@ export class PersonnelService {
             include: { checkpoints: true },
           });
       if (!member && !invite) return missing();
+      const now = await databaseNow(tx);
       if (
         member
           ? member.permissionStatus !== 'ACTIVE'
-          : invite!.status !== 'PENDING' || invite!.expiresAt <= new Date()
+          : invite!.status !== 'PENDING' || invite!.expiresAt <= now
       )
         throw new ConflictException(
           'Chỉ thay đổi phân công đang hoạt động hoặc lời mời còn hiệu lực.',
@@ -260,7 +282,7 @@ export class PersonnelService {
             where: { staffId_raceId: { staffId: id, raceId } },
             data: {
               permissionStatus: 'REVOKED',
-              revokedAt: new Date(),
+              revokedAt: now,
               grantedRights: [],
             },
           });
@@ -270,7 +292,7 @@ export class PersonnelService {
         } else
           await tx.staffInvitation.update({
             where: { id },
-            data: { status: 'REVOKED', revokedAt: new Date() },
+            data: { status: 'REVOKED', revokedAt: now },
           });
         after = { raceId, status: 'REVOKED' };
       } else {

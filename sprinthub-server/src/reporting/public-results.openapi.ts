@@ -65,12 +65,12 @@ const boardItem = {
     ...times,
     ...ranks,
     hang: nullableInt,
-    pace: str,
+    pace: nullableStr,
   },
 };
 export const publicLeaderboardResponse: ApiResponseOptions = {
   description:
-    'Theo cự ly trả bảng phân trang. Theo giải trả trạng thái công khai và tiến trình cá nhân khi có quyền xem.',
+    'Theo cự ly trả bảng phân trang. Theo giải trả trạng thái công khai và tiến trình cá nhân khi có quyền xem. Thành tích, pace và hạng chính thức chỉ có với FINISHED đủ mốc. Các trạng thái khác trả null và vẫn giữ tiến trình hợp lệ.',
   schema: {
     oneOf: [
       {

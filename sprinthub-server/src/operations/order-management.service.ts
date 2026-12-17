@@ -1,3 +1,4 @@
+import { bibPlan, bibSource, inRange } from '../configuration/bibs.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type { RaceStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -40,6 +41,16 @@ export class OrderManagement {
       });
       if (p.status !== 'PAYMENT_PENDING')
         conflict('PAYMENT_ALREADY_RECONCILED', 'Giao dịch đã được xử lý.');
+      // Do not infer which of several legacy receipts owns a confirmed seat.
+      if (
+        o.reservationStatus === 'CONFIRMED' &&
+        o.paymentStatus === 'PAYMENT_PENDING' &&
+        !o.manualHoldTransactionId
+      )
+        conflict(
+          'MANUAL_HOLD_REVIEW_REQUIRED',
+          'Cần đối chiếu biên lai giữ suất của đơn cũ trước khi duyệt.',
+        );
       const now = new Date();
       if (d.isValid) {
         if (
@@ -51,7 +62,7 @@ export class OrderManagement {
             'PAYMENT_SNAPSHOT_MISMATCH',
             'Cần kiểm tra số tiền và đơn vị tiền của đơn.',
           );
-        await capturePayment(tx, o, distance, p, now);
+        await capturePayment(tx, o, distance, p, now, { channel: 'MANUAL' });
       } else {
         await tx.paymentTransaction.update({
           where: { id },
@@ -59,18 +70,21 @@ export class OrderManagement {
         });
         if (
           !o.settledPaymentTransactionId &&
+          (!o.manualHoldTransactionId || o.manualHoldTransactionId === id) &&
           ['PAYMENT_PENDING', 'UNPAID', 'PAYMENT_REJECTED'].includes(
             o.paymentStatus,
           )
         ) {
           const retry =
             o.reservationStatus === 'CONFIRMED' &&
+            o.manualHoldTransactionId === id &&
             o.approvalStatus === 'PENDING' &&
             seatsOpenAt(distance, now);
           await tx.registrationOrder.update({
             where: { id: o.id },
             data: {
               paymentStatus: 'PAYMENT_REJECTED',
+              manualHoldTransactionId: null,
               ...(retry
                 ? {
                     reservationStatus: 'HELD',
@@ -122,23 +136,16 @@ export class OrderManagement {
         );
       const wave = d.maWave ?? o.waveId;
       if (wave) await waitingWave(tx, wave, distance.id);
-      const used = new Set(
-        (
-          await tx.registrationOrder.findMany({
-            where: { raceId: o.raceId, bibNumber: { not: null } },
-            select: { bibNumber: true },
-          })
-        ).map((r) => r.bibNumber),
+      const { bib } = bibPlan(
+        await tx.raceDistance.findMany({ where: { raceId: o.raceId } }),
+        await bibSource(tx, o.raceId),
+        distance.id,
       );
-      const prefix = distance.bibPrefix ?? '';
-      let n = distance.bibStart;
-      while (n <= distance.bibEnd && used.has(prefix + n)) n++;
-      if (n > distance.bibEnd)
-        conflict('BIB_RANGE_EXHAUSTED', 'Dải BIB của cự ly đã hết.');
+      if (!bib) conflict('BIB_RANGE_EXHAUSTED', 'Dải BIB của cự ly đã hết.');
       const response = {
         maDangKy: id,
         ttDuyet: 'APPROVED' as const,
-        soBib: prefix + n,
+        soBib: bib,
         maQR: randomUUID(),
         maWave: wave,
       };
@@ -254,7 +261,31 @@ export class OrderManagement {
         conflict('BIB_NOT_ISSUED', 'Đơn chưa có BIB được cấp.');
       if (o.waveId) await waitingWave(tx, o.waveId, distance.id);
       const wave = d.maWaveMoi ?? o.waveId;
-      if (wave && wave !== o.waveId) await waitingWave(tx, wave, distance.id);
+      if (!inRange(distance, d.soBibMoi))
+        conflict(
+          'BIB_OUT_OF_RANGE',
+          'BIB cần khớp tiền tố và dải số của cự ly.',
+        );
+      if (wave && wave !== o.waveId) {
+        await waitingWave(tx, wave, distance.id);
+        if (o.waveId) {
+          const old = await tx.startWave.findUniqueOrThrow({
+            where: { id: o.waveId },
+          });
+          const next = await tx.startWave.findUniqueOrThrow({
+            where: { id: wave },
+          });
+          if (
+            !old.scheduledStartTime ||
+            !next.scheduledStartTime ||
+            next.scheduledStartTime <= old.scheduledStartTime
+          )
+            conflict(
+              'WAVE_MUST_BE_LATER',
+              'Cần lịch dự kiến của cả hai wave và chỉ được chuyển sang wave muộn hơn.',
+            );
+        }
+      }
       if (
         await tx.registrationOrder.count({
           where: { raceId: o.raceId, bibNumber: d.soBibMoi, id: { not: id } },
@@ -264,6 +295,20 @@ export class OrderManagement {
           'BIB_ALREADY_ASSIGNED',
           'Số BIB đã thuộc đơn khác trong giải.',
         );
+      if (d.soBibMoi !== o.bibNumber) {
+        const pools = await tx.raceDistance.findMany({
+          where: { raceId: o.raceId },
+        });
+        const used = await bibSource(tx, o.raceId);
+        const changed = used.map((r) =>
+          r.bibNumber === o.bibNumber ? { ...r, bibNumber: d.soBibMoi } : r,
+        );
+        if (bibPlan(pools, changed).missing > bibPlan(pools, used).missing)
+          conflict(
+            'BIB_POOL_CONFLICT',
+            'Đổi BIB này sẽ làm thiếu số cho cự ly khác.',
+          );
+      }
       if (wave === o.waveId && d.soBibMoi === o.bibNumber)
         conflict('BIB_UNCHANGED', 'Thông tin BIB và wave chưa thay đổi.');
       await tx.registrationOrder.update({

@@ -1,13 +1,19 @@
-import { readFileSync } from 'node:fs';
+import { routes } from './routes.mjs';
+import { validateTarget } from './config.mjs';
 import { deviceInstant } from './normalize.mjs';
 import { SprintHubLedger } from './sprinthub-ledger.mjs';
-import { stations } from '../stations.mjs';
 
-export function readTarget(path) {
-  return JSON.parse(readFileSync(path, 'utf8'));
+export function antennaReady(mask, required) {
+  return (
+    typeof mask === 'string' &&
+    /^[01]{8}$/.test(mask) &&
+    mask.includes('1') &&
+    (!required ||
+      [...required].every((bit, i) => bit !== '1' || mask[i] === '1'))
+  );
 }
 
-function observation(snapshot, rule) {
+export function observation(snapshot, rule, mappingReady = true) {
   const offline = {
     tcpConnected: false,
     observedAt: new Date().toISOString(),
@@ -37,6 +43,9 @@ function observation(snapshot, rule) {
       rule.offset === snapshot.systemClock.offset);
   return {
     tcpConnected: true,
+    antennas: snapshot.antennas,
+    requiredAntennas: rule?.requiredAntennas ?? '00000000',
+    mappingReady: !!rule && mappingReady,
     observedAt: new Date(Math.round(clockSample.midpoint)).toISOString(),
     mode,
     readerHealthy,
@@ -70,6 +79,13 @@ async function post(baseUrl, path, key, body) {
     throw Object.assign(new Error(res.status + ' ' + issue), {
       code: issue,
       status: res.status,
+      retryMs:
+        res.status === 429
+          ? Math.max(
+              1000,
+              Number(res.headers.get('retry-after')) * 1000 || 3000,
+            )
+          : 0,
     });
   }
   return data;
@@ -98,35 +114,14 @@ export function coversAssignedFiles(inventory, current, assignments) {
 
 export class SprintHubAdapter {
   constructor(store, config) {
-    const url = new URL(config.baseUrl);
-    if (
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash ||
-      (url.protocol !== 'https:' &&
-        !(
-          url.protocol === 'http:' &&
-          ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-        ))
-    )
-      throw new Error('Địa chỉ API cần HTTPS hoặc HTTP trên loopback.');
-    if (
-      !config.raceId ||
-      !Array.isArray(config.devices) ||
-      config.devices.length !== stations.length
-    )
-      throw new Error('Cần raceId và cấu hình cho ba hộp demo.');
-    this.baseUrl = url.href.replace(/\/$/, '');
+    this.baseUrl = validateTarget(config);
     this.race = config.raceId;
+    this.mappingReady = store.outbox.mapping.tagRaces.has(this.race);
     this.sessions = new Map();
-    const ids = new Set();
-    for (const { boxId } of stations) {
-      const route = config.devices.find((d) => d.box === boxId);
-      if (!route?.key || !route.checkpoint || ids.has(route.checkpoint))
-        throw new Error('Thiếu khóa hoặc sai mã Checkpoint của ' + boxId);
-      ids.add(route.checkpoint);
-      this.sessions.set(boxId, {
+    this.retryAt = new Map();
+    const paths = routes(config);
+    for (const route of paths) {
+      this.sessions.set(route.box, {
         route,
         previous: null,
         closeAt: null,
@@ -138,9 +133,10 @@ export class SprintHubAdapter {
       store.outbox.db,
       this.baseUrl,
       this.race,
-      config.devices,
+      paths,
       store.outbox.mapping,
     );
+    store.outbox.mapping.deferLaps = true;
   }
 
   inventoryGuard(box) {
@@ -163,10 +159,24 @@ export class SprintHubAdapter {
     return this.sessions.get(box).closeAt;
   }
 
+  async postReads(point, path, body) {
+    const bucket = JSON.stringify([point.checkpoint, path]);
+    const wait = (this.retryAt.get(bucket) ?? 0) - Date.now();
+    if (wait > 0)
+      throw Object.assign(new Error('429 TOO_MANY_REQUESTS'), {
+        retryMs: wait,
+      });
+    try {
+      return await post(this.baseUrl, path, point.key, body);
+    } catch (error) {
+      if (error.retryMs) this.retryAt.set(bucket, Date.now() + error.retryMs);
+      throw error;
+    }
+  }
+
   async send(box, live, eligibleAt = Date.now()) {
     const { route } = this.sessions.get(box);
-    const common = { maTram: route.checkpoint, maDauDoc: box };
-    const batch = [];
+    const batches = new Map();
     const deliver = (row, item) => {
       if (item?.maLuotDoc !== row.id)
         return this.ledger.fail(row, 'ACK_ID_MISMATCH');
@@ -179,7 +189,10 @@ export class SprintHubAdapter {
     };
     for (const row of this.ledger.pending(box, eligibleAt)) {
       const p = JSON.parse(row.payload);
-      if (p.station !== route.checkpoint || p.race !== this.race) {
+      const point =
+        route.stations?.find((s) => s.checkpoint === p.station) ??
+        (!route.stations && p.station === route.checkpoint ? route : null);
+      if (!point || p.race !== this.race) {
         this.ledger.fail(row, 'ROUTE_MAPPING_MISMATCH', true);
         continue;
       }
@@ -188,8 +201,10 @@ export class SprintHubAdapter {
         maChip: p.chip,
         timestampGoc: p.passedAt,
         seqNo: row.seq,
+        ...(p.gateConflict ? { gateConflict: true } : {}),
       };
       if (
+        !route.stations &&
         live?.file === row.file_number &&
         live.after < row.passing_no &&
         row.passing_no <= live.last &&
@@ -199,37 +214,59 @@ export class SprintHubAdapter {
         try {
           deliver(
             row,
-            await post(this.baseUrl, '/rfid/reads', route.key, {
-              ...common,
+            await this.postReads(point, '/rfid/reads', {
+              maTram: point.checkpoint,
+              maDauDoc: box,
               ...read,
               nguonDongBo: 'ONLINE_READER',
             }),
           );
         } catch (error) {
           // API-62 returns the authoritative retryable flag on the next attempt.
-          this.ledger.fail(row, error.message);
+          this.ledger.fail(row, error.message, false, error.retryMs);
         }
-      } else
+      } else {
+        // Isolate an unkeyed rejection on the next attempt. Never infer identity from batch order.
+        const group =
+          row.issue === 'INVALID_READ_UNMATCHED' ? { ...point } : point;
+        const batch = batches.get(group) ?? [];
         batch.push({ row, read: { ...read, nguonDongBo: 'OFFLINE_BUFFER' } });
-    }
-    if (!batch.length) return;
-    try {
-      const reply = await post(
-        this.baseUrl,
-        '/rfid/reads/batch-sync',
-        route.key,
-        { ...common, reads: batch.map((x) => x.read) },
-      );
-      const items =
-        reply?.maTram === route.checkpoint && Array.isArray(reply.items)
-          ? reply.items
-          : [];
-      for (const { row } of batch) {
-        const matches = items.filter((i) => i?.maLuotDoc === row.id);
-        deliver(row, matches.length === 1 ? matches[0] : null);
+        batches.set(group, batch);
       }
-    } catch (error) {
-      for (const { row } of batch) this.ledger.fail(row, error.message);
+    }
+    for (const [point, batch] of batches) {
+      try {
+        const reply = await this.postReads(point, '/rfid/reads/batch-sync', {
+          maTram: point.checkpoint,
+          maDauDoc: box,
+          reads: batch.map((x) => x.read),
+        });
+        const items =
+          reply?.maTram === point.checkpoint && Array.isArray(reply.items)
+            ? reply.items
+            : [];
+        const unkeyed = items.some(
+          (i) =>
+            i?.maLuotDoc === null &&
+            i.status === 'REJECTED' &&
+            i.retryable === false &&
+            i.code === 'INVALID_READ',
+        );
+        for (const { row } of batch) {
+          const matches = items.filter((i) => i?.maLuotDoc === row.id);
+          if (!matches.length && unkeyed) {
+            const isolated = batch.length === 1 && items.length === 1;
+            this.ledger.fail(
+              row,
+              isolated ? 'INVALID_READ' : 'INVALID_READ_UNMATCHED',
+              isolated,
+            );
+          } else deliver(row, matches.length === 1 ? matches[0] : null);
+        }
+      } catch (error) {
+        for (const { row } of batch)
+          this.ledger.fail(row, error.message, false, error.retryMs);
+      }
     }
   }
 
@@ -248,7 +285,7 @@ export class SprintHubAdapter {
         snapshot.file,
         assignments,
       );
-    const decoder = observation(snapshot, rule);
+    const decoder = observation(snapshot, rule, this.mappingReady);
     this.ledger.enroll(box);
     const known = this.ledger.proof(box);
     if (
@@ -276,16 +313,47 @@ export class SprintHubAdapter {
     const proof = this.ledger.proof(box);
     const reconciledForCloseAt =
       counts.pendingBufferCount === 0 ? (proof?.closed_at ?? null) : null;
+    const reply = await this.heartbeat(
+      box,
+      s,
+      decoder,
+      counts,
+      reconciledForCloseAt,
+      force,
+    );
+    if (proof && reply && proof.closed_at !== s.closeAt)
+      this.ledger.clearProof(box);
+    return reply;
+  }
+
+  async heartbeat(box, s, decoder, counts, reconciledForCloseAt, force) {
+    if (s.retryAt > Date.now()) {
+      if (force) throw new Error('HTTP 429, đang chờ Retry-After.');
+      return;
+    }
     const signature = JSON.stringify([
       decoder.tcpConnected,
       decoder.mode,
       decoder.clockRunning,
       decoder.readerHealthy,
+      decoder.antennas,
+      decoder.requiredAntennas,
+      decoder.mappingReady,
       decoder.clockBasis,
+      decoder.sourceBox,
+      decoder.degradedSources,
+      decoder.offsetMs == null ||
+        Math.abs(decoder.offsetMs) + decoder.uncertaintyMs > 500,
       reconciledForCloseAt,
-      counts,
     ]);
-    if (!force && signature === s.signature && Date.now() < s.nextBeat) return;
+    const dirty = s.counts !== JSON.stringify(counts);
+    if (
+      !force &&
+      signature === s.signature &&
+      Date.now() < s.nextBeat &&
+      (!dirty || Date.now() < s.sendCountsAt)
+    )
+      return;
     const t1 = new Date().toISOString();
     const previous =
       s.previous &&
@@ -310,7 +378,9 @@ export class SprintHubAdapter {
             decoder.tcpConnected &&
             decoder.mode === 'OPERATION' &&
             decoder.clockRunning &&
-            decoder.readerHealthy,
+            decoder.readerHealthy &&
+            decoder.mappingReady &&
+            antennaReady(decoder.antennas, decoder.requiredAntennas),
         },
       );
       const t4 = new Date().toISOString();
@@ -327,7 +397,8 @@ export class SprintHubAdapter {
         prevT4ClientReceiveTime: t4,
       };
       s.closeAt = reply.timingClosedAt ?? null;
-      if (proof && proof.closed_at !== s.closeAt) this.ledger.clearProof(box);
+      s.counts = JSON.stringify(counts);
+      s.sendCountsAt = Date.now() + 2000;
       s.signature = signature;
       s.nextBeat = Date.now() + (reply.clockOffsetMs === null ? 1000 : 8000);
       return reply;
@@ -335,6 +406,7 @@ export class SprintHubAdapter {
       // A lost HTTP reply may have replaced the server's previous four timestamps.
       s.previous = null;
       s.signature = signature;
+      s.retryAt = Date.now() + (error.retryMs ?? 0);
       s.nextBeat = Date.now() + 3000;
       throw error;
     }

@@ -138,6 +138,20 @@ test("API v3 migrations and database invariants (isolated PostgreSQL/PGlite)", a
       /v3_order_snapshot|v3_hold_expiry/,
     );
     await check(
+      "P0-01 captured order cannot claim a different upper bound",
+      order("new", "runner", "d2", "ag2", 0).replace("18,39,now()", "18,40,now()"),
+      /Classification bounds/,
+    );
+    await check(
+      "P0-01 referenced age bounds are frozen",
+      "UPDATE age_groups SET max_age=40 WHERE id='ag'",
+      /Cannot redefine an age group/,
+    );
+    await check(
+      "P0-01 referenced labels can be renamed without changing snapshots",
+      "UPDATE age_groups SET label='New title' WHERE id='ag'",
+    );
+    await check(
       "Changing the distance price does not change existing order snapshot",
       `UPDATE race_distances SET entry_fee=600000 WHERE id='d';`,
       null,
@@ -689,6 +703,50 @@ test("Correction before first publication can be published in a later transactio
       ).rows[0].correct,
       true,
     );
+  } finally {
+    await db.close();
+  }
+});
+
+test("P0-02 migration links only the single pending receipt on the same order", async () => {
+  const db = new PGlite();
+  try {
+    const index = names.indexOf("20261216000100_registration_result_integrity");
+    assert.ok(index > 0);
+    await apply(db, names.slice(0, index));
+    await db.exec(
+      "BEGIN;" + base + order() + order("o2", "runner2") +
+      `INSERT INTO payment_transactions(id,registration_id,amount,status) VALUES
+        ('one','o',500000,'PAYMENT_PENDING'),('two','o2',500000,'PAYMENT_PENDING'),
+        ('three','o2',500000,'PAYMENT_PENDING'),('rejected','o',500000,'REJECTED');
+       INSERT INTO manual_bank_transfers(transaction_id,receipt_image_url)
+         SELECT id,'test/'||id FROM payment_transactions;
+       UPDATE registration_orders SET payment_status='PAYMENT_PENDING',
+         reservation_status='CONFIRMED',payment_expires_at=NULL;
+       COMMIT;`,
+    );
+    const check = await readFile(new URL("../checks/p0-integrity.sql", import.meta.url), "utf8");
+    // Reproduce a group redefined before bounds became immutable.
+    await db.exec("UPDATE age_groups SET max_age=45 WHERE id='ag'");
+    const review = async () => (await db.query(check)).rows.map((r) => [
+      r.issue, r.reference_id, Number(r.observed_count),
+    ]);
+    const issues = [
+      ["CLASSIFICATION_SNAPSHOT_CONFLICT", "ag", 1],
+      ["MANUAL_HOLD_REVIEW_REQUIRED", "o2", 2],
+    ];
+    assert.deepEqual(await review(), issues);
+    await apply(db, [names[index]]);
+    assert.deepEqual(await review(), issues);
+    const read = async () =>
+      (await db.query("SELECT manual_hold_transaction_id AS receipt FROM registration_orders ORDER BY id")).rows;
+    assert.deepEqual(await read(), [{ receipt: "one" }, { receipt: null }]);
+    await assert.rejects(
+      () => db.exec("UPDATE registration_orders SET manual_hold_transaction_id='two' WHERE id='o'"),
+      /Receipt must be pending on this registration/,
+    );
+    await db.exec("UPDATE registration_orders SET reservation_status='RELEASED' WHERE id='o'");
+    assert.deepEqual(await read(), [{ receipt: null }, { receipt: null }]);
   } finally {
     await db.close();
   }

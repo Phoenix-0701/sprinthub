@@ -1,3 +1,4 @@
+import { requireReady, courseFields } from '../configuration/readiness.js';
 import {
   BadRequestException,
   ForbiddenException,
@@ -23,6 +24,8 @@ import type {
   RunnerFields,
   OrderQuery,
 } from './registration.dto.js';
+import { checkClassification, years } from './classification.js';
+export { years } from './classification.js';
 import { seatsOpenAt } from './seat-window.js';
 type Distance = Awaited<ReturnType<typeof lockDistance>>;
 export function holdStatus(o: RegistrationOrder) {
@@ -52,22 +55,12 @@ function view(o: RegistrationOrder) {
     phienBanDieuLe: o.acceptedRulesVersion,
   };
 }
-export function years(birth: Date, event: Date) {
-  const local = new Date(event.getTime() + 7 * 3600000);
-  return (
-    local.getUTCFullYear() -
-    birth.getUTCFullYear() -
-    Number(
-      local.getUTCMonth() < birth.getUTCMonth() ||
-        (local.getUTCMonth() === birth.getUTCMonth() &&
-          local.getUTCDate() < birth.getUTCDate()),
-    )
-  );
-}
+
 function open(d: Distance, version: string, now: Date) {
   const r = d.race;
   if (!seatsOpenAt(d, now))
     conflict('REGISTRATION_CLOSED', 'Giải chưa mở hoặc đã hết hạn đăng ký.');
+  requireReady(d);
   if (!r.rulesVersion || r.rulesVersion !== version)
     conflict(
       'RULES_VERSION_CHANGED',
@@ -86,8 +79,7 @@ export class RegistrationService {
     now: Date,
     version: string,
   ) {
-    // Serializes eligibility with staff invitation acceptance, including Excel imports.
-    await tx.$queryRaw`SELECT id FROM users WHERE id=${runnerId} FOR UPDATE`;
+    // Both callers have already locked this runner before locking the race.
     const p = await tx.user.findUnique({
       where: { id: runnerId },
       include: { runner: true },
@@ -119,6 +111,11 @@ export class RegistrationService {
       )
     )
       conflict('ALREADY_REGISTERED', 'VĐV đã có đơn cho cự ly.');
+    // A runner can reclaim an imported order. A representative may only renew their own submission.
+    if (old && actor !== runnerId && old.submittedByUserId !== actor)
+      throw new ForbiddenException(
+        'Chỉ VĐV hoặc đại diện đã nộp đơn này được nhận lại suất.',
+      );
     const group = d.ageGroups.find(
       (a) =>
         (a.genderCategory === gender || a.genderCategory === null) &&
@@ -179,10 +176,29 @@ export class RegistrationService {
         old.guardianName !== guardianName ||
         old.guardianPhone !== guardianPhone ||
         old.guardianRelation !== guardianRelation;
+      await tx.auditLog.create({
+        data: {
+          entityType: 'REGISTRATION_ORDER',
+          entityId: old.id,
+          actorUserId: actor,
+          action: 'RENEW_REGISTRATION_HOLD',
+          beforeData: {
+            submittedByUserId: old.submittedByUserId,
+            shirtSize: old.shirtSize,
+          },
+          afterData: {
+            submittedByUserId: actor,
+            shirtSize: row.coAo,
+            guardianChanged,
+            source: actor === runnerId ? 'RUNNER' : 'GROUP_REPRESENTATIVE',
+          },
+        },
+      });
       return view(
         await tx.registrationOrder.update({
           where: { id: old.id },
           data: {
+            submittedByUserId: actor,
             reservationStatus: 'HELD',
             paymentExpiresAt: expires,
             acceptedRulesVersion: version,
@@ -231,6 +247,7 @@ export class RegistrationService {
         const distance = await lockDistance(tx, d.maCuLy),
           now = new Date();
         open(distance, d.phienBanDieuLe, now);
+        await checkClassification(tx, distance.id);
         return this.register(
           tx,
           user,
@@ -243,11 +260,40 @@ export class RegistrationService {
       }),
     );
   }
+  async rosterScope(user: string, d: ExcelInput) {
+    const who = await this.db.user.findUnique({
+      where: { id: user },
+      select: { email: true, runner: true },
+    });
+    if (!who?.runner) throw new ForbiddenException('Cần vai trò VĐV.');
+    const distance = await this.db.raceDistance.findUnique({
+      where: { id: d.maCuLy },
+      include: {
+        startWaves: courseFields.startWaves,
+        checkpoints: courseFields.checkpoints,
+        race: true,
+        ageGroups: true,
+      },
+    });
+    if (!distance) return absent();
+    open(distance, d.phienBanDieuLe, new Date());
+    const rep = await this.db.raceGroupRepresentative.count({
+      where: { userId: user, raceId: distance.raceId },
+    });
+    return rep ? undefined : who.email.toLowerCase();
+  }
   group(user: string, d: ExcelInput, rows: ExcelRow[]) {
     return transact(this.db, async (tx) => {
+      // Lock the whole group in deterministic order, including the representative.
+      const emails = rows.map((r) => r.email.trim().toLowerCase());
+      const users = await tx.$queryRaw<
+        { id: string; email: string }[]
+      >`SELECT id,lower(btrim(email)) AS email FROM users WHERE id=${user} OR lower(btrim(email))=ANY(${emails}::text[]) ORDER BY id FOR UPDATE`;
+      const members = new Map(users.map((u) => [u.email, u]));
       const distance = await lockDistance(tx, d.maCuLy),
         now = new Date();
       open(distance, d.phienBanDieuLe, now);
+      await checkClassification(tx, distance.id);
       const rep = await tx.user.findUniqueOrThrow({
         where: { id: user },
         select: { email: true, runner: true },
@@ -264,10 +310,7 @@ export class RegistrationService {
         );
       const orders = [];
       for (const row of rows) {
-        const u = await tx.user.findFirst({
-          where: { email: { equals: row.email, mode: 'insensitive' } },
-          select: { id: true },
-        });
+        const u = members.get(row.email.trim().toLowerCase());
         if (!u)
           throw new BadRequestException('Chưa có tài khoản cho ' + row.email);
         orders.push(

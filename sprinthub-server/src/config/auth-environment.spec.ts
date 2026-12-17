@@ -15,6 +15,24 @@ describe('Auth environment', () => {
       ),
     ).toThrow('must differ');
   });
+  it('trims sender names and defaults to Sprinthub before sending to Brevo', () => {
+    const config = (name: string) =>
+      validateAuthEnvironment(
+        {
+          ...base,
+          MAIL_MODE: 'brevo',
+          BREVO_API_KEY: 'test',
+          MAIL_FROM_EMAIL: 'sender@test.invalid',
+          MAIL_FROM_NAME: name,
+        },
+        'development',
+      );
+    expect(config('  \t  ').MAIL_FROM_NAME).toBe('Sprinthub');
+    expect(config('  SprintHub Hà Nội  ').MAIL_FROM_NAME).toBe(
+      'SprintHub Hà Nội',
+    );
+    expect(config('x'.repeat(150)).MAIL_FROM_NAME).toHaveLength(120);
+  });
   it('rejects local mail mode in production', () => {
     expect(() => validateAuthEnvironment(base, 'production')).toThrow(
       'MAIL_MODE',

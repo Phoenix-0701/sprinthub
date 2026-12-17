@@ -24,13 +24,13 @@ export function seatsOpenAt(d: DistanceWindow, at: Date, historical = false) {
     at >= r.registrationDeadline ||
     at >= r.eventDate ||
     d.timingCanceledAt ||
-    (d.timingClosedAt && at >= d.timingClosedAt)
+    d.timingClosedAt
   )
     return false;
   if (r.status === 'APPROVED' || r.status === 'OPEN_REGISTRATION') return true;
   return (
     historical &&
-    ['CLOSED_REGISTRATION', 'IN_PROGRESS', 'COMPLETED'].includes(r.status) &&
+    r.status === 'CLOSED_REGISTRATION' &&
     r.seatAllocationLockedAt !== null &&
     at < r.seatAllocationLockedAt
   );

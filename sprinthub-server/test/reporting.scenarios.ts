@@ -13,7 +13,7 @@ function binary(
   res.on('data', (v: Buffer) => chunks.push(v));
   res.on('end', () => cb(null, Buffer.concat(chunks)));
 }
-const data = {
+export const data = {
   fields: [
     'fullName',
     'bib',
@@ -26,7 +26,7 @@ const data = {
     'version',
   ].map((key, i) => ({ key, x: 80, y: 60 + i * 40 })),
 };
-const png = Buffer.from(
+export const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ioAAAAASUVORK5CYII=',
   'base64',
 );
@@ -263,6 +263,21 @@ export function reportingScenarios(
         distances: {
           create: {
             name: 'Other distance',
+            startWaves: { create: { scheduledStartTime: s.race.eventDate } },
+            checkpoints: {
+              create: [
+                {
+                  sequenceOrder: 0,
+                  checkpointType: 'START',
+                  cumulativeDistanceKm: 0,
+                },
+                {
+                  sequenceOrder: 1,
+                  checkpointType: 'FINISH',
+                  cumulativeDistanceKm: 5,
+                },
+              ],
+            },
             distanceKm: 5,
             entryFee: 0,
             ageGroups: {
@@ -385,6 +400,192 @@ export function reportingScenarios(
       operation.responses['200'].content['application/json'].schema.oneOf,
     ).toHaveLength(4);
   }, 40000);
+  it.each(['DNF', 'DNS', 'DSQ'])(
+    'P1-15: %s with finish evidence has no public finish time in either scope',
+    async (status) => {
+      const s = await fixture();
+      await s.verify().expect(200);
+      await s
+        .finalize(s.auth, { chotBatChap: true, lyDoChotBatChap: 'Đối soát' })
+        .expect(200);
+      await s.publish().expect(200);
+      const bib = (
+        await s.prisma.registrationOrder.findUniqueOrThrow({
+          where: { id: s.reg },
+        })
+      ).bibNumber!;
+      await s
+        .correct(1, {
+          action: 'UPDATE_COMPETITION_STATUS',
+          maDangKy: s.reg,
+          ttThiDauMoi: status,
+        })
+        .expect(201);
+      const race = (
+        await s.http
+          .get(s.base + '/public/races/' + s.race.id + '/leaderboard')
+          .query({ soBIB: bib })
+          .expect(200)
+      ).body;
+      const board = (await s.http.get(race.ketQuaChinhThucUrl).expect(200)).body
+        .items[0];
+      for (const view of [race, board])
+        expect(view).toMatchObject({
+          ttThiDau: status,
+          gunTimeRoundedSec: null,
+          chipTimeRoundedSec: null,
+          pace: null,
+          hangGioiTinh: null,
+          hangNhomTuoi: null,
+        });
+      expect(race.choXacMinh).toBe(false);
+      expect(board.hang).toBeNull();
+      expect(race.mocQuaTram).toHaveLength(2);
+      expect(
+        (
+          await s.prisma.athleteResult.findUniqueOrThrow({
+            where: { id: s.resultId },
+          })
+        ).gunTimeSeconds,
+      ).toBe(60);
+    },
+    40000,
+  );
+  it('P1-16/17: corrections wait for the template, partial batches, delayed and exhausted jobs, unchanged runner', async () => {
+    const s = await fixture(false, active);
+    await s.verify().expect(200);
+    await s
+      .finalize(s.auth, { chotBatChap: true, lyDoChotBatChap: 'Đã đối soát' })
+      .expect(200);
+    await s.publish().expect(200);
+    const root = s.base + '/organizer/distances/' + s.dist.id + '/certificates';
+    const batch = () =>
+      s.http
+        .post(root + '/generate-batch')
+        .set('Authorization', s.auth)
+        .expect(202);
+    const status = async () =>
+      (
+        await s.http
+          .get(root + '/batch-status')
+          .set('Authorization', s.auth)
+          .expect(200)
+      ).body;
+    const get = (id: string, token = s.other) =>
+      s.http
+        .get(s.base + '/runner/results/' + id + '/certificate')
+        .set('Authorization', token);
+    const correction = (v: number, seconds: number) =>
+      s
+        .correct(v, {
+          action: 'UPDATE_STATION_TIME',
+          maDangKy: s.reg,
+          maTram: s.finish.id,
+          timestampMoi: new Date(s.gunTime + seconds * 1000).toISOString(),
+        })
+        .expect(201);
+    expect((await correction(1, 58)).body).toMatchObject({
+      certificateTemplateRequired: true,
+      certificateJobCount: 0,
+    });
+    expect((await status()).status).toBe('TEMPLATE_REQUIRED');
+    expect(
+      await s.prisma.outboxJob.count({ where: { type: 'GENERATE_CERT_PDF' } }),
+    ).toBe(0);
+    await s.http
+      .put(s.base + '/organizer/races/' + s.race.id + '/certificate-template')
+      .set('Authorization', s.auth)
+      .field('layoutConfigJson', JSON.stringify(data))
+      .attach('backgroundImage', png, 'official.png')
+      .expect(200);
+    const current = async (id: string) =>
+      (
+        await s.prisma.leaderboardEntry.findFirstOrThrow({
+          where: { registrationId: id },
+          orderBy: { leaderboardVersion: { versionNumber: 'desc' } },
+        })
+      ).athleteResultId;
+    const peer = await current(s.peer!.id);
+    const original = (await get(peer, s.peer!.token).expect(200)).body;
+    expect(await status()).toMatchObject({
+      status: 'PARTIAL',
+      generatedActiveCount: 1,
+      totalEligibleFinishers: 2,
+    });
+    await batch();
+    const id = await current(s.reg);
+    const where = { deduplicationKey: 'result-cert:' + id };
+    await s.prisma.outboxJob.update({
+      where,
+      data: { status: 'CANCELED', attempts: 1, completedAt: new Date() },
+    });
+    expect((await get(id).expect(409)).body.code).toBe('CERT_ADMIN_REQUIRED');
+    expect(await status()).toMatchObject({ failedCount: 1, status: 'FAILED' });
+    await batch();
+    expect(await s.prisma.outboxJob.findUnique({ where })).toMatchObject({
+      status: 'PENDING',
+      completedAt: null,
+      attempts: 0,
+      leaseToken: null,
+      lockedBy: null,
+      leaseExpiresAt: null,
+    });
+    const later = new Date(Date.now() + 120000);
+    await s.prisma.outboxJob.update({ where, data: { availableAt: later } });
+    expect((await get(id).expect(503)).body.code).toBe('CERT_RETRY_WAIT');
+    await s.prisma.outboxJob.update({
+      where,
+      data: {
+        status: 'PROCESSING',
+        lockedBy: 'worker',
+        leaseExpiresAt: later,
+        leaseToken: randomUUID(),
+        attempts: 1,
+        maxAttempts: 1,
+      },
+    });
+    expect((await get(id).expect(503)).body.code).toBe('CERT_PROCESSING');
+    await s.prisma.outboxJob.update({
+      where,
+      data: { leaseExpiresAt: new Date(Date.now() - 60000) },
+    });
+    expect((await get(id).expect(409)).body.code).toBe('CERT_ADMIN_REQUIRED');
+    await batch();
+    const results = await Promise.all([get(id), get(id)]);
+    expect(results.some((r) => r.status === 200)).toBe(true);
+    expect(
+      results.every(
+        (r) => r.status === 200 || r.body.code === 'CERT_PROCESSING',
+      ),
+    ).toBe(true);
+    expect(await status()).toMatchObject({
+      status: 'COMPLETED',
+      generatedActiveCount: 2,
+    });
+    expect((await correction(2, 56)).body.certificateJobCount).toBe(1);
+    await batch();
+    const retained = await get(await current(s.peer!.id), s.peer!.token).expect(
+      200,
+    );
+    expect(retained.body).toMatchObject({
+      id: original.id,
+      issuedVersion: 2,
+      currentVersion: 3,
+    });
+    expect(await status()).toMatchObject({
+      generatedActiveCount: 1,
+      queuedCount: 1,
+    });
+    await get(await current(s.reg)).expect(200);
+    expect(
+      await s.prisma.eCertificate.count({ where: { validityStatus: 'VALID' } }),
+    ).toBe(2);
+    expect(
+      await s.prisma.eCertificate.count({
+        where: { validityStatus: 'REVOKED' },
+      }),
+    ).toBe(1);
+  }, 40000);
   it('UC12 runner obtains their first PDF on demand after publication', async () => {
     const s = await fixture();
     await s.verify().expect(200);
@@ -413,7 +614,7 @@ export function reportingScenarios(
       .set('Authorization', s.other)
       .query({ download: 'true' })
       .expect(200);
-    expect(await s.prisma.certificateBatch.count()).toBe(0);
+    expect(await s.prisma.certificateBatch.count()).toBe(1);
     expect(
       await s.prisma.outboxJob.count({
         where: { type: 'GENERATE_CERT_PDF', athleteResultId: s.resultId },

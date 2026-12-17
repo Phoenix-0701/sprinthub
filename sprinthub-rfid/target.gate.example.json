@@ -1,0 +1,43 @@
+{
+  "baseUrl": "https://api.example.org/api/v1",
+  "raceId": "RACE_001",
+  "gates": [
+    {
+      "id": "PAD-1",
+      "sources": [
+        {
+          "box": "D-8452",
+          "host": "192.0.2.11",
+          "port": 3601
+        },
+        {
+          "box": "D-8453",
+          "host": "192.0.2.12",
+          "port": 3601
+        }
+      ],
+      "stations": [
+        {
+          "checkpoint": "START_5K",
+          "key": "REPLACE_START_5K_KEY"
+        },
+        {
+          "checkpoint": "LAP_5K",
+          "key": "REPLACE_LAP_5K_KEY"
+        },
+        {
+          "checkpoint": "FINISH_5K",
+          "key": "REPLACE_FINISH_5K_KEY"
+        },
+        {
+          "checkpoint": "START_10K",
+          "key": "REPLACE_START_10K_KEY"
+        },
+        {
+          "checkpoint": "FINISH_10K",
+          "key": "REPLACE_FINISH_10K_KEY"
+        }
+      ]
+    }
+  ]
+}

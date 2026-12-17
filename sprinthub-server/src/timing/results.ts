@@ -7,6 +7,9 @@ import type {
 } from '@prisma/client';
 import type { Tx } from '../auth/auth.database.js';
 import { conflict } from '../registrations/transactions.js';
+import { checkClassification } from '../registrations/classification.js';
+export const gateWindowMs = 2_000;
+export const gateConflict = 'SHARED_GATE_CONFLICT';
 export const lockedBoard = 'RESULT_BOARD_LOCKED_USE_CORRECTION';
 export async function editableBoard(tx: Tx, distanceId: string) {
   const board = await tx.leaderboardVersion.findFirst({
@@ -26,18 +29,18 @@ export function validPublicPassage(
   );
 }
 export function classify(
-  points: Pick<
+  points: (Pick<
     Checkpoint,
     'id' | 'checkpointType' | 'isMandatory' | 'cutoffDurationSeconds'
-  >[],
-  scans: Pick<
+  > & { bridgeReaderId?: string | null })[],
+  scans: (Pick<
     CheckpointScan,
     | 'checkpointId'
     | 'passageStatus'
     | 'rawTimestamp'
     | 'isAbnormal'
     | 'selectedRawReadId'
-  >[],
+  > & { rfidReview?: string | null })[],
   gun: Date | null,
   closed: boolean,
   hasRawRead = false,
@@ -57,6 +60,16 @@ export function classify(
   const finish = passed.find((r) => r.p.checkpointType === 'FINISH')?.scan
     .rawTimestamp;
   const flags = new Set<string>();
+  // Recheck the physical gate even for legacy data and manual corrections.
+  const lastByReader = new Map<string, Date>();
+  for (const { p, scan } of passed) {
+    if (scan.rfidReview) flags.add(scan.rfidReview);
+    if (!p.bridgeReaderId) continue;
+    const previous = lastByReader.get(p.bridgeReaderId);
+    if (previous && Math.abs(+scan.rawTimestamp - +previous) <= gateWindowMs)
+      flags.add(gateConflict);
+    lastByReader.set(p.bridgeReaderId, scan.rawTimestamp);
+  }
   if (!start && passed.length) flags.add('MISSING_START');
   const last = passed.at(-1);
   if (
@@ -139,6 +152,7 @@ export function classify(
 // Rankings still span every finisher in this version, across all waves.
 export async function recalculate(tx: Tx, distanceId: string, ids?: string[]) {
   const previous = await editableBoard(tx, distanceId);
+  if (!ids || !previous) await checkClassification(tx, distanceId);
   const board =
     previous ??
     (await tx.leaderboardVersion.create({

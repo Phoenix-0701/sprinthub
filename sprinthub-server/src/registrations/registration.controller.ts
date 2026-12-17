@@ -75,7 +75,11 @@ export class RegistrationController {
     description: 'Số lượng và danh sách đơn của nhóm đăng ký từ tệp Excel.',
     schema: registrationResponses.group,
   })
-  @ApiOperation({ summary: 'API-39 · Đăng ký nhóm từ Excel' })
+  @ApiOperation({
+    summary: 'API-39 · Đăng ký nhóm từ Excel',
+    description:
+      'Một sheet, 1–50 VĐV, tối đa 2 MiB nén, 500 mục và 12 MiB giải nén. Đăng ký thay cần quyền đại diện của giải. Nếu quá 8 giây, yêu cầu bị từ chối.',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -104,7 +108,8 @@ export class RegistrationController {
     @Body() d: ExcelInput,
     @UploadedFile() f: Upload,
   ) {
-    return this.reg.group(r.auth.userId, d, await roster(f));
+    const ownEmail = await this.reg.rosterScope(r.auth.userId, d);
+    return this.reg.group(r.auth.userId, d, await roster(f, ownEmail));
   }
   @Get('runner/registrations')
   @ApiOkResponse({

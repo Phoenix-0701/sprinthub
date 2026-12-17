@@ -1,3 +1,4 @@
+import { wasRestoredStart } from './start-recovery.js';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { Checkpoint, RawChipRead, ScanSyncSource } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
@@ -9,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { owner } from '../configuration/scope.js';
 import {
   absent,
+  conflict,
   lockDistance,
   transact,
 } from '../registrations/transactions.js';
@@ -19,18 +21,30 @@ import {
   type BackupInput,
   type ImportInput,
 } from './timing.dto.js';
-import { lockedBoard, recalculate } from './results.js';
+import { heartbeatView } from './decoder-health.js';
+import {
+  clockRisk,
+  drift,
+  logReview,
+  markSharedGatePeer,
+} from './timing-reviews.js';
+import { gateConflict, lockedBoard, recalculate } from './results.js';
 import { requireBridgeReader, staffScope } from './access.js';
 
 type ReadCheckpoint = Pick<
   Checkpoint,
-  'id' | 'distanceId' | 'bridgeReaderId' | 'debounceWindowSeconds'
->;
+  | 'id'
+  | 'distanceId'
+  | 'bridgeReaderId'
+  | 'debounceWindowSeconds'
+  | 'checkpointType'
+> & { sharedGate: boolean };
 type ChunkChanges = { inserted: boolean; affected: Set<string> };
 type Item = {
   maLuotDoc: string | null;
   status: 'ACCEPTED' | 'DUPLICATE' | 'REJECTED' | 'CONFLICT_PAYLOAD';
   code?: string;
+  evidenceOnly?: boolean;
   retryable: boolean;
 };
 const reject = (id: string | null, code: string, retryable = false): Item => ({
@@ -68,6 +82,7 @@ async function sameEvent(
   return {
     maLuotDoc: row.maLuotDoc,
     status: same ? 'DUPLICATE' : 'CONFLICT_PAYLOAD',
+    ...(same && old.evidenceOnly ? { evidenceOnly: true } : {}),
     code: same ? 'ALREADY_RECORDED' : 'CONFLICT_PAYLOAD',
     retryable: false,
   };
@@ -76,7 +91,7 @@ async function accept(
   tx: Tx,
   p: ReadCheckpoint,
   reader: string,
-  row: ReadFields,
+  row: ReadFields & { gateConflict?: boolean },
   source: ScanSyncSource,
   closed: Date | null,
   sealed: boolean,
@@ -105,8 +120,15 @@ async function accept(
   )
     return reject(code, 'RUNNER_NOT_ELIGIBLE');
   if (+at > Date.now() + 2000) return reject(code, 'READ_IN_FUTURE');
-  const evidenceOnly = !o.wave.gunStartTime;
-  if (evidenceOnly) {
+  const gun = o.wave.gunStartTime;
+  const earlyStart =
+    gun &&
+    at < gun &&
+    p.checkpointType === 'START' &&
+    p.bridgeReaderId === reader &&
+    source !== 'FILE_IMPORT';
+  const evidenceOnly = !gun || !!earlyStart;
+  if (!gun) {
     // A chip from a waiting or canceled wave was seen while another wave was on course.
     const active = await tx.startWave.findFirst({
       where: { distanceId: p.distanceId, gunStartTime: { lte: at } },
@@ -115,10 +137,7 @@ async function accept(
     if (!active) return reject(code, 'WAVE_NOT_RUNNING', !closed);
   } else if (!['COMPLETED', 'RUNNING'].includes(o.wave.status))
     return reject(code, 'WAVE_NOT_RUNNING', !closed);
-  if (
-    (closed && at > closed) ||
-    (o.wave.gunStartTime && at < o.wave.gunStartTime)
-  )
+  if ((closed && at > closed) || (gun && at < gun && !earlyStart))
     return reject(code, 'OUTSIDE_WAVE');
   const data = {
     evidenceOnly,
@@ -161,11 +180,69 @@ async function accept(
     });
     return reject(code, lockedBoard);
   }
+  if (earlyStart && gun) {
+    // Keep the device timestamp intact. Never manufacture a finish by clamping it to gun time.
+    const near = +gun - +at <= 500;
+    const reason = near ? 'START_CLOCK_REVIEW' : 'PRESTART_EVIDENCE';
+    const beat = await tx.stationHeartbeat.findUnique({
+      where: {
+        checkpointId_readerId: { checkpointId: p.id, readerId: reader },
+      },
+    });
+    const clock =
+      beat && heartbeatView(beat, new Date(), closed, p.bridgeReaderId);
+    await tx.auditLog.create({
+      data: {
+        entityType: 'REGISTRATION_ORDER',
+        entityId: o.id,
+        action: reason,
+        afterData: {
+          maLuotDoc: code,
+          maTram: p.id,
+          original: at.toISOString(),
+          gun: gun.toISOString(),
+          deltaMs: +at - +gun,
+          gateConflict: row.gateConflict === true,
+          measuredAt: beat?.receivedAt.toISOString() ?? null,
+          offsetMs: clock?.decoderOffsetMs ?? null,
+          uncertaintyMs: clock?.decoderUncertaintyMs ?? null,
+        },
+      },
+    });
+    if (near) {
+      // A later valid passage replaces this provisional observation through the normal debounce path.
+      const raw = await tx.rawChipRead.findUniqueOrThrow({ where });
+      await tx.checkpointScan.createMany({
+        skipDuplicates: true,
+        data: [
+          {
+            chipId: row.maChip,
+            checkpointId: p.id,
+            rawTimestamp: at,
+            scanCode: code,
+            syncSource: source,
+            selectedRawReadId: raw.id,
+            isAbnormal: true,
+            passageStatus: 'NEEDS_VERIFICATION',
+          },
+        ],
+      });
+      changes.affected.add(o.id);
+    }
+    return {
+      maLuotDoc: code,
+      status: 'ACCEPTED',
+      evidenceOnly: true,
+      code: reason,
+      retryable: false,
+    };
+  }
   if (evidenceOnly) {
     changes.affected.add(o.id);
     return {
       maLuotDoc: code,
       status: 'ACCEPTED',
+      evidenceOnly: true,
       code: 'RAW_EVIDENCE_ONLY',
       retryable: false,
     };
@@ -177,21 +254,59 @@ async function accept(
     scan?.verifiedByUserId ||
     (scan &&
       ['MANUALLY_ADDED', 'OVERRIDDEN', 'INVALID'].includes(scan.passageStatus))
-  )
+  ) {
+    // A retry after a lost acknowledgement must carry the same lap semantics.
+    await tx.rawChipRead.update({ where, data: { evidenceOnly: true } });
     return {
       maLuotDoc: code,
       status: 'ACCEPTED',
+      evidenceOnly: true,
       code: 'RAW_EVIDENCE_ONLY',
       retryable: false,
     };
+  }
+  // A recovered START keeps its original Bridge ACK. Include the selected
+  // timestamp in debounce without reopening other warm-up evidence.
+  const restored =
+    p.checkpointType === 'START' &&
+    scan?.selectedRawReadId &&
+    gun &&
+    scan.rawTimestamp >= gun &&
+    (scan.passageStatus === 'VALID' ||
+      scan.rfidReview ||
+      (await wasRestoredStart(tx, o.id, p.id, scan.scanCode)))
+      ? scan.selectedRawReadId
+      : null;
+  const eligible = restored
+    ? { OR: [{ evidenceOnly: false }, { id: restored }] }
+    : { evidenceOnly: false };
   const first = await tx.rawChipRead.findFirstOrThrow({
-    where: { ...pair, evidenceOnly: false },
+    where: { ...pair, ...eligible },
     orderBy: [{ deviceTimestamp: 'asc' }, { scanCode: 'asc' }],
   });
   const end = new Date(+first.deviceTimestamp + p.debounceWindowSeconds * 1000);
+  const bridge = p.bridgeReaderId === reader && source !== 'FILE_IMPORT';
+  const collision =
+    bridge &&
+    (row.gateConflict ||
+      (p.sharedGate &&
+        (await markSharedGatePeer(tx, row.maChip, p, reader, at, o.id))));
+  const risk =
+    gun &&
+    first.readerId &&
+    first.readerId === p.bridgeReaderId &&
+    first.syncSource !== 'FILE_IMPORT'
+      ? await clockRisk(tx, p.id, first.readerId, first.deviceTimestamp, gun)
+      : null;
+  const review =
+    scan?.rfidReview ?? (collision ? gateConflict : risk ? drift : null);
+  if (review && !scan?.rfidReview)
+    await logReview(tx, o.id, p.id, code, review, risk);
+  if (collision) changes.affected.add(o.id);
   const abnormal =
+    !!review ||
     (await tx.rawChipRead.count({
-      where: { ...pair, evidenceOnly: false, deviceTimestamp: { gt: end } },
+      where: { ...pair, ...eligible, deviceTimestamp: { gt: end } },
     })) > 0;
   await tx.rawChipRead.updateMany({
     where: {
@@ -215,6 +330,7 @@ async function accept(
   if (
     !scan ||
     scan.selectedRawReadId !== first.id ||
+    scan.rfidReview !== review ||
     scan.isAbnormal !== abnormal
   ) {
     const selected = {
@@ -222,6 +338,7 @@ async function accept(
       scanCode: first.scanCode,
       syncSource: first.syncSource,
       selectedRawReadId: first.id,
+      rfidReview: review,
       isAbnormal: abnormal,
       passageStatus: abnormal
         ? ('NEEDS_VERIFICATION' as const)
@@ -238,7 +355,9 @@ async function accept(
   return {
     maLuotDoc: code,
     status: bounced ? 'DUPLICATE' : 'ACCEPTED',
-    code: bounced ? 'DEBOUNCED' : abnormal ? 'MULTIPLE_PASSAGES' : undefined,
+    code: bounced
+      ? 'DEBOUNCED'
+      : (review ?? (abnormal ? 'MULTIPLE_PASSAGES' : undefined)),
     retryable: false,
   };
 }
@@ -324,11 +443,26 @@ export class ReadsService {
       // Lock in the same order as heartbeat. A reader cannot be reassigned
       // between validation and persistence of this chunk.
       const [p] = await tx.$queryRaw<ReadCheckpoint[]>`
-        SELECT id, distance_id AS "distanceId", bridge_reader_id AS "bridgeReaderId",
-               debounce_window_seconds AS "debounceWindowSeconds"
-        FROM checkpoints WHERE id = ${id} AND distance_id = ${distance.id} FOR SHARE`;
+        SELECT id, distance_id AS "distanceId", checkpoint_type::text AS "checkpointType", bridge_reader_id AS "bridgeReaderId",
+               debounce_window_seconds AS "debounceWindowSeconds",
+               EXISTS (SELECT 1 FROM checkpoints other
+                 WHERE other.distance_id=cp.distance_id AND other.id<>cp.id
+                   AND other.bridge_reader_id=cp.bridge_reader_id) AS "sharedGate"
+        FROM checkpoints cp WHERE id = ${id} AND distance_id = ${distance.id} FOR SHARE`;
       if (!p) return absent();
-      if (!imported) requireBridgeReader(p.bridgeReaderId, reader);
+      if (!imported) {
+        requireBridgeReader(p.bridgeReaderId, reader);
+        if (
+          await tx.stationHeartbeat.count({
+            where: {
+              checkpointId: id,
+              readerId: reader,
+              retiredAt: { not: null },
+            },
+          })
+        )
+          conflict('READER_RETIRED', 'Đầu đọc đã ngừng sử dụng.');
+      }
       const board = await tx.leaderboardVersion.findFirst({
         where: { distanceId: distance.id },
         orderBy: { versionNumber: 'desc' },

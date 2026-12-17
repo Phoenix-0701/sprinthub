@@ -119,7 +119,7 @@ export class ResultsController {
   @ApiOperation({
     summary: 'API-66 · Danh sách bất thường',
     description:
-      'tramChuaDongBo gồm cả trạm bridge thiếu xác nhận cho đúng mốc đóng cự ly hoặc vừa nhận thêm lượt gốc và cần đối soát lại.',
+      'tramChuaDongBo gồm cả trạm bridge thiếu xác nhận cho đúng mốc đóng cự ly hoặc vừa nhận thêm lượt gốc và cần đối soát lại. Dùng flagType=SHARED_GATE_CONFLICT hoặc DECODER_CLOCK_DRIFT để tìm kết quả cần xác minh RFID.',
   })
   anomalies(
     @Req() r: AuthRequest,
@@ -135,7 +135,11 @@ export class ResultsController {
       'Lượt RFID thô, mốc qua trạm, phiếu dự phòng và lịch sử xử lý của đơn.',
     schema: resultResponses.readLogs,
   })
-  @ApiOperation({ summary: 'API-67 · Lượt đọc và lịch sử trạm' })
+  @ApiOperation({
+    summary: 'API-67 · Lượt đọc và lịch sử trạm',
+    description:
+      'mocQuaTram[].rfidReview cho biết lý do mốc cần xác minh. auditLog lưu sự kiện phát hiện và phép đo đồng hồ liên quan nếu có.',
+  })
   logs(@Req() r: AuthRequest, @Param('maDangKy') id: string) {
     return this.boards.logs(r.auth.userId, id);
   }
@@ -146,7 +150,11 @@ export class ResultsController {
       'Kết luận thi đấu sau khi xử lý bất thường và trạng thái của bảng kết quả.',
     schema: resultResponses.decision,
   })
-  @ApiOperation({ summary: 'API-68 · Xử lý bất thường' })
+  @ApiOperation({
+    summary: 'API-68 · Xử lý bất thường',
+    description:
+      'Dùng UPDATE_STATION_TIME với maTram, timestampBoSung và lyDo khi có biên bản xác minh. SUPPLEMENT_STATION_TIME thay mốc INVALID bằng mốc thủ công, giữ lượt đọc gốc trong lịch sử. CONFIRM_FINISHED sẽ kiểm tra lại toàn bộ mốc. CONFIRM_WAVE_CANCELED chỉ dùng cho wave hủy trước giờ súng.',
+  })
   resolve(
     @Req() r: AuthRequest,
     @Param('maKQ_VDV') id: string,
@@ -179,7 +187,7 @@ export class ResultsController {
   @ApiOperation({
     summary: 'API-70 · Chốt bảng',
     description:
-      'Chốt thường yêu cầu trạm bridge đối soát đúng lần đóng, kể cả lượt gốc đến sau lần xác nhận trước. Chốt bất chấp cần lý do.',
+      'Chốt thường yêu cầu trạm bridge đối soát đúng lần đóng, kể cả lượt gốc đến sau lần xác nhận trước. Chốt bất chấp cần lý do và chỉ bỏ qua thiếu xác nhận đồng bộ. Kết quả còn chờ xác minh RFID vẫn chặn chốt. Danh sách không khớp đơn đã duyệt trả 409 RESULT_ROSTER_MISMATCH. Dữ liệu wave hủy không khớp trả 409 CANCELED_WAVE_SNAPSHOT_MISMATCH.',
   })
   @HttpCode(200)
   finalize(
@@ -257,7 +265,7 @@ export class ResultsController {
   @Header('Cache-Control', 'no-store')
   @ApiOkResponse({
     description:
-      'Chi tiết khiếu nại, bằng chứng đính kèm, thay đổi được đề xuất và lịch sử xử lý.',
+      'Trả phiên bản gốc, hiện hành và đã đối chiếu. VĐV chỉ thấy loại thay đổi và lịch sử gồm hành động, thời điểm. BTC hoặc PTCM có quyền xử lý xem chi tiết nội bộ.',
     schema: resultResponses.disputeDetail,
   })
   @ApiOperation({ summary: 'API-75 · Chi tiết khiếu nại' })
@@ -271,7 +279,11 @@ export class ResultsController {
       'Trạng thái sau quyết định khiếu nại và hạn bổ sung nếu cần thêm thông tin.',
     schema: resultResponses.disputeDecision,
   })
-  @ApiOperation({ summary: 'API-76 · Quyết định khiếu nại' })
+  @ApiOperation({
+    summary: 'API-76 · Quyết định khiếu nại',
+    description:
+      'Khi đổi phiên bản, đọc lại API-75 rồi gửi phienBanDaDoiChieu đúng bản hiện hành. Đề xuất cũ cần xét lại trước API-77. Nếu có nhiều mốc START, gửi maLuotDocStartDaChon trong duLieuDeXuatSua theo candidates của lỗi 409.',
+  })
   @HttpCode(200)
   decideDispute(
     @Req() r: AuthRequest,
@@ -284,10 +296,14 @@ export class ResultsController {
   @Header('Cache-Control', 'no-store')
   @ApiCreatedResponse({
     description:
-      'Phiên bản kết quả mới, các chứng nhận bị thu hồi và số công việc cấp lại chứng nhận.',
+      'Phiên bản mới, chứng nhận bị thu hồi và số job cấp lại. UPDATE_GUN_START có thêm doiChieuStart. Nếu cần chọn START, đối chiếu candidates trong lỗi 409 rồi gửi maLuotDocStartDaChon trong thayDoi.',
     schema: resultResponses.correction,
   })
-  @ApiOperation({ summary: 'API-77 · Tạo phiên bản hiệu chỉnh' })
+  @ApiOperation({
+    summary: 'API-77 · Tạo phiên bản hiệu chỉnh',
+    description:
+      'Không được thay đổi tập đơn khi hiệu chỉnh. Nếu danh sách không khớp, trả 409 RESULT_ROSTER_MISMATCH và giữ nguyên bảng cũ. Giữ chứng nhận khi nội dung không đổi. Nếu certificateTemplateRequired là true, BTC tải mẫu ở API-84 rồi yêu cầu cấp ở API-86 hoặc VĐV yêu cầu qua API-88.',
+  })
   @ApiHeader({
     name: 'Idempotency-Key',
     required: true,

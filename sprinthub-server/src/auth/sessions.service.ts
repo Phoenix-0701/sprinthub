@@ -1,7 +1,13 @@
+import { databaseClock, databaseNow } from '../prisma/database-time.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PasswordService } from './password.service.js';
-import { TokenService, opaqueToken, tokenHash } from './token.service.js';
+import {
+  TokenService,
+  opaqueToken,
+  tokenHash,
+  accessResponse,
+} from './token.service.js';
 import type { AuthIdentity } from './token.service.js';
 import {
   assertSession,
@@ -66,15 +72,18 @@ export class SessionsService {
           'EMAIL_NOT_VERIFIED',
           'Bạn cần xác thực email trước khi đăng nhập.',
         );
+      const now = await databaseNow(tx);
       const session = await tx.authSession.create({
         data: {
           userId: current.id,
-          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60_000),
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60_000),
         },
       });
       await tx.refreshToken.create({
         data: {
           sessionId: session.id,
+          createdAt: now,
           tokenHash: tokenHash(raw),
           expiresAt: session.expiresAt,
         },
@@ -108,24 +117,22 @@ export class SessionsService {
         })),
       };
     });
+    const clock = await databaseClock(this.prisma);
+    const signed = await this.tokens.sign(
+      { userId: initial.id, sessionId: result.session.id },
+      result.session.expiresAt,
+      clock(),
+    );
     return {
-      accessToken: await this.tokens.sign(
-        { userId: initial.id, sessionId: result.session.id },
-        result.session.expiresAt,
-      ),
+      ...accessResponse(signed, clock()),
       refreshToken: raw,
-      tokenType: 'Bearer',
-      expiresIn: 900,
       user: result.user,
       assignedRaces: result.assignedRaces,
     };
   }
   async refresh(raw: string) {
     const newRaw = opaqueToken();
-    const result = await authTransaction<
-      | { failure: string }
-      | { userId: string; sessionId: string; expiresAt: Date }
-    >(this.prisma, async (tx) => {
+    const result = await authTransaction(this.prisma, async (tx) => {
       const initial = await tx.refreshToken.findUnique({
         where: { tokenHash: tokenHash(raw) },
         include: { session: { select: { userId: true } } },
@@ -138,7 +145,7 @@ export class SessionsService {
       const token = await tx.refreshToken.findUniqueOrThrow({
         where: { id: initial.id },
       });
-      const now = new Date();
+      const now = await databaseNow(tx);
       if (
         session.revokedAt ||
         session.expiresAt <= now ||
@@ -164,6 +171,12 @@ export class SessionsService {
       }
       if (token.revokedAt || token.expiresAt <= now)
         return { failure: 'INVALID_REFRESH_TOKEN' } as const;
+      // Check the time after the user lock and before consuming the old token.
+      const signed = await this.tokens.sign(
+        { userId: user.id, sessionId: session.id },
+        session.expiresAt,
+        now,
+      );
       await tx.refreshToken.update({
         where: { id: token.id },
         data: { consumedAt: now },
@@ -171,6 +184,7 @@ export class SessionsService {
       await tx.refreshToken.create({
         data: {
           sessionId: session.id,
+          createdAt: now,
           tokenHash: tokenHash(newRaw),
           expiresAt: session.expiresAt,
         },
@@ -179,26 +193,20 @@ export class SessionsService {
         where: { id: session.id },
         data: { lastUsedAt: now },
       });
-      return {
-        userId: user.id,
-        sessionId: session.id,
-        expiresAt: session.expiresAt,
-      };
+      // Delays during rotation must roll back both token writes before COMMIT.
+      const clock = await databaseClock(tx);
+      accessResponse(signed, clock());
+      return { signed, clock };
     });
-    if ('failure' in result)
+    if (!result.signed)
       return authError(
         401,
         result.failure,
         'Refresh token hoặc phiên đăng nhập không còn hiệu lực.',
       );
     return {
-      accessToken: await this.tokens.sign(result, result.expiresAt),
+      ...accessResponse(result.signed, result.clock()),
       refreshToken: newRaw,
-      tokenType: 'Bearer',
-      expiresIn: Math.min(
-        900,
-        Math.floor((result.expiresAt.getTime() - Date.now()) / 1000),
-      ),
     };
   }
   async logout(identity: AuthIdentity, dto: LogoutDto) {
@@ -220,7 +228,7 @@ export class SessionsService {
           revokedAt: null,
         },
         data: {
-          revokedAt: new Date(),
+          revokedAt: await databaseNow(tx),
           revokeReason: dto.allDevices ? 'LOGOUT_ALL' : 'LOGOUT',
         },
       });

@@ -5,6 +5,8 @@ const decoder = {
   tcpConnected: true,
   mode: 'OPERATION',
   readerHealthy: true,
+  antennas: '11110000',
+  mappingReady: true,
   clockRunning: true,
   timeSource: 'MANUAL',
   clockBasis: 'CALENDAR',
@@ -25,6 +27,7 @@ const beat: StationHeartbeat = {
   lastAckedSeq: 1,
   pendingBufferCount: 0,
   reconciledForCloseAt: null,
+  retiredAt: null,
   decoderObservation: decoder,
 };
 describe('T08 heartbeat policy', () => {
@@ -47,10 +50,30 @@ describe('T08 heartbeat policy', () => {
         };
         const view = heartbeatView(h, now, null, 'box');
         expect(view.decoderSyncStatus).toBe(status);
-        expect(view.isReadyEffective).toBe(magnitude <= 2000);
+        expect(view.isReadyEffective).toBe(magnitude <= 500);
       });
     }
   }
+  it('requires the physical antenna ports and race tag mapping even if the station says ready', () => {
+    const view = (extra: object) =>
+      heartbeatView(
+        { ...beat, decoderObservation: { ...decoder, ...extra } },
+        now,
+        null,
+        'box',
+      );
+    expect(view({ antennas: '00000000' }).readinessReason).toBe(
+      'ANTENNA_MISSING',
+    );
+    expect(view({ requiredAntennas: '00000001' }).isReady).toBe(false);
+    expect(view({ requiredAntennas: '00100000' }).isReadyEffective).toBe(true);
+    expect(view({ mappingReady: false }).readinessReason).toBe(
+      'TAG_MAPPING_MISSING',
+    );
+    expect(view({ offsetMs: 490, uncertaintyMs: 11 }).isReadyEffective).toBe(
+      false,
+    );
+  });
   it('fails closed on missing, stale, future, uncertain samples or missing relative zero', () => {
     for (const sample of [
       null,

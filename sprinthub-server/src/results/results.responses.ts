@@ -118,6 +118,7 @@ export const resultResponses = {
         syncSource: values(...Object.values(ScanSyncSource)),
         rawTimestamp: timestamp,
         isAbnormal: booleanValue,
+        rfidReview: nullable(textValue),
         passageStatus: values(...Object.values(PassageStatus)),
         selectedRawReadId: nullable(textValue),
         verifiedByUserId: nullable(textValue),
@@ -153,6 +154,9 @@ export const resultResponses = {
       loaiKhieuNai: textValue,
       lyDoQuyetDinh: nullable(textValue),
       hanBoSung: nullable(timestamp),
+      phienBanKhieuNai: integer,
+      phienBanHienHanh: nullable(integer),
+      phienBanDaDoiChieu: nullable(integer),
       duLieuDeXuatSua: nullable(
         objectSchema(
           { action: values(...Object.values(CorrectionAction)) },
@@ -162,6 +166,7 @@ export const resultResponses = {
             timestampMoi: timestamp,
             maWave: textValue,
             gunStartTimeMoi: timestamp,
+            maLuotDocStartDaChon: arrayOf(textValue),
             ttThiDauMoi: values(...finalStates),
             gioiTinhPhanHangMoi: values('MALE', 'FEMALE'),
             maNhomTuoiMoi: textValue,
@@ -172,7 +177,12 @@ export const resultResponses = {
           },
         ),
       ),
-      lichSu: arrayOf(auditEntry),
+      lichSu: arrayOf({
+        anyOf: [
+          auditEntry,
+          objectSchema({ action: textValue, createdAt: timestamp }),
+        ],
+      }),
       tepMinhChungs: arrayOf(
         objectSchema(
           {
@@ -191,17 +201,26 @@ export const resultResponses = {
     ttXuLy: values('ACCEPTED', 'PENDING_CORRECTION', 'NEED_INFO', 'REJECTED'),
     hanBoSung: nullable(timestamp),
   }),
-  correction: objectSchema({
-    maCuLy: textValue,
-    previousVersion: integer,
-    newVersion: integer,
-    maPhienBanMoi: textValue,
-    ttBang: values('FINAL', 'PUBLISHED'),
-    firstPublishedAt: nullable(timestamp),
-    disputeWindowReopened: { type: 'boolean', enum: [false] },
-    affectedRunnersCount: integer,
-    invalidatedCertificateIds: arrayOf(textValue),
-    postProcessStatus: values('QUEUED_IN_OUTBOX'),
-    certificateJobCount: integer,
-  }),
+  correction: objectSchema(
+    {
+      maCuLy: textValue,
+      previousVersion: integer,
+      newVersion: integer,
+      maPhienBanMoi: textValue,
+      ttBang: values('FINAL', 'PUBLISHED'),
+      firstPublishedAt: nullable(timestamp),
+      disputeWindowReopened: { type: 'boolean', enum: [false] },
+      affectedRunnersCount: integer,
+      invalidatedCertificateIds: arrayOf(textValue),
+      postProcessStatus: values('QUEUED_IN_OUTBOX'),
+      certificateJobCount: integer,
+      certificateTemplateRequired: booleanValue,
+    },
+    {
+      doiChieuStart: objectSchema({
+        khoiPhuc: arrayOf(textValue),
+        canXacMinh: arrayOf(textValue),
+      }),
+    },
+  ),
 };

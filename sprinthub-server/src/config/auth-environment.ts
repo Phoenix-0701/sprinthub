@@ -63,8 +63,8 @@ export function validateAuthEnvironment(
     BREVO_API_KEY: key,
     MAIL_FROM_EMAIL: from,
     MAIL_FROM_NAME:
-      typeof raw.MAIL_FROM_NAME === 'string'
-        ? raw.MAIL_FROM_NAME.slice(0, 120)
-        : 'Sprinthub',
+      (typeof raw.MAIL_FROM_NAME === 'string' &&
+        raw.MAIL_FROM_NAME.trim().slice(0, 120).trim()) ||
+      'Sprinthub',
   };
 }

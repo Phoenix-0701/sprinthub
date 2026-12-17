@@ -19,6 +19,235 @@ export function operationsScenarios(
         .attach('fileAnhBienLai', png, 'receipt.png')
         .expect(201)
     ).body.maGiaoDich as string;
+  it('P0+02: API-47 also exposes a legacy paid order still pending after the race', async () => {
+    const s = await setup(),
+      id = (await s.register().expect(201)).body.maDangKy;
+    const ref = (await s.online(id).expect(201)).body.maGiaoDich;
+    await s.http.get(s.hook).query(s.callback(ref, '815')).expect(200);
+    await s.prisma.race.update({
+      where: { id: s.race.id },
+      data: { status: 'COMPLETED' },
+    });
+    const queue = await s.http
+      .get(
+        s.base +
+          '/organizer/races/' +
+          s.race.id +
+          '/payments/pending-reconciliation',
+      )
+      .set('Authorization', s.auth)
+      .query({ type: 'REFUND_PENDING' })
+      .expect(200);
+    expect(queue.body).toMatchObject({
+      total: 1,
+      items: [
+        { maGiaoDich: ref, lyDoHoan: 'LATE_PAYMENT_REGISTRATION_LOCKED' },
+      ],
+    });
+    expect(await s.prisma.paymentRefund.count()).toBe(0);
+  }, 30000);
+  it.each(['IN_PROGRESS', 'COMPLETED'] as const)(
+    'P0+02: delayed IPN and manual verdict in %s cannot admit a runner',
+    async (status) => {
+      const s = await setup(100000, 5);
+      const id = (await s.register().expect(201)).body.maDangKy;
+      const receipt = await manual(s, id);
+      const other = (await s.register(s.other).expect(201)).body.maDangKy;
+      const ref = (await s.online(other, randomUUID(), s.other).expect(201))
+        .body.maGiaoDich;
+      const paid = new Date(Date.now() + 7 * 3600000)
+        .toISOString()
+        .slice(0, 19)
+        .replace(/[-T:]/g, '');
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await s.prisma.race.update({
+        where: { id: s.race.id },
+        data: { status },
+      });
+      const verdict = await s.http
+        .patch(s.base + '/organizer/payments/' + receipt + '/reconcile')
+        .set('Authorization', s.auth)
+        .send({ isValid: true })
+        .expect(200);
+      expect(verdict.body.ttGiaoDich).toBe('PAID_AFTER_CUTOFF');
+      const ipn = () =>
+        s.http
+          .get(s.hook)
+          .query(s.callback(ref, '811', '00', '10000000', paid))
+          .expect(200);
+      expect((await ipn()).body.RspCode).toBe('00');
+      expect((await ipn()).body.RspCode).toBe('02');
+      const queue = await s.http
+        .get(
+          s.base +
+            '/organizer/races/' +
+            s.race.id +
+            '/payments/pending-reconciliation',
+        )
+        .set('Authorization', s.auth)
+        .query({ type: 'REFUND_PENDING' })
+        .expect(200);
+      expect(queue.body.total).toBe(2);
+      expect(
+        await s.prisma.paymentRefund.count({
+          where: {
+            status: 'REQUESTED',
+            reason: 'LATE_PAYMENT_REGISTRATION_LOCKED',
+          },
+        }),
+      ).toBe(2);
+      expect(
+        await s.prisma.registrationOrder.count({
+          where: { reservationStatus: 'RELEASED', approvalStatus: 'REJECTED' },
+        }),
+      ).toBe(2);
+    },
+    30000,
+  );
+  it.each([true, false])(
+    'P0-02: signed online payment within original manual hold = %s',
+    async (timely) => {
+      const s = await setup(100000, 1),
+        id = (await s.register().expect(201)).body.maDangKy;
+      const order = () =>
+        s.prisma.registrationOrder.findUniqueOrThrow({ where: { id } });
+      const expiry = (await order()).paymentExpiresAt!;
+      const start = Math.floor(Date.now() / 1000) * 1000 - 20000,
+        ref = randomUUID().replaceAll('-', '');
+      await s.prisma.paymentTransaction.create({
+        data: {
+          id: ref,
+          registrationId: id,
+          amount: 100000,
+          transactionTime: new Date(start),
+          holdExpiresAtSnapshot: expiry,
+          onlinePayment: { create: { gatewayName: 'VNPAY_SANDBOX' } },
+        },
+      });
+      const receipt = await manual(s, id);
+      expect((await order()).manualHoldTransactionId).toBe(receipt);
+      await s.prisma.race.update({
+        where: { id: s.race.id },
+        data: {
+          status: 'CLOSED_REGISTRATION',
+          registrationDeadline: new Date(start + 10000),
+        },
+      });
+      const time = new Date(start + (timely ? 3000 : 15000) + 7 * 3600000)
+        .toISOString()
+        .slice(0, 19)
+        .replace(/[-T:]/g, '');
+      const ipn = () =>
+        s.http
+          .get(s.hook)
+          .query(s.callback(ref, '811', '00', '10000000', time))
+          .expect(200);
+      expect((await ipn()).body.RspCode).toBe('00');
+      expect((await ipn()).body.RspCode).toBe('02');
+      expect(await order()).toMatchObject({
+        manualHoldTransactionId: timely ? null : receipt,
+        paymentStatus: timely ? 'PAID' : 'PAYMENT_PENDING',
+        reservationStatus: 'CONFIRMED',
+      });
+      const verdict = await s.http
+        .patch(s.base + '/organizer/payments/' + receipt + '/reconcile')
+        .set('Authorization', s.auth)
+        .send({ isValid: true })
+        .expect(200);
+      expect(verdict.body.ttGiaoDich).toBe(
+        timely ? 'OVERPAID_REFUND_REQUIRED' : 'SUCCESS',
+      );
+      expect(await order()).toMatchObject({
+        manualHoldTransactionId: null,
+        settledPaymentTransactionId: timely ? ref : receipt,
+      });
+      expect(await s.prisma.paymentRefund.findMany()).toMatchObject([
+        {
+          transactionId: timely ? receipt : ref,
+          reason: timely ? 'OVERPAYMENT' : 'LATE_PAYMENT_REGISTRATION_LOCKED',
+        },
+      ]);
+      expect(
+        await s.prisma.outboxJob.count({
+          where: { deduplicationKey: 'paid-registration:' + id },
+        }),
+      ).toBe(1);
+    },
+    30000,
+  );
+  it.each(['manual-first', 'parallel'])(
+    'P0-02: only one capture and one refund when verdict and IPN overlap (%s)',
+    async (mode) => {
+      const s = await setup(100000, 1);
+      const id = (await s.register().expect(201)).body.maDangKy;
+      const online = (await s.online(id).expect(201)).body.maGiaoDich;
+      const receipt = await manual(s, id);
+      const ipn = () =>
+        s.http.get(s.hook).query(s.callback(online, '812')).expect(200);
+      const verdict = () =>
+        s.http
+          .patch(s.base + '/organizer/payments/' + receipt + '/reconcile')
+          .set('Authorization', s.auth)
+          .send({ isValid: true })
+          .expect(200);
+      const [, paid] =
+        mode === 'parallel'
+          ? await Promise.all([verdict(), ipn()])
+          : [await verdict(), await ipn()];
+      expect(paid.body.RspCode).toBe('00');
+      expect((await ipn()).body.RspCode).toBe('02');
+      const order = await s.prisma.registrationOrder.findUniqueOrThrow({
+        where: { id },
+      });
+      expect(order).toMatchObject({
+        manualHoldTransactionId: null,
+        paymentStatus: 'PAID',
+        reservationStatus: 'CONFIRMED',
+      });
+      if (mode === 'manual-first')
+        expect(order.settledPaymentTransactionId).toBe(receipt);
+      expect([receipt, online]).toContain(order.settledPaymentTransactionId);
+      const other =
+        order.settledPaymentTransactionId === receipt ? online : receipt;
+      expect(await s.prisma.paymentRefund.findMany()).toMatchObject([
+        { transactionId: other, reason: 'OVERPAYMENT' },
+      ]);
+      expect(
+        await s.prisma.outboxJob.count({
+          where: { deduplicationKey: 'paid-registration:' + id },
+        }),
+      ).toBe(1);
+    },
+    30000,
+  );
+  it('P0-02: an ambiguous legacy hold survives a late IPN and needs a receipt review', async () => {
+    const s = await setup(100000, 1);
+    const id = (await s.register().expect(201)).body.maDangKy;
+    const online = (await s.online(id).expect(201)).body.maGiaoDich;
+    const receipt = await manual(s, id);
+    await s.prisma.registrationOrder.update({
+      where: { id },
+      data: { manualHoldTransactionId: null },
+    });
+    await s.prisma.race.update({
+      where: { id: s.race.id },
+      data: { status: 'CLOSED_REGISTRATION' },
+    });
+    await s.http.get(s.hook).query(s.callback(online, '813')).expect(200);
+    const res = await s.http
+      .patch(s.base + '/organizer/payments/' + receipt + '/reconcile')
+      .set('Authorization', s.auth)
+      .send({ isValid: false, lyDo: 'Đối chiếu đơn cũ' })
+      .expect(409);
+    expect(res.body.code).toBe('MANUAL_HOLD_REVIEW_REQUIRED');
+    expect(
+      await s.prisma.registrationOrder.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({
+      paymentStatus: 'PAYMENT_PENDING',
+      reservationStatus: 'CONFIRMED',
+    });
+    expect(await s.prisma.paymentRefund.count()).toBe(1);
+  }, 30000);
   it('45-51: organizer boundaries, manual rejection, retry, captured money and refund on refusal', async () => {
     const s = await setup(),
       id = (await s.register().expect(201)).body.maDangKy,
@@ -283,6 +512,50 @@ export function operationsScenarios(
     });
     await lookup({ soBIB: 'A12' }).expect(404);
   }, 30000);
+  it('P1-12: revalidate wave and distance even at handover while other waves can still operate', async () => {
+    const s = await setup(0),
+      id = (await s.register().expect(201)).body.maDangKy;
+    await s.http
+      .post(s.base + '/organizer/registrations/' + id + '/approve')
+      .set('Authorization', s.auth)
+      .send({})
+      .expect(200);
+    const kit = (action: string, extra = {}) =>
+      s.http
+        .post(s.base + '/staff/race-kit/' + action)
+        .set('Authorization', s.auth)
+        .send({ maDangKy: id, ...extra });
+    const bind = () => kit('bind-chip', { maChip: 'WAITING-1' });
+    expect((await bind().expect(409)).body.code).toBe('WAVE_REQUIRED');
+    const wave = await s.prisma.startWave.findFirstOrThrow({
+      where: { distanceId: s.dist.id },
+    });
+    await s.prisma.registrationOrder.update({
+      where: { id },
+      data: { waveId: wave.id },
+    });
+    await s.prisma.race.update({
+      where: { id: s.race.id },
+      data: { status: 'IN_PROGRESS' },
+    });
+    const update = (status: 'CANCELED' | 'RUNNING' | 'READY') =>
+      s.prisma.startWave.update({ where: { id: wave.id }, data: { status } });
+    await update('CANCELED');
+    expect((await bind().expect(409)).body.code).toBe('WAVE_NOT_WAITING');
+    await update('READY');
+    await bind().expect(201);
+    await update('RUNNING');
+    expect((await kit('confirm-handover').expect(409)).body.code).toBe(
+      'WAVE_NOT_WAITING',
+    );
+    await s.prisma.raceDistance.update({
+      where: { id: s.dist.id },
+      data: { timingClosedAt: new Date() },
+    });
+    expect((await kit('confirm-handover').expect(409)).body.code).toBe(
+      'DISTANCE_CLOSED',
+    );
+  });
   it('53: verified guardian consent is recorded only on successful bind', async () => {
     const s = await setup(0),
       birth = new Date();
@@ -301,11 +574,24 @@ export function operationsScenarios(
         })
         .expect(201)
     ).body.maDangKy;
-    await s.http
+    const wave = await s.prisma.startWave.findFirstOrThrow({
+      where: { distanceId: s.dist.id },
+    });
+    const approval = await s.http
       .post(s.base + '/organizer/registrations/' + id + '/approve')
       .set('Authorization', s.auth)
-      .send({})
+      .send({ maWave: wave.id })
       .expect(200);
+    const info = await s.http
+      .get(s.base + '/staff/race-kit/lookup')
+      .set('Authorization', s.auth)
+      .query({ maGiai: s.race.id, soBIB: approval.body.soBib })
+      .expect(200);
+    expect(info.body).toMatchObject({
+      duDieuKienGanChip: false,
+      coTheGanSauKhiXacMinhGiamHo: true,
+      lyDoChuaTheGanChip: ['GUARDIAN_VERIFICATION_REQUIRED'],
+    });
     const bind = (verify: boolean) =>
       s.http
         .post(s.base + '/staff/race-kit/bind-chip')

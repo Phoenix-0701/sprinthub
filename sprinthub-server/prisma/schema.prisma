@@ -125,6 +125,7 @@ enum TransactionStatus {
   AMOUNT_MISMATCH_HOLD
   PAID_OVER_CAPACITY
   PAID_AFTER_CUTOFF
+  PAID_REFUND_REQUIRED
   OVERPAID_REFUND_REQUIRED
 }
 
@@ -472,14 +473,16 @@ model StartWave {
 /// Đã đổi cutoffTime DateTime? -> cutoffDurationSeconds Int? theo BR-08 (Mục 5)
 /// Đã thêm @@unique([distanceId, sequenceOrder]) theo Mục 8
 model StationCredential {
+  revokedAt DateTime? @map("revoked_at")
   checkpointId String     @id @map("checkpoint_id")
   keyHash      String     @unique @map("key_hash") @db.VarChar(64)
-  checkpoint   Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  checkpoint   Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Restrict)
 
   @@map("station_credentials")
 }
 
 model StationHeartbeat {
+  retiredAt DateTime? @map("retired_at")
   checkpointId         String     @map("checkpoint_id")
   readerId             String     @map("reader_id")
   decoderObservation   Json?      @map("decoder_observation")
@@ -493,13 +496,33 @@ model StationHeartbeat {
   pendingBufferCount   Int        @map("pending_buffer_count")
   lastCapturedSeq      Int        @map("last_captured_seq")
   lastAckedSeq         Int        @map("last_acked_seq")
-  checkpoint           Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  checkpoint           Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Restrict)
 
   @@id([checkpointId, readerId])
   @@map("station_heartbeats")
 }
 
+/// History of usable clock comparisons. Non-null reviewFrom marks suspected drift.
+model StationClockSample {
+  id            String    @id @default(uuid())
+  checkpointId  String    @map("checkpoint_id")
+  readerId      String    @map("reader_id")
+  sourceBox     String?   @map("source_box")
+  observedAt    DateTime  @map("observed_at")
+  receivedAt    DateTime  @map("received_at")
+  offsetMs      Float     @map("offset_ms")
+  uncertaintyMs Float     @map("uncertainty_ms")
+  reviewFrom    DateTime? @map("review_from")
+  reviewUntil   DateTime? @map("review_until")
+  checkpoint    Checkpoint @relation(fields: [checkpointId], references: [id], onDelete: Restrict)
+
+  @@index([checkpointId, readerId, observedAt])
+  @@index([checkpointId, readerId, reviewUntil])
+  @@map("station_clock_samples")
+}
+
 model Checkpoint {
+  clockSamples          StationClockSample[]
   bridgeReaderId        String?            @map("bridge_reader_id")
   credential            StationCredential?
   heartbeats            StationHeartbeat[]
@@ -533,6 +556,9 @@ model Checkpoint {
 /// Đã thêm raceId và @@unique([raceId, bibNumber]) theo BR-01 & FR-18 (Mục 4)
 model RegistrationOrder {
   acceptedRulesVersion String? @map("accepted_rules_version")
+  /// Biên lai đang giữ suất, tách khỏi giao dịch đã quyết toán.
+  manualHoldTransactionId String? @unique @map("manual_hold_transaction_id")
+  manualHold ManualBankTransfer? @relation("ManualSeatHold", fields: [manualHoldTransactionId], references: [transactionId], onDelete: Restrict, onUpdate: Restrict)
   submittedByUserId    String? @map("submitted_by_user_id")
   submittedBy          User?   @relation("SubmittedOrders", fields: [submittedByUserId], references: [id], onDelete: Restrict)
 
@@ -663,6 +689,7 @@ model OnlinePayment {
 
 /// Bảng gốc: CHUYEN_KHOAN_THU_CONG
 model ManualBankTransfer {
+  heldForOrder RegistrationOrder? @relation("ManualSeatHold")
   receiptContent  Bytes?    @map("receipt_content")
   receiptMime     String?   @map("receipt_mime")
   transferNote    String?   @map("transfer_note")
@@ -733,6 +760,7 @@ model RawChipRead {
 
 /// Bảng gốc: GHI_NHAN_QUA_TRAM (Mốc qua trạm chính thức sau khi gộp chống dội hoặc nhập bổ sung)
 model CheckpointScan {
+  rfidReview        String?        @map("rfid_review")
   chipId            String         @map("chip_id")
   checkpointId      String         @map("checkpoint_id")
   scanCode          String         @unique @map("scan_code") // UNIQUE NOT NULL
@@ -866,6 +894,7 @@ model ECertificate {
 
 /// Bảng gốc: DON_KHIEU_NAI
 model ComplaintOrder {
+  reviewedVersion Int? @map("reviewed_version")
   proposedChange   Json?           @map("proposed_change")
   id               String          @id @default(uuid()) @map("id")
   complaintType    String          @map("complaint_type")
@@ -1035,6 +1064,8 @@ enum RefundReason {
   OVERPAYMENT
   REGISTRATION_REJECTED
   RACE_CANCELED
+  DISTANCE_CANCELED
+  ORDER_CANCELED
   OTHER
 }
 
@@ -1070,13 +1101,13 @@ model OutboxJob {
   athleteResultId      String?             @map("athlete_result_id")
   attempts             Int                 @default(0)
   maxAttempts          Int                 @default(3) @map("max_attempts")
-  availableAt          DateTime            @default(now()) @map("available_at")
+  availableAt          DateTime            @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @map("available_at")
   lockedBy             String?             @map("locked_by")
   leaseToken           String?             @map("lease_token") @db.Uuid
   leaseExpiresAt       DateTime?           @map("lease_expires_at")
   completedAt          DateTime?           @map("completed_at")
   lastError            String?             @map("last_error")
-  createdAt            DateTime            @default(now()) @map("created_at")
+  createdAt            DateTime            @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @map("created_at")
   updatedAt            DateTime            @updatedAt @map("updated_at")
   leaderboardVersion   LeaderboardVersion? @relation(fields: [leaderboardVersionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   athleteResult        AthleteResult?      @relation(fields: [athleteResultId], references: [id], onDelete: Restrict, onUpdate: Restrict)

@@ -1,3 +1,4 @@
+import { IsSupportedDate } from '../common/http/iso-date.js';
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
@@ -7,7 +8,6 @@ import {
   ArrayUnique,
   IsArray,
   IsObject,
-  IsDateString,
   IsEmail,
   IsIn,
   IsInt,
@@ -75,8 +75,7 @@ export class DistanceInput {
     description: 'Hạn đổi cỡ áo khi nhận lại suất. null để bỏ hạn.',
   })
   @ValidateIf((_o, v) => v !== undefined && v !== null)
-  @IsDateString({ strict: true })
-  @Matches(/T.*(?:Z|[+-]\d{2}:\d{2})$/)
+  @IsSupportedDate('instant')
   hanDoiCoAo?: string | null;
   @text() tenCuLy!: string;
   @km(0.0001) chieuDaiKm!: number;
@@ -139,8 +138,7 @@ export class RouteInput {
 }
 class WaveSchedule {
   @ApiProperty({ format: 'date-time' })
-  @IsDateString({ strict: true })
-  @Matches(/T.*(?:Z|[+-]\d{2}:\d{2})$/)
+  @IsSupportedDate('instant')
   gioDuKien!: string;
 }
 export class WaveInput extends WaveSchedule {

@@ -241,12 +241,13 @@ describe('Foundation HTTP integration (no real database)', () => {
     expect(denied.headers['access-control-allow-origin']).toBeUndefined();
   });
   it('limits requests and leaves health probes available', async () => {
-    for (let i = 0; i < 3; i++)
+    const limit = Number(process.env.RATE_LIMIT_MAX);
+    for (let i = 0; i < limit; i++)
       await request(app.getHttpServer()).get('/api/v1').expect(200);
     const res = await request(app.getHttpServer()).get('/api/v1').expect(429);
     expect(res.body.code).toBe('TOO_MANY_REQUESTS');
     expect(res.headers['retry-after']).toBeDefined();
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i <= limit; i++)
       await request(app.getHttpServer()).get('/api/v1/health/live').expect(200);
   });
 });

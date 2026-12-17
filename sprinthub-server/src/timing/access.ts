@@ -10,13 +10,17 @@ import {
   AccessTokenGuard,
   type AuthRequest,
 } from '../auth/access-token.guard.js';
+import { IdentityQuota } from '../common/http/identity-quota.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Tx } from '../auth/auth.database.js';
 import { absent, hash } from '../registrations/transactions.js';
 export type TimingRequest = AuthRequest & { stationId?: string };
 @Injectable()
 export class StationKeyGuard implements CanActivate {
-  constructor(@Inject(PrismaService) private db: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private db: PrismaService,
+    @Inject(IdentityQuota) private quota: IdentityQuota,
+  ) {}
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest<TimingRequest>(),
       key = req.headers['x-station-api-key'];
@@ -25,7 +29,9 @@ export class StationKeyGuard implements CanActivate {
     const credential = await this.db.stationCredential.findUnique({
       where: { keyHash: hash(key) },
     });
-    if (!credential) throw new UnauthorizedException('Khóa trạm không hợp lệ.');
+    if (!credential || credential.revokedAt)
+      throw new UnauthorizedException('Khóa trạm không hợp lệ.');
+    await this.quota.check(ctx, 'station', credential.checkpointId);
     req.stationId = credential.checkpointId;
     return true;
   }

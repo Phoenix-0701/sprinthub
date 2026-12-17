@@ -1,3 +1,4 @@
+import { databaseNow } from '../prisma/database-time.js';
 import {
   BadRequestException,
   Inject,
@@ -5,7 +6,7 @@ import {
   ServiceUnavailableException,
   GoneException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { activeForRegistration, pinTemplate } from './certificate-template.js';
 import { ResultWorker } from '../results/result-worker.js';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -21,6 +22,13 @@ import type { Upload } from '../registrations/files.js';
 import type { Tx } from '../auth/auth.database.js';
 const templateSelect = { layout: true, background: true };
 const certMeta = {
+  athleteResult: {
+    select: {
+      leaderboardEntry: {
+        select: { leaderboardVersion: { select: { versionNumber: true } } },
+      },
+    },
+  },
   id: true,
   athleteResultId: true,
   issuedAt: true,
@@ -97,28 +105,16 @@ export class CertificatesService {
           'CERT_BOARD_NOT_SEALED',
           'Cần chốt bảng trước khi tạo chứng nhận.',
         );
-      const template = await tx.certificateTemplate.findUnique({
-        where: { raceId: d.raceId },
-        select: templateSelect,
-      });
-      if (!template)
+      const batch = await pinTemplate(tx, v.id, d.raceId);
+      if (!batch)
         return conflict(
           'CERT_TEMPLATE_REQUIRED',
           'Giải chưa có mẫu chứng nhận.',
         );
-      const batch = await tx.certificateBatch.upsert({
-        where: { versionId: v.id },
-        create: {
-          versionId: v.id,
-          background: template.background,
-          layout: template.layout as Prisma.InputJsonObject,
-        },
-        update: {},
-        select: { id: true },
-      });
       const eligible = await tx.leaderboardEntry.findMany({
         where: {
           leaderboardVersionId: v.id,
+          NOT: { registrationOrder: activeForRegistration },
           athleteResult: { competitionStatus: 'FINISHED', eCertificate: null },
         },
         select: { athleteResultId: true, registrationId: true },
@@ -138,13 +134,17 @@ export class CertificatesService {
         where: {
           type: 'GENERATE_CERT_PDF',
           leaderboardVersionId: v.id,
-          status: 'DEAD_LETTER',
+          status: { in: ['DEAD_LETTER', 'CANCELED'] },
           athleteResultId: { in: eligible.map((e) => e.athleteResultId) },
         },
         data: {
           status: 'PENDING',
-          availableAt: new Date(),
+          availableAt: await databaseNow(tx),
           attempts: 0,
+          completedAt: null,
+          lockedBy: null,
+          leaseToken: null,
+          leaseExpiresAt: null,
           lastError: null,
         },
       });
@@ -174,31 +174,50 @@ export class CertificatesService {
         const totalEligibleFinishers = await tx.leaderboardEntry.count({
           where: eligible,
         });
-        const generatedActiveCount = await tx.eCertificate.count({
-          where: {
-            validityStatus: 'VALID',
-            athleteResult: { leaderboardEntry: eligible },
-          },
+        const generatedActiveCount = await tx.leaderboardEntry.count({
+          where: { ...eligible, registrationOrder: activeForRegistration },
         });
+        const templateRequired =
+          totalEligibleFinishers > generatedActiveCount &&
+          !batch &&
+          !(await tx.certificateTemplate.count({
+            where: { raceId: d.raceId },
+          }));
+        const retryable = {
+          leaderboardVersionId: v ?? '',
+          type: 'GENERATE_CERT_PDF' as const,
+          athleteResult: {
+            competitionStatus: 'FINISHED' as const,
+            eCertificate: null,
+            leaderboardEntry: {
+              leaderboardVersionId: v ?? '',
+              NOT: { registrationOrder: activeForRegistration },
+            },
+          },
+        };
         const jobs = v
           ? await tx.outboxJob.groupBy({
               by: ['status'],
-              where: { leaderboardVersionId: v, type: 'GENERATE_CERT_PDF' },
+              where: retryable,
               _count: true,
             })
           : [];
         const count = (s: string) =>
           jobs.find((j) => j.status === s)?._count ?? 0;
         const queuedCount = count('PENDING') + count('PROCESSING'),
-          failedCount = count('DEAD_LETTER');
-        const status = queuedCount
-          ? 'IN_PROGRESS'
-          : failedCount
-            ? 'FAILED'
-            : (!!batch || generatedActiveCount > 0) &&
-                generatedActiveCount === totalEligibleFinishers
-              ? 'COMPLETED'
-              : 'NOT_STARTED';
+          failedCount = count('DEAD_LETTER') + count('CANCELED');
+        const status = templateRequired
+          ? 'TEMPLATE_REQUIRED'
+          : queuedCount
+            ? 'IN_PROGRESS'
+            : failedCount
+              ? 'FAILED'
+              : (!!batch || generatedActiveCount > 0) &&
+                  generatedActiveCount === totalEligibleFinishers
+                ? 'COMPLETED'
+                : generatedActiveCount
+                  ? 'PARTIAL'
+                  : 'NOT_STARTED';
         return {
           batchJobId: batch?.id ?? null,
           maPhienBan: v,
@@ -209,9 +228,8 @@ export class CertificatesService {
           failedResults: failedCount
             ? await tx.outboxJob.findMany({
                 where: {
-                  type: 'GENERATE_CERT_PDF',
-                  leaderboardVersionId: v,
-                  status: 'DEAD_LETTER',
+                  ...retryable,
+                  status: { in: ['DEAD_LETTER', 'CANCELED'] },
                 },
                 select: { athleteResultId: true, lastError: true },
               })
@@ -244,7 +262,9 @@ export class CertificatesService {
       const d = await lockDistance(tx, entry.leaderboardVersion.distanceId);
       if (
         d.currentLeaderboardVersionId !== entry.leaderboardVersionId ||
-        (await tx.eCertificate.count({ where: { athleteResultId: id } }))
+        (await tx.registrationOrder.count({
+          where: { id: entry.registrationId, ...activeForRegistration },
+        }))
       )
         return;
       const deduplicationKey = 'result-cert:' + id;
@@ -252,14 +272,12 @@ export class CertificatesService {
         where: { deduplicationKey },
         select: { id: true },
       });
-      if (existing) return existing;
-      if (
-        !(await tx.certificateTemplate.count({ where: { raceId: d.raceId } }))
-      )
+      if (!(await pinTemplate(tx, entry.leaderboardVersionId, d.raceId)))
         return conflict(
           'CERT_TEMPLATE_REQUIRED',
           'Giải chưa có mẫu chứng nhận.',
         );
+      if (existing) return existing;
       return tx.outboxJob.create({
         data: {
           type: 'GENERATE_CERT_PDF',
@@ -298,6 +316,7 @@ export class CertificatesService {
           select: {
             athleteResultId: true,
             athleteResult: { select: { competitionStatus: true } },
+            leaderboardVersion: { select: { versionNumber: true } },
           },
         });
         const available = await tx.eCertificate.findFirst({
@@ -320,7 +339,10 @@ export class CertificatesService {
           select: certMeta,
         });
         const requested = entry.athleteResult.eCertificate;
-        if (requested?.validityStatus === 'REVOKED') {
+        if (
+          requested?.validityStatus === 'REVOKED' ||
+          (requested && requested.id !== available?.id)
+        ) {
           if (latest.athleteResult.competitionStatus !== 'FINISHED')
             throw new GoneException({
               code: 'CERTIFICATE_REVOKED_NOT_ELIGIBLE',
@@ -340,15 +362,43 @@ export class CertificatesService {
             },
           };
         }
-        const cert = requested;
+        const cert =
+          requested ??
+          (id === latest.athleteResultId &&
+          latest.athleteResult.competitionStatus === 'FINISHED'
+            ? available
+            : null);
         if (!cert) {
           if (
             id === latest.athleteResultId &&
             latest.athleteResult.competitionStatus === 'FINISHED'
-          )
-            throw new ServiceUnavailableException(
-              'Chứng nhận đang chờ tạo. Vui lòng thử lại.',
-            );
+          ) {
+            const job = await tx.outboxJob.findUnique({
+              where: { deduplicationKey: 'result-cert:' + id },
+              select: { status: true, availableAt: true },
+            });
+            if (job?.status === 'DEAD_LETTER' || job?.status === 'CANCELED')
+              return conflict(
+                'CERT_ADMIN_REQUIRED',
+                'Tác vụ đã dừng. BTC cần kiểm tra và chạy lại lô.',
+              );
+            const retry =
+              job?.status === 'PENDING' && job.availableAt > new Date();
+            const processing = job?.status === 'PROCESSING';
+            throw new ServiceUnavailableException({
+              code: retry
+                ? 'CERT_RETRY_WAIT'
+                : processing
+                  ? 'CERT_PROCESSING'
+                  : 'CERT_PENDING',
+              message: retry
+                ? 'Chứng nhận đang chờ thử lại sau ' +
+                  job.availableAt.toISOString()
+                : processing
+                  ? 'Đang tạo chứng nhận.'
+                  : 'Chứng nhận đang chờ tạo.',
+            });
+          }
           return absent();
         }
         if (!download)
@@ -357,6 +407,10 @@ export class CertificatesService {
               id: cert.id,
               validityStatus: 'ACTIVE',
               issuedAt: cert.issuedAt,
+              issuedVersion:
+                cert.athleteResult.leaderboardEntry!.leaderboardVersion
+                  .versionNumber,
+              currentVersion: latest.leaderboardVersion.versionNumber,
               downloadUrl: link(cert.athleteResultId) + '?download=true',
             },
           };

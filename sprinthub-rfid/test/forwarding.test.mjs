@@ -56,7 +56,7 @@ test('time conversion preserves milliseconds, validates calendar and requires fi
   const mapping = (r) => compileMapping({ assignments: [r], tags: [tag] });
   const resolve = (r, date) => normalize(mapping(r), { ...row, device_date: date });
   assert.equal(resolve(rule, '2026-12-07').payload.passedAt, '2026-12-06T17:00:01.234Z');
-  assert.match(resolve(rule, '2026-02-29').issue, /không hợp lệ/);
+  assert.equal(resolve(rule, '2026-02-29').issue, 'INVALID_PASSING');
   assert.match(resolve({ ...rule, offset: null }, '2026-12-07').issue, /offset/);
   assert.match(resolve(rule, '0000-00-01').issue, /tham chiếu/);
   const anchored = { ...rule, relativeZeroUtc: '2026-12-01T18:00:00.000Z' };

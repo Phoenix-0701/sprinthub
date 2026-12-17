@@ -1,26 +1,102 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Token màu và chữ lấy từ DESIGN.md và bản thiết kế Artifact. */
+@theme {
+  --color-navy: #0f1a36;
+  --color-orange: #ff5a1f;
+  --color-teal: #00a896;
+  --color-ground: #f8fafc;
+  --color-ink-2: #3a4663;
+  --color-ink-3: #56617a;
+  --color-stroke: #8391a8;
+  --color-hairline: #e2e8f0;
+  --color-hairline-soft: #eef2f7;
+  --color-hairline-strong: #cbd5e1;
+  --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f8fafc;
+  color: #0f1a36;
+  font-family: var(--font-be-vietnam), "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
+a { color: inherit; }
+a:hover { color: #c2410c; }
+button, input, select, textarea { font: inherit; color: inherit; }
+::selection { background: #ff5a1f; color: #0f1a36; }
+* { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+[role="tablist"], nav { scrollbar-width: none; }
+:focus-visible { outline: 3px solid #ff5a1f; outline-offset: 2px; }
+input::placeholder, textarea::placeholder { color: #56617a; }
+summary { cursor: pointer; }
+button:disabled { cursor: not-allowed !important; opacity: 0.6; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Khung hiển thị theo bề rộng, giống bản thiết kế */
+.show-sm { display: none !important; }
+@media (max-width: 760px) {
+  .hide-sm { display: none !important; }
+  .show-sm { display: flex !important; }
+  input, select, textarea { font-size: 16px !important; }
+}
+@media (max-width: 1100px) { .hide-md { display: none !important; } }
+
+/* Đường chạy và cột mốc (trang chủ) */
+@keyframes road { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rise { from { transform: translate(-50%, 14px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes fadeUp { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pinIn { from { transform: translate(-50%, 8px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes shimmer { from { background-position: -200px 0; } to { background-position: 200px 0; } }
+.road-line { transform-origin: left center; animation: road .9s cubic-bezier(.16, 1, .3, 1) both; }
+.post { animation: rise .7s cubic-bezier(.16, 1, .3, 1) both; transition: transform .25s cubic-bezier(.16, 1, .3, 1); }
+.post:hover { transform: translate(-50%, -4px) !important; }
+.post:hover .post-label { text-decoration: underline; text-underline-offset: 3px; }
+.pin { animation: pinIn .5s cubic-bezier(.16, 1, .3, 1) both; }
+.fade-up { animation: fadeUp .45s cubic-bezier(.16, 1, .3, 1) both; }
+.blink { animation: blink 1.2s infinite; }
+.race-row { transition: background-color .15s; }
+.race-row:hover { background: #fff; }
+.race-row:hover .race-name { text-decoration: underline; text-underline-offset: 3px; }
+.skeleton { background: linear-gradient(90deg, #eef2f7 0, #f8fafc 40px, #eef2f7 80px) #eef2f7; background-size: 400px 100%; animation: shimmer 1.2s linear infinite; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .road-line, .post, .pin, .fade-up, .blink, .skeleton { animation: none; }
+  .post, .post:hover { transition: none; }
+}
+
+/* Danh sách giải dạng hàng (RaceCard) */
+.rc-wrap { container-type: inline-size; }
+.rc { display: grid; grid-template-columns: 76px minmax(0, 1fr) 150px 136px; align-items: center; gap: 24px; }
+.rc-cta { text-align: right; }
+.rc:hover .rc-name { text-decoration: underline; text-underline-offset: 3px; }
+@container (max-width: 620px) {
+  .rc { grid-template-columns: 64px minmax(0, 1fr); gap: 10px 16px; }
+  .rc-dist { grid-column: 2; }
+  .rc-cta { grid-column: 1 / -1; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .rc-cta .rc-fee { margin: 0 !important; }
+}
+
+/* Trang chủ */
+.row-grid { display: grid; grid-template-columns: 76px minmax(0, 1fr) 150px 136px; align-items: center; gap: 24px; }
+@media (max-width: 1100px) { .row-grid { grid-template-columns: 76px minmax(0, 1fr) 136px; } }
+@media (max-width: 760px) {
+  .row-grid { grid-template-columns: 64px minmax(0, 1fr); gap: 8px 14px; }
+  .row-cta { grid-column: 1 / -1; }
+  .row-cta a, .row-cta span { width: 100%; }
+  .course-scroll { overflow-x: auto; padding-top: 28px; margin-top: 4px !important; }
+  .course { min-width: 1100px; }
+  .page-cols { display: block !important; }
+  .page-cols > aside { margin-top: 40px; }
+  .rail-scroll { direction: rtl; }
+  .rail-scroll > ol { direction: ltr; }
+}
+
+/* Trang đăng nhập, đăng ký: hai cột */
+.split { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }

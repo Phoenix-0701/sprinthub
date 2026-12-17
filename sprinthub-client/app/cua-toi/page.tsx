@@ -72,7 +72,7 @@ function MyPage() {
   return (
     <Shell>
       <PageBand>
-        <h1 style={sx("margin:0")}>{s ? <>Chào <span style={sx("color:#fff")}>{first}</span></> : " "}</h1>
+        <h1 style={sx("margin:0")}>{s ? <>Chào <span style={sx("color:#fff;text-shadow:0 3px 0 #0F1A36")}>{first}</span></> : " "}</h1>
       </PageBand>
       <main style={sx("max-width:1320px;margin:0 auto;padding:8px clamp(16px,3vw,48px) 56px")}>
         <div role="tablist" className="tabs" aria-label="Các mục trang cá nhân" style={sx("display:flex;gap:12px;margin-top:12px;border-bottom:1px solid #E2E8F0;overflow-x:auto;white-space:nowrap")}>

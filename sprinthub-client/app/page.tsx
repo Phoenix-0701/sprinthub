@@ -187,7 +187,7 @@ function Course({ races, loading }: { races: RaceListItem[]; loading: boolean })
     <section aria-labelledby="tuyen" className="hero" style={sx(`position:relative;overflow:hidden;background:${SKY};color:#0F1A36`)}>
       <div className="hero-copy" style={sx("position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 32px")}>
         <div>
-          <h1 id="tuyen" className="hero-title">Mùa chạy <span style={sx("color:#fff")}>{years}</span></h1>
+          <h1 id="tuyen" className="hero-title">Mùa chạy <span style={sx("color:#fff;text-shadow:0 3px 0 #0F1A36")}>{years}</span></h1>
           <p style={sx("margin:10px 0 0;font-size:15px;font-weight:600")}>
             {loading ? "Đang tải các giải sắp tới." : dated.length ? `${dated.length} giải sắp xuất phát. Bấm một lá cờ để xem giải.` : "Chưa có giải nào sắp xuất phát."}
           </p>

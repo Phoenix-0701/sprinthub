@@ -120,6 +120,32 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
   return parse<T>(res);
 }
 
+/** Tải tệp cần đăng nhập (ví dụ PDF chứng nhận). `path` có thể kèm sẵn tiền tố /api/v1. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const rel = path.startsWith(API_BASE) ? path.slice(API_BASE.length) : path;
+  let current = session.get();
+  if (current && current.expiresAt - Date.now() < 15_000) current = await refreshSession();
+  let res = await send(rel, {}, current?.accessToken);
+  if (res.status === 401 && current) {
+    const next = await refreshSession();
+    if (next) res = await send(rel, {}, next.accessToken);
+  }
+  if (!res.ok) await parse(res);
+  return res.blob();
+}
+
+/** Lưu một Blob thành tệp tải về. */
+export function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) return e.message;
   if (e instanceof Error) return e.message;

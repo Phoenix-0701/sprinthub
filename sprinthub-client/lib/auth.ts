@@ -36,7 +36,7 @@ export async function logout(allDevices = false) {
       // Phiên có thể đã hết hạn; vẫn xóa ở máy này.
     }
   }
-  if (!allDevices) session.clear();
+  session.clear();
 }
 
 /** API-01 */

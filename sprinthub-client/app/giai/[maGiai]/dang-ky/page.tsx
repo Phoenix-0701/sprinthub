@@ -1,2 +1,537 @@
-import Upcoming from "@/components/Upcoming";
-export default function Page() { return <Upcoming title="Đăng ký giải chạy" phase="đợt 2 (Runner)" />; }
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ErrorState, Notice, Shell, fieldErr, inputStyle, labelStyle } from "@/components/ui";
+import { ApiError, errorText } from "@/lib/api";
+import { fmtDate, fmtMoney, fmtTime } from "@/lib/format";
+import { activeDistances, regPhase, sortDistances, usePublicRace, type Distance, type RaceDetail } from "@/lib/races";
+import {
+  SHIRT_SIZES, ageOn, canPay, createRegistration, groupFor, newKey, orderState, payManual, payOnline,
+  pendingPayment, updateProfile, useProfile, useRegistration, type Registration,
+} from "@/lib/registrations";
+import { useSession, type Profile } from "@/lib/session";
+import { sx } from "@/lib/sx";
+
+const TITLES = { 1: "Chọn cự ly", 2: "Thông tin của bạn", 3: "Đọc điều lệ", 4: "Thanh toán", 5: "Đã nhận đơn của bạn" } as const;
+type Step = 1 | 2 | 3 | 4 | 5;
+
+const btnNext = sx("min-height:48px;padding:0 32px;background:#FF5A1F;color:#0F1A36;border:none;border-radius:6px;font:inherit;font-weight:800;font-size:15px;cursor:pointer");
+const btnBack = sx("min-height:44px;padding:0 24px;background:transparent;color:#0F1A36;border:1.5px solid #0F1A36;border-radius:6px;font:inherit;font-weight:700;cursor:pointer");
+const linkOrange = sx("display:inline-flex;align-items:center;min-height:44px;padding:0 24px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;border-radius:6px");
+const linkOutline = sx("display:inline-flex;align-items:center;min-height:44px;padding:0 24px;border:1.5px solid #0F1A36;font-weight:700;text-decoration:none;border-radius:6px");
+
+export default function Page() {
+  return (
+    <Suspense>
+      <RegisterRace />
+    </Suspense>
+  );
+}
+
+function RegisterRace() {
+  const { maGiai } = useParams<{ maGiai: string }>();
+  const params = useSearchParams();
+  const router = useRouter();
+  const s = useSession();
+  const race = usePublicRace(maGiai);
+  const resumeId = params.get("don");
+
+  useEffect(() => {
+    if (s === null) router.replace(`/dang-nhap?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }, [s, router]);
+
+  const profile = useProfile(!!s);
+  const resume = useRegistration(resumeId);
+
+  let body: React.ReactNode;
+  if (race.isError) body = <ErrorState error={race.error} onRetry={() => race.refetch()} />;
+  else if (!race.data || !s || profile.isPending || (resumeId && resume.isPending)) body = <p style={sx("color:#3A4663")}>Đang tải...</p>;
+  else if (profile.isError) body = <ErrorState error={profile.error} onRetry={() => profile.refetch()} />;
+  else if (!s.user.roles.includes("RUNNER"))
+    body = <Notice tone="warn">Tài khoản này không có vai trò vận động viên nên không đăng ký giải được. Hãy đăng nhập bằng tài khoản VĐV.</Notice>;
+  else
+    body = (
+      <Wizard
+        key={resume.data?.maDangKy ?? "new"}
+        race={race.data}
+        profile={profile.data}
+        initialDist={resume.data?.maCuLy ?? params.get("culy")}
+        resumed={resume.data ?? null}
+      />
+    );
+
+  return (
+    <Shell active="races">
+      <main style={sx("max-width:1200px;margin:0 auto;padding:20px clamp(16px,3vw,48px) 56px")}>{body}</main>
+    </Shell>
+  );
+}
+
+function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; profile: Profile; initialDist: string | null; resumed: Registration | null }) {
+  const qc = useQueryClient();
+  const dists = useMemo(() => sortDistances(activeDistances(race.cuLy)), [race.cuLy]);
+  const phase = regPhase(race);
+  const [step, setStep] = useState<Step>(() => (resumed ? (canPay(resumed) ? 4 : 5) : 1));
+  const [dist, setDist] = useState<string>(() => (initialDist && dists.some((d) => d.maCuLy === initialDist) ? initialDist : dists[0]?.maCuLy ?? ""));
+  const picked = dists.find((d) => d.maCuLy === dist);
+
+  // Bước 2: thông tin. Ngày sinh và giới tính bắt buộc để xếp nhóm tuổi.
+  const [f, setF] = useState({
+    hoTen: profile.hoTen ?? "",
+    ngaySinh: profile.ngaySinh ?? "",
+    gioiTinh: (profile.gioiTinh ?? "") as string,
+    sdt: profile.sdt ?? "",
+    tenLHKC: profile.tenLHKC ?? "",
+    sdtLHKC: profile.sdtLHKC ?? "",
+    quanHeLHKC: profile.quanHeLHKC ?? "",
+    coAo: resumed?.coAo ?? "",
+    nhomThiDau: "",
+    tenGiamHo: "",
+    sdtGiamHo: "",
+    quanHeGiamHo: "",
+  });
+  const set = (k: keyof typeof f) => (v: string) => {
+    setF((x) => ({ ...x, [k]: v }));
+    setErrs((e) => ({ ...e, [k]: "" }));
+  };
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const age = ageOn(f.ngaySinh || null, race.thoiGianToChuc);
+  const gender = f.gioiTinh === "OTHER" ? f.nhomThiDau : f.gioiTinh;
+  const group = picked ? groupFor(picked.nhomTuoi, gender, age) : null;
+  const minor = age !== null && age < 18;
+
+  const [agree, setAgree] = useState(false);
+  const [agreeErr, setAgreeErr] = useState(false);
+  const [order, setOrder] = useState<Registration | null>(resumed);
+  const [pay, setPay] = useState<"online" | "bank">("online");
+  const [file, setFile] = useState<File | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<React.ReactNode>("");
+  // Một khóa cho mỗi lần thao tác; giữ nguyên khi người dùng bấm thử lại cùng nội dung.
+  const keys = useRef<Record<string, { key: string; sig: string }>>({});
+  const keyFor = (name: string, sig: string) => {
+    const k = keys.current[name];
+    if (k && k.sig === sig) return k.key;
+    const key = newKey();
+    keys.current[name] = { key, sig };
+    return key;
+  };
+
+  const validateInfo = () => {
+    const e: Record<string, string> = {};
+    if (!f.hoTen.trim()) e.hoTen = "Hãy nhập họ tên.";
+    if (!f.ngaySinh) e.ngaySinh = "Cần ngày sinh để xếp nhóm tuổi.";
+    if (!f.gioiTinh) e.gioiTinh = "Cần giới tính để xếp hạng.";
+    if (f.gioiTinh === "OTHER" && !f.nhomThiDau) e.nhomThiDau = "Chọn nhóm thi đấu Nam hoặc Nữ.";
+    if (f.sdt && !/^\+?[0-9]{9,15}$/.test(f.sdt.replace(/\s/g, ""))) e.sdt = "Số điện thoại gồm 9 đến 15 chữ số.";
+    if (f.sdtLHKC && !/^\+?[0-9]{9,15}$/.test(f.sdtLHKC.replace(/\s/g, ""))) e.sdtLHKC = "Số điện thoại gồm 9 đến 15 chữ số.";
+    if (!f.coAo) e.coAo = "Chọn cỡ áo.";
+    if (picked?.tuoiToiThieu && age !== null && age < picked.tuoiToiThieu) e.ngaySinh = `Cự ly ${picked.tenCuLy} yêu cầu từ ${picked.tuoiToiThieu} tuổi vào ngày chạy.`;
+    if (minor) {
+      if (!f.tenGiamHo.trim()) e.tenGiamHo = "Bắt buộc với VĐV dưới 18 tuổi.";
+      if (!/^\+?[0-9 ()-]{7,22}$/.test(f.sdtGiamHo)) e.sdtGiamHo = "Nhập số điện thoại người giám hộ.";
+      if (!f.quanHeGiamHo.trim()) e.quanHeGiamHo = "Bắt buộc với VĐV dưới 18 tuổi.";
+    }
+    if (!e.ngaySinh && !e.gioiTinh && !e.nhomThiDau && picked && age !== null && !group) e.ngaySinh = "Cự ly này không có nhóm tuổi phù hợp với bạn.";
+    setErrs(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const submitOrder = async () => {
+    if (!picked || !race.phienBanDieuLe) return;
+    // Lưu phần hồ sơ đã sửa (API-10) trước khi tạo đơn, vì back-end lấy ngày sinh và giới tính từ hồ sơ.
+    const patch: Record<string, string | null> = {};
+    const norm = (v: string) => (v.trim() ? v.trim() : null);
+    const pairs: [keyof Profile, string][] = [
+      ["hoTen", f.hoTen], ["ngaySinh", f.ngaySinh], ["gioiTinh", f.gioiTinh], ["sdt", f.sdt.replace(/\s/g, "")],
+      ["tenLHKC", f.tenLHKC], ["sdtLHKC", f.sdtLHKC.replace(/\s/g, "")], ["quanHeLHKC", f.quanHeLHKC],
+    ];
+    for (const [k, v] of pairs) if ((profile[k] ?? null) !== norm(v)) patch[k] = norm(v);
+    if (Object.keys(patch).length) await updateProfile(patch);
+    const body = {
+      maCuLy: picked.maCuLy,
+      dongYDieuLe: true as const,
+      phienBanDieuLe: race.phienBanDieuLe,
+      coAo: f.coAo,
+      ...(f.gioiTinh === "OTHER" ? { nhomThiDau: f.nhomThiDau as "MALE" | "FEMALE" } : {}),
+      ...(minor ? { tenGiamHo: f.tenGiamHo.trim(), sdtGiamHo: f.sdtGiamHo.trim(), quanHeGiamHo: f.quanHeGiamHo.trim() } : {}),
+    };
+    const o = await createRegistration(body, keyFor("register", JSON.stringify(body)));
+    qc.invalidateQueries({ queryKey: ["my-registrations"] });
+    setOrder(o);
+    setStep(o.ttThanhToan === "PAID" ? 5 : 4);
+  };
+
+  const submitPayment = async () => {
+    if (!order) return;
+    if (pay === "online") {
+      const r = await payOnline(order.maDangKy, keyFor("online", order.maDangKy));
+      pendingPayment.set({ maDangKy: order.maDangKy, maGiai: race.maGiai, maGiaoDich: r.maGiaoDich });
+      window.location.assign(r.paymentUrl);
+      return;
+    }
+    if (!file) {
+      setErr("Hãy chọn ảnh biên lai chuyển khoản.");
+      return;
+    }
+    await payManual(order.maDangKy, file, note, keyFor("manual", `${order.maDangKy}|${file.name}|${file.size}|${note}`));
+    qc.invalidateQueries({ queryKey: ["my-registrations"] });
+    qc.invalidateQueries({ queryKey: ["registration", order.maDangKy] });
+    setOrder({ ...order, ttThanhToan: "PAYMENT_PENDING", giuCho: "CONFIRMED", paymentExpiresAt: null });
+    setStep(5);
+  };
+
+  const next = async () => {
+    setErr("");
+    if (step === 1) {
+      if (!picked) return;
+      setStep(2);
+      return;
+    }
+    if (step === 2) {
+      if (validateInfo()) setStep(3);
+      return;
+    }
+    setBusy(true);
+    try {
+      if (step === 3) {
+        if (!agree) {
+          setAgreeErr(true);
+          return;
+        }
+        await submitOrder();
+      } else if (step === 4) await submitPayment();
+    } catch (e) {
+      setErr(explain(e, race.maGiai));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!resumed && phase !== "open")
+    return (
+      <>
+        <Back race={race} />
+        <h1 style={sx("margin:0;font-size:22px;font-weight:800")}>Đăng ký giải chạy</h1>
+        <div style={sx("margin-top:16px;max-width:640px")}>
+          <Notice tone="info">
+            {phase === "before"
+              ? `Giải chưa mở đăng ký. Cổng mở ngày ${fmtDate(race.hanMoDangKy)}.`
+              : "Giải đã đóng đăng ký hoặc không còn nhận đơn."}
+          </Notice>
+        </div>
+      </>
+    );
+  if (!race.phienBanDieuLe || !dists.length)
+    return (
+      <>
+        <Back race={race} />
+        <Notice tone="info">Ban tổ chức chưa công bố đủ cự ly và điều lệ, nên chưa nhận đơn.</Notice>
+      </>
+    );
+
+  const fill = ((Math.min(Math.max(step - 1, 0), 3) / 3) * 75).toFixed(2) + "%";
+  const nextLabel = step === 3 ? "Đồng ý và giữ chỗ" : step === 4 ? (pay === "bank" ? "Gửi đơn và biên lai" : "Thanh toán và gửi đơn") : "Tiếp tục";
+  const expiresAt = order?.paymentExpiresAt ?? null;
+
+  return (
+    <>
+      <Back race={race} />
+      <h1 style={sx("margin:0;text-wrap:balance;font-size:22px;font-weight:800;line-height:1.3")}>{TITLES[step]}</h1>
+
+      <ol aria-label="Các bước đăng ký" style={sx("list-style:none;margin:28px 0 36px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative")}>
+        <span aria-hidden="true" style={sx("position:absolute;left:12.5%;right:12.5%;top:38px;height:4px;background:#E2E8F0;border-radius:2px")} />
+        <span aria-hidden="true" style={sx(`position:absolute;left:12.5%;width:${fill};top:38px;height:4px;background:#0F1A36;border-radius:2px;transition:width .4s ease`)} />
+        {["Cự ly", "Thông tin", "Điều lệ", "Thanh toán"].map((l, i) => {
+          const n = i + 1;
+          return (
+            <li key={l} aria-current={step === n ? "step" : undefined} style={sx("position:relative;text-align:center")}>
+              <span aria-hidden="true" style={sx(`display:inline-block;min-width:40px;background:#fff;border-radius:5px 5px 2px 2px;box-shadow:${step >= n ? "inset 0 0 0 1.5px #0F1A36" : "inset 0 0 0 1.5px #8391A8"};overflow:hidden`)}>
+                <span style={sx(`display:block;height:8px;background:${step > n ? "#0F1A36" : step === n ? "#FF5A1F" : "#fff"};transition:background .3s`)} />
+                <span style={sx(`display:block;padding:0 10px 2px;font-weight:900;font-size:16px;line-height:1.4;color:${step < n ? "#3A4663" : "#0F1A36"}`)}>{n}</span>
+              </span>
+              <span aria-hidden="true" style={sx(`display:block;width:3px;height:8px;margin:0 auto;background:${step >= n ? "#0F1A36" : "#CBD5E1"}`)} />
+              <span style={sx(`display:block;margin-top:14px;font-size:14px;font-weight:${step === n ? 800 : 500};color:${step < n ? "#3A4663" : "#0F1A36"}`)}>{l}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div style={sx("display:flex;flex-wrap:wrap;gap:40px 48px;align-items:flex-start")}>
+        <div className="fade-up" key={step} style={sx("flex:999 1 560px;min-width:0")}>
+          {step === 1 && (
+            <fieldset style={sx("border:none;margin:0;padding:0")}>
+              <legend style={sx("font-weight:700;font-size:20px;padding:0;margin-bottom:8px")}>Bạn muốn chạy bao xa?</legend>
+              <div style={sx("border-top:1px solid #E2E8F0")}>
+                {dists.map((d) => {
+                  const on = d.maCuLy === dist;
+                  return (
+                    <label key={d.maCuLy} style={sx(`display:grid;grid-template-columns:24px 72px minmax(0,1fr) auto;align-items:center;gap:16px;min-height:72px;padding:12px 4px;border-bottom:1px solid #E2E8F0;background:${on ? "#fff" : "transparent"};cursor:pointer;transition:background .2s`)}>
+                      <input type="radio" name="culy" checked={on} onChange={() => setDist(d.maCuLy)} style={sx("width:20px;height:20px;margin:0;accent-color:#0F1A36")} />
+                      <span style={sx("font-weight:900;font-size:26px;line-height:1")}>{d.tenCuLy}</span>
+                      <span style={sx("font-size:14px;color:#3A4663")}>{distNote(d)}</span>
+                      <span style={sx("font-weight:800")}>{fmtMoney(d.lePhi)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+
+          {step === 2 && (
+            <>
+              <p style={sx("margin:0 0 16px;padding:12px 16px;background:#E2EAFB;color:#123F8C;border-radius:6px;font-weight:500")}>
+                Thông tin lấy từ hồ sơ của bạn. Sửa ở đây sẽ cập nhật luôn hồ sơ khi bạn giữ chỗ.
+              </p>
+              <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px")}>
+                <Field id="ht" label="Họ tên" err={errs.hoTen}><input id="ht" autoComplete="name" value={f.hoTen} onChange={(e) => set("hoTen")(e.target.value)} style={inputStyle(!!errs.hoTen)} /></Field>
+                <Field id="ns" label="Ngày sinh" err={errs.ngaySinh}><input id="ns" type="date" value={f.ngaySinh} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set("ngaySinh")(e.target.value)} style={inputStyle(!!errs.ngaySinh)} /></Field>
+                <Field id="gt" label="Giới tính" err={errs.gioiTinh}>
+                  <select id="gt" value={f.gioiTinh} onChange={(e) => set("gioiTinh")(e.target.value)} style={inputStyle(!!errs.gioiTinh)}>
+                    <option value="">Chọn giới tính</option>
+                    <option value="FEMALE">Nữ</option>
+                    <option value="MALE">Nam</option>
+                    <option value="OTHER">Khác</option>
+                  </select>
+                </Field>
+                {f.gioiTinh === "OTHER" && (
+                  <Field id="ntd" label="Nhóm thi đấu" err={errs.nhomThiDau}>
+                    <select id="ntd" value={f.nhomThiDau} onChange={(e) => set("nhomThiDau")(e.target.value)} style={inputStyle(!!errs.nhomThiDau)}>
+                      <option value="">Chọn nhóm</option>
+                      <option value="FEMALE">Nữ</option>
+                      <option value="MALE">Nam</option>
+                    </select>
+                  </Field>
+                )}
+                <Field id="sdt" label="Số điện thoại" err={errs.sdt}><input id="sdt" type="tel" autoComplete="tel" value={f.sdt} onChange={(e) => set("sdt")(e.target.value)} style={inputStyle(!!errs.sdt)} /></Field>
+                <Field id="em" label="Email"><input id="em" type="email" value={profile.email} readOnly style={{ ...inputStyle(), background: "#F1F5F9", color: "#3A4663" }} /></Field>
+                <Field id="ao" label="Cỡ áo" err={errs.coAo}>
+                  <select id="ao" value={f.coAo} onChange={(e) => set("coAo")(e.target.value)} style={inputStyle(!!errs.coAo)}>
+                    <option value="">Chọn cỡ áo</option>
+                    {SHIRT_SIZES.map((x) => <option key={x}>{x}</option>)}
+                  </select>
+                </Field>
+                <Field id="lh" label="Người liên hệ khẩn cấp"><input id="lh" value={f.tenLHKC} onChange={(e) => set("tenLHKC")(e.target.value)} style={inputStyle()} /></Field>
+                <Field id="lhs" label="Số điện thoại khẩn cấp" err={errs.sdtLHKC}><input id="lhs" type="tel" value={f.sdtLHKC} onChange={(e) => set("sdtLHKC")(e.target.value)} style={inputStyle(!!errs.sdtLHKC)} /></Field>
+                <Field id="lhq" label="Quan hệ với bạn"><input id="lhq" value={f.quanHeLHKC} onChange={(e) => set("quanHeLHKC")(e.target.value)} placeholder="Ví dụ: anh trai" style={inputStyle()} /></Field>
+              </div>
+              {minor && (
+                <div className="fade-up" style={sx("margin-top:20px;padding:16px;background:#FCEFC9;border-radius:6px")}>
+                  <h2 style={sx("margin:0 0 4px;font-size:16px;font-weight:800;color:#7A4E00")}>Người giám hộ</h2>
+                  <p style={sx("margin:0 0 12px;color:#7A4E00;font-size:14px")}>Bạn sẽ {age} tuổi vào ngày chạy, nên cần thông tin người giám hộ.</p>
+                  <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px 16px")}>
+                    <Field id="gh" label="Họ tên" err={errs.tenGiamHo}><input id="gh" value={f.tenGiamHo} onChange={(e) => set("tenGiamHo")(e.target.value)} style={inputStyle(!!errs.tenGiamHo)} /></Field>
+                    <Field id="ghs" label="Số điện thoại" err={errs.sdtGiamHo}><input id="ghs" type="tel" value={f.sdtGiamHo} onChange={(e) => set("sdtGiamHo")(e.target.value)} style={inputStyle(!!errs.sdtGiamHo)} /></Field>
+                    <Field id="ghq" label="Quan hệ" err={errs.quanHeGiamHo}><input id="ghq" value={f.quanHeGiamHo} onChange={(e) => set("quanHeGiamHo")(e.target.value)} placeholder="Ví dụ: mẹ" style={inputStyle(!!errs.quanHeGiamHo)} /></Field>
+                  </div>
+                </div>
+              )}
+              <div style={sx("display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:16px;padding:12px 16px;background:#fff;border:1px solid #E2E8F0;border-radius:6px")}>
+                <span style={sx("font-weight:600")}>Nhóm thi đấu</span>
+                <span style={sx("font-variant-numeric:tabular-nums;font-size:14px;font-weight:700")}>
+                  {group ? group.label : age === null || !gender ? "Chưa xác định" : "Không có nhóm phù hợp"}
+                </span>
+                <span style={sx("color:#56617A")}>Hệ thống tự xếp theo ngày sinh và giới tính{age !== null ? `, bạn ${age} tuổi vào ngày chạy` : ""}.</span>
+              </div>
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <div style={sx("padding:20px;background:#fff;border:1px solid #E2E8F0;border-radius:8px;max-height:300px;overflow:auto")}>
+                <h2 style={sx("margin:0 0 8px;font-size:17px;font-weight:800;line-height:1.3")}>Điều lệ giải {race.tenGiai}</h2>
+                <ul style={sx("margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;text-wrap:pretty")}>
+                  <li>Xếp hạng chung cuộc và trao giải top đầu dùng Gun Time; xếp hạng nhóm tuổi dùng Chip Time.</li>
+                  <li>Bạn phải đến trạm trước giờ COT. Qua COT, kết quả có thể ghi là DNF.</li>
+                  <li>Không đổi BIB hoặc chip cho người khác. Vi phạm có thể bị DSQ.</li>
+                  <li>Khiếu nại kết quả được gửi đến hết {race.hanKhieuNai} giờ sau khi công bố.</li>
+                  <li>Suất được giữ 30 phút sau khi bạn đồng ý điều lệ. Quá thời gian chưa thanh toán, suất được trả lại.</li>
+                </ul>
+                {race.dieuLeUrl && (
+                  <p style={sx("margin:12px 0 0")}>
+                    <a href={race.dieuLeUrl} target="_blank" rel="noreferrer" style={sx("font-weight:700")}>Đọc điều lệ đầy đủ (phiên bản {race.phienBanDieuLe})</a>
+                  </p>
+                )}
+              </div>
+              <label style={sx("display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:12px 0;font-weight:600;cursor:pointer")}>
+                <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); setAgreeErr(false); }} style={sx("flex:none;width:24px;height:24px;accent-color:#0F1A36")} />
+                Tôi đã đọc và đồng ý với điều lệ của giải (phiên bản {race.phienBanDieuLe}).
+              </label>
+              {agreeErr && <p role="alert" style={sx("margin:0;color:#A8340A;font-weight:600")}>Bạn cần đồng ý với điều lệ để đi tiếp.</p>}
+            </>
+          )}
+
+          {step === 4 && order && (
+            <>
+              <fieldset style={sx("border:none;margin:0;padding:0")}>
+                <legend style={sx("font-weight:700;font-size:20px;padding:0;margin-bottom:8px")}>Thanh toán bằng cách nào?</legend>
+                <div style={sx("display:flex;flex-direction:column;gap:10px")}>
+                  {([
+                    ["online", "Thanh toán trực tuyến", "Qua VNPAY. Xác nhận ngay, đơn chuyển sang PAID."],
+                    ["bank", "Chuyển khoản và tải biên lai", "Đơn ở PAYMENT_PENDING cho đến khi ban tổ chức đối soát xong."],
+                  ] as const).map(([id, label, body]) => (
+                    <label key={id} style={sx(`display:flex;gap:12px;align-items:flex-start;padding:16px;background:#fff;border:2px solid ${pay === id ? "#0F1A36" : "#E2E8F0"};border-radius:8px;cursor:pointer;transition:border-color .2s`)}>
+                      <input type="radio" name="pay" checked={pay === id} onChange={() => { setPay(id); setErr(""); }} style={sx("flex:none;width:22px;height:22px;accent-color:#0F1A36;margin:2px 0 0")} />
+                      <span><span style={sx("display:block;font-weight:700")}>{label}</span><span style={sx("display:block;color:#3A4663;font-size:15px")}>{body}</span></span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {pay === "bank" && (
+                <div className="fade-up" style={sx("margin-top:16px;padding:16px 0 0;border-top:1px solid #E2E8F0")}>
+                  <dl style={sx("margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px")}>
+                    <dt style={sx("color:#56617A")}>Số tiền</dt><dd style={sx("margin:0;font-weight:700")}>{fmtMoney(order.soTienPhaiThu)}</dd>
+                    <dt style={sx("color:#56617A")}>Tài khoản nhận</dt><dd style={sx("margin:0;font-weight:600")}>{race.thongTinLienHe ? `Theo hướng dẫn của ban tổ chức: ${race.thongTinLienHe}` : "Ban tổ chức gửi thông tin tài khoản qua email."}</dd>
+                    <dt style={sx("color:#56617A")}>Nội dung</dt><dd style={sx("margin:0;font-variant-numeric:tabular-nums;font-weight:700")}>{transferNote(order, picked, f.hoTen)}</dd>
+                  </dl>
+                  <label htmlFor="receipt" style={sx("display:block;margin-top:16px;font-weight:600")}>Ảnh biên lai chuyển khoản</label>
+                  <label htmlFor="receipt" style={sx("position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:52px;margin-top:6px;padding:8px;background:#fff;border:1px dashed #8391A8;border-radius:6px;cursor:pointer")}>
+                    <span style={sx("display:inline-flex;align-items:center;min-height:36px;padding:0 14px;background:#0F1A36;color:#fff;border-radius:6px;font-weight:700")}>Chọn tệp</span>
+                    <span style={sx("color:#3A4663;font-size:14px;overflow-wrap:anywhere")}>{file ? `${file.name} (${Math.ceil(file.size / 1024)} KB)` : "Ảnh biên lai hoặc PDF, tối đa 5 MB"}</span>
+                    <input
+                      id="receipt"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={(e) => {
+                        const x = e.target.files?.[0] ?? null;
+                        setErr(x && x.size > 5 * 1024 * 1024 ? "Tệp lớn hơn 5 MB, hãy chọn tệp nhỏ hơn." : "");
+                        setFile(x && x.size <= 5 * 1024 * 1024 ? x : null);
+                      }}
+                      style={sx("position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer")}
+                    />
+                  </label>
+                  <label htmlFor="ghichu" style={{ ...labelStyle, marginTop: 14 }}>Ghi chú (không bắt buộc)</label>
+                  <input id="ghichu" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: chuyển từ tài khoản của người thân" style={inputStyle()} />
+                  <p style={sx("margin:8px 0 0;font-size:14px;color:#56617A")}>Ban tổ chức đối soát rồi mới duyệt đơn. Trạng thái sẽ báo qua email và hộp thư.</p>
+                </div>
+              )}
+            </>
+          )}
+
+          {step === 5 && order && <Done race={race} order={order} picked={picked} />}
+
+          {err && <div style={sx("margin-top:16px")}><Notice>{err}</Notice></div>}
+
+          {step < 5 && (
+            <div style={sx("display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid #E2E8F0")}>
+              <button type="button" onClick={next} disabled={busy} style={{ ...btnNext, opacity: busy ? 0.7 : 1 }}>{busy ? "Đang xử lý..." : nextLabel}</button>
+              {step > 1 && step < 4 && <button type="button" onClick={() => { setErr(""); setStep((step - 1) as Step); }} style={btnBack}>Quay lại</button>}
+              {step === 4 && <Link href="/cua-toi" style={linkOutline}>Thanh toán sau</Link>}
+            </div>
+          )}
+        </div>
+
+        <aside aria-label="Tóm tắt đơn" style={sx("flex:1 1 300px;position:sticky;top:16px;background:#fff;border-radius:6px;box-shadow:inset 0 4px 0 #FF5A1F,inset 0 0 0 1px #E2E8F0;padding:24px")}>
+          <h2 style={sx("margin:0;font-weight:800;font-size:17px;line-height:1.3")}>Đơn của bạn</h2>
+          <div style={sx("margin-top:2px;color:#3A4663")}>{race.tenGiai}</div>
+          <dl style={sx("margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:15px")}>
+            <dt style={sx("color:#56617A")}>Cự ly</dt><dd style={sx("margin:0;text-align:right;font-weight:600")}>{picked?.tenCuLy ?? ""}</dd>
+            <dt style={sx("color:#56617A")}>Ngày chạy</dt><dd style={sx("margin:0;text-align:right;font-weight:600")}>{fmtDate(race.thoiGianToChuc)}</dd>
+            <dt style={sx("color:#56617A")}>Xuất phát</dt><dd style={sx("margin:0;text-align:right;font-weight:600")}>{picked ? firstStart(picked) || "Chưa công bố" : ""}</dd>
+            {(group || order?.tenNhomTuoi) && (<><dt style={sx("color:#56617A")}>Nhóm tuổi</dt><dd style={sx("margin:0;text-align:right;font-weight:600")}>{order?.tenNhomTuoi ?? group?.label}</dd></>)}
+          </dl>
+          <div style={sx("display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;padding-top:14px;border-top:1px solid #E2E8F0")}>
+            <span style={sx("font-weight:600")}>Lệ phí</span>
+            <span style={sx("font-weight:700;font-size:18px;line-height:1.3")}>{fmtMoney(order?.soTienPhaiThu ?? picked?.lePhi)}</span>
+          </div>
+          {step === 4 && expiresAt && <HoldTimer until={expiresAt} />}
+        </aside>
+      </div>
+    </>
+  );
+}
+
+function Back({ race }: { race: RaceDetail }) {
+  return <Link href={`/giai/${race.maGiai}`} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600")}>{race.tenGiai}</Link>;
+}
+
+function Field({ id, label, err, children }: { id: string; label: string; err?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} style={labelStyle}>{label}</label>
+      {children}
+      {err && <p role="alert" style={fieldErr}>{err}</p>}
+    </div>
+  );
+}
+
+function firstStart(d: Distance) {
+  const t = d.wave.map((w) => w.scheduledStartTime).filter(Boolean).sort()[0];
+  return t ? fmtTime(t) : "";
+}
+
+function distNote(d: Distance) {
+  const start = firstStart(d);
+  return [start && `Xuất phát ${start}`, d.sucChua ? `sức chứa ${d.sucChua.toLocaleString("vi-VN")} suất` : "", d.tuoiToiThieu ? `từ ${d.tuoiToiThieu} tuổi` : ""].filter(Boolean).join(", ");
+}
+
+function transferNote(o: Registration, d: Distance | undefined, name: string) {
+  const ascii = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z]/g, "").toUpperCase().slice(-12);
+  return [o.maDangKy.replace(/-/g, "").slice(0, 8).toUpperCase(), d?.tenCuLy, ascii].filter(Boolean).join("-");
+}
+
+function HoldTimer({ until }: { until: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, new Date(until).getTime() - now);
+  const m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+  return (
+    <p role="timer" style={sx(`margin:14px 0 0;padding:10px 12px;border-radius:6px;font-size:14px;font-weight:600;background:${left ? "#FCEFC9" : "#FFE9E1"};color:${left ? "#7A4E00" : "#A8340A"}`)}>
+      {left ? <>Suất được giữ thêm <span style={sx("font-variant-numeric:tabular-nums;font-weight:800")}>{m}:{String(s).padStart(2, "0")}</span></> : "Hết thời gian giữ chỗ. Hãy đăng ký lại."}
+    </p>
+  );
+}
+
+function Done({ race, order, picked }: { race: RaceDetail; order: Registration; picked: Distance | undefined }) {
+  const [code, bg, fg, body] = orderState(order);
+  return (
+    <>
+      <div className="fade-up" style={sx("position:relative;max-width:560px;background:#fff;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden")}>
+        <div style={sx("padding:14px 28px;background:#FF5A1F;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;text-transform:uppercase")}>{race.tenGiai} · {picked?.tenCuLy}</div>
+        <div style={sx("padding:20px 28px 16px")}>
+          <div style={sx(`font-weight:800;font-size:56px;line-height:1;color:${order.soBib ? "#0F1A36" : "#8391A8"}`)}>BIB {order.soBib ?? "?"}</div>
+          <p style={sx("margin:8px 0 0;text-wrap:pretty")}>{order.soBib ? "Mang QR trong Trang của tôi đến quầy để nhận race-kit." : "Số BIB và QR sẽ hiện sau khi ban tổ chức duyệt đơn của bạn."}</p>
+        </div>
+        <div style={sx("border-top:2px dashed #CBD5E1;margin:0 16px")} />
+        <div style={sx("display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:14px 28px 18px")}>
+          <span style={sx(`font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;padding:5px 8px;background:${bg};color:${fg};border-radius:4px`)}>{code}</span>
+          <span style={sx("color:#3A4663")}>{body}</span>
+        </div>
+      </div>
+      <div style={sx("display:flex;flex-wrap:wrap;gap:10px;margin-top:12px")}>
+        <Link href="/cua-toi" style={linkOrange}>Đến trang của tôi</Link>
+        <Link href={`/giai/${race.maGiai}`} style={linkOutline}>Về trang giải</Link>
+      </div>
+    </>
+  );
+}
+
+/** Lỗi API thành câu dễ hiểu, kèm hướng xử lý. */
+function explain(e: unknown, maGiai: string): React.ReactNode {
+  if (!(e instanceof ApiError)) return errorText(e);
+  switch (e.code) {
+    case "ALREADY_REGISTERED":
+      return <>Bạn đã có đơn cho cự ly này. <Link href="/cua-toi" style={sx("font-weight:700")}>Xem trong Trang của tôi</Link>.</>;
+    case "DISTANCE_FULL":
+      return "Cự ly này vừa hết chỗ. Hãy chọn cự ly khác.";
+    case "REGISTRATION_CLOSED":
+      return "Giải chưa mở hoặc đã hết hạn đăng ký.";
+    case "RULES_VERSION_CHANGED":
+      return <>Điều lệ vừa được cập nhật. <a href={`/giai/${maGiai}/dang-ky`} style={sx("font-weight:700")}>Tải lại trang</a> để đọc phiên bản mới.</>;
+    case "HOLD_NOT_ACTIVE":
+      return "Hết thời gian giữ chỗ hoặc đơn đang chờ đối soát. Hãy đăng ký lại.";
+    case "ORDER_NOT_PAYABLE":
+      return "Đơn này không còn thanh toán được.";
+    case "CONFLICT_OF_INTEREST_PTCM":
+      return "Bạn đang là Phụ trách chuyên môn của giải này nên không thể thi đấu.";
+  }
+  if (e.status === 503) return "Thanh toán trực tuyến chưa được cấu hình trên máy chủ (VNPAY Sandbox). Hãy chọn chuyển khoản và tải biên lai.";
+  return e.message;
+}

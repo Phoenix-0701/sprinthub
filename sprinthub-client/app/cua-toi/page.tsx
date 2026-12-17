@@ -72,9 +72,9 @@ function MyPage() {
     <Shell>
       <main style={sx("max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 56px")}>
         <h1 style={sx("margin:0;text-wrap:balance;font-size:22px;font-weight:800;line-height:1.3")}>{s ? `Chào ${first}` : " "}</h1>
-        <div role="tablist" aria-label="Các mục trang cá nhân" style={sx("display:flex;gap:12px;margin-top:12px;border-bottom:1px solid #E2E8F0;overflow-x:auto;white-space:nowrap")}>
+        <div role="tablist" className="tabs" aria-label="Các mục trang cá nhân" style={sx("display:flex;gap:12px;margin-top:12px;border-bottom:1px solid #E2E8F0;overflow-x:auto;white-space:nowrap")}>
           {TABS.map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={sx(`min-height:44px;padding:0;background:none;border:none;border-bottom:3px solid ${tab === k ? "#FF5A1F" : "transparent"};color:#0F1A36;font:inherit;font-weight:${tab === k ? 700 : 500};cursor:pointer;transition:border-color .2s`)}>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={sx(`min-height:48px;padding:0;background:none;border:none;border-bottom:3px solid ${tab === k ? "#FF5A1F" : "transparent"};color:#0F1A36;font:inherit;font-weight:${tab === k ? 700 : 500};cursor:pointer;transition:border-color .2s`)}>
               {l}
             </button>
           ))}

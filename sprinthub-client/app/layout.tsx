@@ -1,12 +1,21 @@
 import type { Metadata } from "next";
-import { Be_Vietnam_Pro } from "next/font/google";
+import { Barlow, Barlow_Condensed } from "next/font/google";
 import Providers from "./providers";
 import "./globals.css";
 
-const font = Be_Vietnam_Pro({
-  variable: "--font-be-vietnam",
+// Barlow lấy cảm hứng từ chữ trên biển báo đường cao tốc: hợp với ý "đường chạy được cắm mốc".
+const body = Barlow({
+  variable: "--font-body",
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700", "800", "900"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+// Bản hẹp dùng cho tiêu đề, nút và mọi con số lớn (BIB, giờ, cột mốc).
+const display = Barlow_Condensed({
+  variable: "--font-display",
+  subsets: ["latin", "vietnamese"],
+  weight: ["600", "700", "800", "900"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -17,7 +26,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi" className={font.variable}>
+    <html lang="vi" className={`${body.variable} ${display.variable}`}>
       <body>
         <Providers>{children}</Providers>
       </body>

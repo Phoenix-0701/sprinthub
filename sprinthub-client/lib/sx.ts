@@ -35,7 +35,39 @@ export function sx(css: string): CSSProperties {
       : key.replace(/^-ms-/, "ms-").replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
     out[prop] = value;
   }
+  theme(out);
   if (cache.size > 2000) cache.clear();
   cache.set(css, out as CSSProperties);
   return out as CSSProperties;
+}
+
+/**
+ * Lớp nhận diện "Biển báo đường đua" áp lên style của thiết kế gốc, để mọi màn
+ * đổi cùng lúc mà không phải sửa từng dòng:
+ *  - góc vuông như biển báo (trừ hình tròn);
+ *  - chữ đậm 800+ (tiêu đề, nút, số lớn) dùng Barlow Condensed và to hơn một chút
+ *    vì chữ hẹp trông nhỏ hơn cùng cỡ;
+ *  - nút cam và nút navy viết hoa, giãn chữ nhẹ.
+ * Muốn bỏ một quy tắc, sửa ở đây.
+ */
+const ORANGE = /^#ff5a1f$/i;
+const NAVY = /^#0f1a36$/i;
+function theme(s: Record<string, string>) {
+  if (s.borderRadius && !s.borderRadius.includes("50%")) s.borderRadius = "0";
+  if (s.background && /^#f8fafc$/i.test(s.background)) s.background = "#FFFFFF";
+  const w = Number(s.fontWeight ?? 0);
+  if (w >= 800 && !s.fontFamily) {
+    s.fontFamily = "var(--font-display), 'Barlow Condensed', system-ui, sans-serif";
+    const px = /^(\d+(?:\.\d+)?)px$/.exec(s.fontSize ?? "");
+    if (px && Number(px[1]) >= 16) s.fontSize = `${Math.round(Number(px[1]) * 1.18)}px`;
+    else if (!s.fontSize) s.fontSize = "1.12em";
+  }
+  const bg = s.background ?? s.backgroundColor ?? "";
+  const isButton = !!(s.minHeight || s.height) && (s.cursor === "pointer" || s.textDecoration === "none" || s.display?.includes("flex"));
+  if (isButton && (ORANGE.test(bg) || (NAVY.test(bg) && /^#fff/i.test(s.color ?? ""))) && w >= 700) {
+    s.textTransform = "uppercase";
+    s.letterSpacing = "0.04em";
+    if (!s.fontFamily) s.fontFamily = "var(--font-display), 'Barlow Condensed', system-ui, sans-serif";
+    if (!s.fontSize || /^1[45]px$/.test(s.fontSize)) s.fontSize = "16px";
+  }
 }

@@ -140,8 +140,8 @@ function RankingPage() {
         {board.isError && <ErrorState error={board.error} onRetry={() => board.refetch()} />}
 
         <div style={sx(`overflow-x:auto;border-top:1px solid #CBD5E1;transition:opacity .2s;opacity:${board.isFetching && board.isPlaceholderData ? 0.55 : 1}`)}>
-          <div role="table" aria-label="Bảng xếp hạng" style={sx("min-width:880px")}>
-            <div role="row" style={sx(`${GRID};padding:12px 20px;font-size:14px;color:#56617A`)}>
+          <div role="table" aria-label="Bảng xếp hạng" className="lb-table" style={sx("min-width:880px")}>
+            <div role="row" className="lb-head" style={sx(`${GRID};padding:12px 20px;font-size:14px;color:#56617A`)}>
               <span role="columnheader">{byChip ? "Hạng nhóm tuổi" : "Hạng chung cuộc"}</span>
               <span role="columnheader">BIB</span>
               <span role="columnheader">Họ tên</span>
@@ -160,21 +160,21 @@ function RankingPage() {
               const st = STATUS_LABEL[r.ttThiDau] ?? [r.ttThiDau, "#3A4663"];
               const rank = byChip ? r.hangNhomTuoi : r.hang ?? r.hangGioiTinh;
               return (
-                <div key={`${r.soBIB}-${i}`} role="row" className="race-row" style={sx(`${GRID};align-items:center;min-height:44px;padding:6px 20px;border-top:1px solid #EEF2F7`)}>
-                  <span role="cell" style={sx("font-weight:700;font-size:16px;line-height:1.3")}>{rank ?? "–"}</span>
-                  <span role="cell" style={sx("font-weight:700")}>{r.soBIB ?? "–"}</span>
-                  <span role="cell">
+                <div key={`${r.soBIB}-${i}`} role="row" className="race-row lb-row" style={sx(`${GRID};align-items:center;min-height:44px;padding:6px 20px;border-top:1px solid #EEF2F7`)}>
+                  <span role="cell" className="lb-rank" style={sx("font-weight:700;font-size:16px;line-height:1.3")}>{rank ?? "–"}</span>
+                  <span role="cell" className="lb-bib" style={sx("font-weight:700")}>{r.soBIB ?? "–"}</span>
+                  <span role="cell" className="lb-name">
                     {r.soBIB ? (
                       <Link href={`/tra-cuu?giai=${giai}&bib=${r.soBIB}`} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600")}>{r.hoTen}</Link>
                     ) : (
                       <span style={sx("font-weight:600")}>{r.hoTen}</span>
                     )}
                   </span>
-                  <span role="cell">{r.nhomTuoi ?? "–"}</span>
-                  <span role="cell" style={sx(`font-weight:${byChip ? 500 : 700}`)}>{fmtDuration(r.gunTimeRoundedSec)}</span>
-                  <span role="cell" style={sx(`font-weight:${byChip ? 700 : 500}`)}>{fmtDuration(r.chipTimeRoundedSec)}</span>
-                  <span role="cell">{r.pace ? r.pace.replace(/\s*\/\s*km$/, "") : "–"}</span>
-                  <span role="cell" style={sx(`font-size:13px;font-weight:700;color:${st[1]}`)}>{st[0]}</span>
+                  <span role="cell" className="lb-age">{r.nhomTuoi ?? "–"}</span>
+                  <span role="cell" className="lb-gun" style={sx(`font-weight:${byChip ? 500 : 700}`)}>{fmtDuration(r.gunTimeRoundedSec)}</span>
+                  <span role="cell" className="lb-chip" style={sx(`font-weight:${byChip ? 700 : 500}`)}>{fmtDuration(r.chipTimeRoundedSec)}</span>
+                  <span role="cell" className="lb-pace">{r.pace ? r.pace.replace(/\s*\/\s*km$/, "") : "–"}</span>
+                  <span role="cell" className="lb-st" style={sx(`font-size:13px;font-weight:700;color:${st[1]}`)}>{st[0]}</span>
                 </div>
               );
             })}

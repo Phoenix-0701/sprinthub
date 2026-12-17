@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ApiError, errorText } from "@/lib/api";
 import { dateParts, fmtNumber } from "@/lib/format";
 import { lookOf, type RaceListItem, activeDistances, sortDistances, feeText } from "@/lib/races";
@@ -9,10 +10,12 @@ import SiteFooter from "./SiteFooter";
 import SiteHeader, { type NavKey } from "./SiteHeader";
 
 export function Shell({ active, hideSearch, children }: { active?: NavKey; hideSearch?: boolean; children: React.ReactNode }) {
+  // Đổi trang thì phần nội dung hiện dần; header và footer đứng yên.
+  const path = usePathname();
   return (
     <div style={sx("min-height:100vh;display:flex;flex-direction:column;background:#F8FAFC;color:#0F1A36")}>
       <SiteHeader active={active} hideSearch={hideSearch} />
-      <div style={sx("flex:1 1 auto")}>{children}</div>
+      <div key={path} className="page-in" style={sx("flex:1 1 auto")}>{children}</div>
       <SiteFooter />
     </div>
   );

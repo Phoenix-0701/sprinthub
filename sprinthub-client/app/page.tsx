@@ -19,8 +19,6 @@ const TERMS = [
   { q: "Race-kit nhận ở đâu?", a: "Tại quầy của ban tổ chức trước ngày chạy, gồm BIB và chip. Mang mã QR trong tài khoản đến để nhận." },
 ];
 
-const MONTHS = ["", "THÁNG 1", "THÁNG 2", "THÁNG 3", "THÁNG 4", "THÁNG 5", "THÁNG 6", "THÁNG 7", "THÁNG 8", "THÁNG 9", "THÁNG 10", "THÁNG 11", "THÁNG 12"];
-
 export default function HomePage() {
   const router = useRouter();
   const isOrganizer = !!useSession()?.user?.roles.includes("ORGANIZER");
@@ -54,10 +52,10 @@ export default function HomePage() {
     <Shell>
       <Course races={soon.data?.items ?? []} loading={soon.isLoading} />
 
-      <div className="page-cols" style={sx("max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 56px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:48px;align-items:start")}>
+      <div id="cac-giai" className="page-cols" style={sx("max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 56px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:48px;align-items:start")}>
         <main>
           <div style={sx("display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;border-bottom:1px solid #E2E8F0")}>
-            <div role="tablist" aria-label="Lọc theo thời điểm" style={sx("display:flex;gap:28px;overflow-x:auto;white-space:nowrap")}>
+            <div role="tablist" className="tabs" aria-label="Lọc theo thời điểm" style={sx("display:flex;gap:28px;overflow-x:auto;white-space:nowrap")}>
               {([["soon", "Sắp diễn ra"], ["live", "Đang diễn ra"], ["done", "Đã kết thúc"]] as [Tab, string][]).map(([k, label]) => {
                 const on = tab === k;
                 return (
@@ -136,7 +134,7 @@ export default function HomePage() {
           <section aria-labelledby="moi">
             <h2 id="moi" style={sx("margin:0 0 4px;font-size:17px;font-weight:800")}>Lần đầu chạy giải?</h2>
             {TERMS.map((t) => (
-              <details key={t.q} style={sx("border-top:1px solid #E2E8F0;padding:12px 0")}>
+              <details key={t.q} style={sx("border-top:1px solid #E2E8F0;padding:2px 0")}>
                 <summary style={sx("font-weight:700")}>{t.q}</summary>
                 <p className="fade-up" style={sx("margin:6px 0 0;color:#3A4663;font-size:14px;text-wrap:pretty")}>{t.a}</p>
               </details>
@@ -175,72 +173,81 @@ function HomeRow({ r }: { r: RaceListItem }) {
   );
 }
 
-/** Đường chạy của mùa giải: mỗi cột mốc là một giải đặt theo ngày. */
+/** Đường chạy của mùa giải: con đường uốn lên dốc qua đồi, mỗi lá cờ là một giải đặt theo ngày. */
+const VW = 1440;
+const VH = 300;
+/** Tâm con đường (toạ độ viewBox): đi lên từ trái sang phải, có một khúc uốn. */
+const roadY = (x: number) => {
+  const t = x / VW;
+  return 272 - 150 * t - 22 * Math.sin(t * Math.PI * 2.2);
+};
+/** Bề rộng đường: gần (trái) rộng, xa (phải) hẹp, tạo phối cảnh. */
+const roadW = (x: number) => 54 - 36 * (x / VW);
+const ROAD = (() => {
+  const xs = Array.from({ length: 61 }, (_, i) => -30 + (i * (VW + 60)) / 60);
+  const top = xs.map((x) => `${x.toFixed(1)},${(roadY(x) - roadW(x) / 2).toFixed(1)}`);
+  const bot = xs.map((x) => `${x.toFixed(1)},${(roadY(x) + roadW(x) / 2).toFixed(1)}`).reverse();
+  return { area: `M${top.join(" L")} L${bot.join(" L")} Z`, mid: `M${xs.map((x) => `${x.toFixed(1)},${roadY(x).toFixed(1)}`).join(" L")}` };
+})();
+
 function Course({ races, loading }: { races: RaceListItem[]; loading: boolean }) {
   const [now] = useState(() => Date.now());
   const dated = races.filter((r) => r.thoiGianToChuc && daysUntil(r.thoiGianToChuc, now) >= 0);
   const last = dated.length ? new Date(dated[dated.length - 1].thoiGianToChuc!).getTime() : now + 90 * 864e5;
-  const T0 = now;
-  const SPAN = Math.max(last + 14 * 864e5 - T0, 60 * 864e5);
-  const pct = (t: number) => (((t - T0) / SPAN) * 96 + 2).toFixed(2) + "%";
-  const end = dateParts(new Date(T0 + SPAN).toISOString());
-  const months: { label: string; x: string }[] = [];
-  const startP = dateParts(new Date(T0).toISOString());
-  let y = startP.year;
-  let m = startP.month + 1;
-  for (let i = 0; i < 18; i++) {
-    if (m > 12) { m = 1; y++; }
-    const t = Date.UTC(y, m - 1, 1) - 7 * 3600e3;
-    if (t > T0 + SPAN) break;
-    months.push({ label: MONTHS[m] + (m === 1 ? `, ${y}` : ""), x: pct(t) });
-    m++;
-  }
+  const SPAN = Math.max(last + 14 * 864e5 - now, 60 * 864e5);
+  const startY = dateParts(new Date(now).toISOString()).year;
+  const endY = dateParts(new Date(now + SPAN).toISOString()).year;
+  const years = startY === endY ? `${endY}` : `${startY}–${endY}`;
   return (
-    <section aria-labelledby="tuyen" style={sx("background:#0F1A36;color:#fff")}>
-      <div style={sx("max-width:1320px;margin:0 auto;padding:20px clamp(16px,3vw,48px) 0")}>
-        <div style={sx("display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 24px")}>
-          <h1 id="tuyen" style={sx("margin:0;font-size:22px;font-weight:800;line-height:1.3;letter-spacing:-.01em")}>Mùa giải đến tháng {end.month}, {end.year}</h1>
-          <p style={sx("margin:0;color:#C3CDE0;font-size:14px")}>Mỗi cột mốc là một giải, đặt theo ngày chạy. Bấm để xem giải.</p>
+    <section aria-labelledby="tuyen" className="hero" style={sx("position:relative;overflow:hidden;background:linear-gradient(180deg,#FF6A30 0%,#FF8A55 60%,#FFB08A 100%);color:#0F1A36")}>
+      <div className="hero-copy" style={sx("position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 32px")}>
+        <div>
+          <h1 id="tuyen" className="hero-title">Mùa chạy <span style={sx("color:#fff")}>{years}</span></h1>
+          <p style={sx("margin:10px 0 0;font-size:15px;font-weight:600")}>
+            {loading ? "Đang tải các giải sắp tới." : dated.length ? `${dated.length} giải sắp xuất phát. Bấm một lá cờ để xem giải.` : "Chưa có giải nào sắp xuất phát."}
+          </p>
         </div>
-        <div className="course-scroll" style={sx("margin-top:20px")}>
-          <div className="course" aria-label="Các giải sắp tới theo ngày" style={sx("position:relative;height:184px")}>
-            <div className="road-line" aria-hidden="true" style={sx("position:absolute;left:0;right:0;top:116px;height:4px;background:#2F3F6B;border-radius:2px")} />
-            {months.map((mo) => (
-              <span key={mo.label} aria-hidden="true" style={sx(`position:absolute;left:${mo.x};top:128px;padding-left:8px;border-left:1px solid #2F3F6B;white-space:nowrap;font-size:12px;font-weight:700;letter-spacing:.04em;color:#C3CDE0`)}>{mo.label}</span>
-            ))}
-            <span aria-hidden="true" style={sx("position:absolute;left:0;top:108px;width:20px;height:20px;background:#FF5A1F;border:4px solid #0F1A36;border-radius:50%;transform:translateX(-4px)")} />
-            <span style={sx("position:absolute;left:0;top:152px;font-size:12px;font-weight:800;color:#FF8A66")}>Hôm nay, {fmtDayMonth(new Date(now).toISOString())}</span>
-            {!loading && dated.length === 0 && (
-              <span style={sx("position:absolute;left:12%;top:72px;color:#C3CDE0;font-weight:600")}>Chưa có giải nào sắp diễn ra.</span>
-            )}
-            {dated.map((r, i) => {
-              const ok = regPhase(r) === "open";
-              // Giải trùng hoặc rất gần ngày giải trước: đẩy sang phải và nâng cột cao hơn.
-              let bump = 0;
-              for (let j = i - 1; j >= 0; j--) {
-                const gap = (new Date(r.thoiGianToChuc!).getTime() - new Date(dated[j].thoiGianToChuc!).getTime()) / SPAN;
-                if (gap < 0.06) bump++;
-                else break;
-              }
-              const short = r.tenGiai.replace(/\s*\d{4}$/, "").split(/\s+/).slice(0, 3).join(" ");
-              return (
-                <Link
-                  key={r.maGiai}
-                  className="post"
-                  href={`/giai/${r.maGiai}`}
-                  aria-label={`${r.tenGiai}, ${fmtDate(r.thoiGianToChuc)}${ok ? "" : ", " + lookOf(r).status}`}
-                  style={sx(`position:absolute;left:calc(${pct(new Date(r.thoiGianToChuc!).getTime())} + ${bump * 72}px);bottom:68px;width:96px;transform:translateX(-50%);text-align:center;color:#fff;text-decoration:none;animation-delay:${(0.15 + i * 0.07).toFixed(2)}s`)}
-                >
-                  <span style={sx("display:inline-block;min-width:60px;background:#fff;color:#0F1A36;border-radius:6px 6px 2px 2px;overflow:hidden")}>
-                    <span style={sx(`display:block;height:12px;background:${ok ? "#FF5A1F" : "#8391A8"}`)} />
-                    <span style={sx("display:block;padding:3px 10px 5px;font-weight:900;font-size:22px;line-height:1.1;letter-spacing:-.02em")}>{dateParts(r.thoiGianToChuc!).day}</span>
-                  </span>
-                  <span aria-hidden="true" style={sx(`display:block;width:3px;height:${bump ? 12 + (bump % 2) * 28 : i % 2 ? 40 : 12}px;margin:0 auto;background:#fff`)} />
-                  <span className="post-label" style={sx("position:absolute;left:50%;bottom:calc(100% + 6px);width:72px;transform:translateX(-50%);font-size:12px;font-weight:700;line-height:1.25;color:#fff")}>{short}</span>
-                </Link>
-              );
-            })}
-          </div>
+        <a href="#cac-giai" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 20px;background:#0F1A36;color:#fff;font-weight:700;font-size:15px;text-decoration:none")}>Xem các giải</a>
+      </div>
+      <div className="course-scroll">
+        <div className="course" aria-label="Các giải sắp tới theo ngày" style={sx("position:relative;height:250px;margin-top:-16px")}>
+          <span aria-hidden="true" style={sx("position:absolute;right:17%;top:4px;width:84px;height:84px;border-radius:50%;background:#FFE1C9")} />
+          <svg aria-hidden="true" viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="none" style={sx("position:absolute;inset:0;width:100%;height:100%;display:block")}>
+            <path d="M0 140 L160 50 L280 110 L430 20 L600 120 L760 40 L930 130 L1090 60 L1260 120 L1440 50 V300 H0Z" fill="#E8603A" opacity=".75" />
+            <path d="M0 190 L200 110 L380 175 L560 100 L760 180 L980 110 L1200 170 L1440 110 V300 H0Z" fill="#C94A2B" opacity=".85" />
+            <path d="M0 230 C240 190 420 215 640 180 C860 150 1080 150 1440 110 V300 H0Z" fill="#00A896" />
+            <path d="M0 270 C300 245 520 250 760 225 C1000 200 1200 190 1440 170 V300 H0Z" fill="#008F80" />
+            <path className="road-line" d={ROAD.area} fill="#22305A" />
+            <path d={ROAD.mid} fill="none" stroke="#fff" strokeWidth="2" strokeDasharray="12 12" vectorEffect="non-scaling-stroke" />
+          </svg>
+          {dated.map((r, i) => {
+            const open = regPhase(r) === "open";
+            let bump = 0;
+            for (let j = i - 1; j >= 0; j--) {
+              const gap = (new Date(r.thoiGianToChuc!).getTime() - new Date(dated[j].thoiGianToChuc!).getTime()) / SPAN;
+              if (gap < 0.05) bump++;
+              else break;
+            }
+            const t = (new Date(r.thoiGianToChuc!).getTime() - now) / SPAN;
+            const x = (0.05 + t * 0.9) * VW + bump * 80;
+            const y = roadY(x);
+            const pole = 14 + (bump % 2) * 48;
+            const d = dateParts(r.thoiGianToChuc!);
+            const short = r.tenGiai.replace(/\s*\d{4}$/, "").split(/\s+/).slice(0, 3).join(" ");
+            return (
+              <Link
+                key={r.maGiai}
+                className="flag"
+                href={`/giai/${r.maGiai}`}
+                aria-label={`${r.tenGiai}, ${fmtDate(r.thoiGianToChuc)}${open ? "" : ", " + lookOf(r).status}`}
+                style={{ position: "absolute", left: `${((x / VW) * 100).toFixed(2)}%`, top: `${((y / VH) * 100).toFixed(2)}%`, transform: "translate(-50%,-100%)", display: "flex", flexDirection: "column", alignItems: "center", textDecoration: "none", animationDelay: `${(0.15 + i * 0.07).toFixed(2)}s` }}
+              >
+                <span className="flag-name" style={sx("padding:1px 6px;margin-bottom:4px;background:#0F1A36;color:#fff;font-size:11px;font-weight:700;white-space:nowrap")}>{short}</span>
+                <span style={sx(`padding:1px 8px;background:${open ? "#fff" : "#FFD23F"};color:#0F1A36;border:2px solid #0F1A36;box-shadow:0 3px 0 #0F1A36;font-family:var(--font-display),'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;line-height:1.2`)}>{String(d.day).padStart(2, "0")}.{String(d.month).padStart(2, "0")}</span>
+                <span aria-hidden="true" style={{ width: 2, height: pole, background: "#0F1A36" }} />
+              </Link>
+            );
+          })}
         </div>
       </div>
     </section>

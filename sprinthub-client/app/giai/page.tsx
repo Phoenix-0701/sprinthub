@@ -86,11 +86,11 @@ function RaceListPage() {
           <button className="show-sm" type="button" aria-expanded={showF} onClick={() => setShowF(!showF)} style={sx("align-items:center;min-height:44px;padding:0 14px;background:#fff;border:1.5px solid #0F1A36;border-radius:6px;color:#0F1A36;font-weight:600;cursor:pointer")}>Bộ lọc</button>
         </div>
 
-        <div role="tablist" aria-label="Lọc theo thời điểm" style={sx("display:flex;gap:0 28px;margin-top:24px;border-bottom:1px solid #E2E8F0;overflow-x:auto;white-space:nowrap")}>
+        <div role="tablist" className="tabs" aria-label="Lọc theo thời điểm" style={sx("display:flex;gap:0 28px;margin-top:24px;border-bottom:1px solid #E2E8F0;overflow-x:auto;white-space:nowrap")}>
           {([["soon", "Sắp diễn ra"], ["live", "Đang diễn ra"], ["done", "Đã kết thúc"]] as [Tab, string][]).map(([k, label]) => {
             const on = tab === k;
             return (
-              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setTab(k)} style={sx(`min-height:44px;padding:0;background:none;border:none;border-bottom:3px solid ${on ? "#FF5A1F" : "transparent"};margin-bottom:-1px;color:#0F1A36;cursor:pointer;font-size:15px;font-weight:${on ? 700 : 500};transition:border-color .2s`)}>
+              <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setTab(k)} style={sx(`min-height:48px;padding:0;background:none;border:none;border-bottom:3px solid ${on ? "#FF5A1F" : "transparent"};margin-bottom:-1px;color:#0F1A36;cursor:pointer;font-size:15px;font-weight:${on ? 700 : 500};transition:border-color .2s`)}>
                 {label} ({lists[k].data?.total ?? 0})
               </button>
             );

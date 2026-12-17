@@ -61,11 +61,11 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
   };
 
   return (
-    <header style={sx("background:#0F1A36;color:#fff;font-size:14px;line-height:1.4;position:relative;z-index:40")}>
+    <header style={sx("background:#0F1A36;color:#fff;font-size:14px;line-height:1.4;position:relative;z-index:40;border-bottom:4px solid #FF5A1F")}>
       <div style={sx("max-width:1320px;margin:0 auto;padding:6px clamp(12px,2vw,24px);display:flex;align-items:center;gap:16px")}>
         <Link href="/" style={sx("display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#fff;text-decoration:none;flex:none")}>
           <span aria-hidden="true" style={sx("width:14px;height:22px;background:repeating-linear-gradient(-45deg,#FF5A1F 0 3px,transparent 3px 6px)")} />
-          <span style={sx("font-weight:700;font-size:17px;white-space:nowrap")}>Sprinthub</span>
+          <span style={sx("font-family:var(--font-display),sans-serif;font-style:italic;font-weight:800;font-size:24px;letter-spacing:.01em;text-transform:uppercase;white-space:nowrap;line-height:1")}>Sprinthub</span>
         </Link>
         {!hideSearch && (
           <form

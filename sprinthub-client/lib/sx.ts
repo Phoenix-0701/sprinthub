@@ -53,21 +53,27 @@ export function sx(css: string): CSSProperties {
 const ORANGE = /^#ff5a1f$/i;
 const NAVY = /^#0f1a36$/i;
 function theme(s: Record<string, string>) {
+  // "font: inherit" trộn với fontFamily/fontSize bị React cảnh báo khi đổi style; tách thành thuộc tính riêng.
+  if (s.font === "inherit") {
+    delete s.font;
+    for (const k of ["fontFamily", "fontSize", "fontStyle", "lineHeight"]) if (!s[k]) s[k] = "inherit";
+    if (!s.fontWeight) s.fontWeight = "inherit";
+  }
   if (s.borderRadius && !s.borderRadius.includes("50%")) s.borderRadius = "0";
   if (s.background && /^#f8fafc$/i.test(s.background)) s.background = "#FFFFFF";
   const w = Number(s.fontWeight ?? 0);
-  if (w >= 800 && !s.fontFamily) {
+  if (w >= 800 && (!s.fontFamily || s.fontFamily === "inherit")) {
     s.fontFamily = "var(--font-display), 'Barlow Condensed', system-ui, sans-serif";
     const px = /^(\d+(?:\.\d+)?)px$/.exec(s.fontSize ?? "");
     if (px && Number(px[1]) >= 16) s.fontSize = `${Math.round(Number(px[1]) * 1.18)}px`;
-    else if (!s.fontSize) s.fontSize = "1.12em";
+    else if (!s.fontSize || s.fontSize === "inherit") s.fontSize = "1.12em";
   }
   const bg = s.background ?? s.backgroundColor ?? "";
   const isButton = !!(s.minHeight || s.height) && (s.cursor === "pointer" || s.textDecoration === "none" || s.display?.includes("flex"));
   if (isButton && (ORANGE.test(bg) || (NAVY.test(bg) && /^#fff/i.test(s.color ?? ""))) && w >= 700) {
     s.textTransform = "uppercase";
     s.letterSpacing = "0.04em";
-    if (!s.fontFamily) s.fontFamily = "var(--font-display), 'Barlow Condensed', system-ui, sans-serif";
-    if (!s.fontSize || /^1[45]px$/.test(s.fontSize)) s.fontSize = "16px";
+    if (!s.fontFamily || s.fontFamily === "inherit") s.fontFamily = "var(--font-display), 'Barlow Condensed', system-ui, sans-serif";
+    if (!s.fontSize || s.fontSize === "inherit" || /^1[45]px$/.test(s.fontSize)) s.fontSize = "16px";
   }
 }

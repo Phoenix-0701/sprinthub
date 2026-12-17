@@ -110,9 +110,9 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 export function Notice({ tone = "error", children }: { tone?: "error" | "ok" | "info" | "warn"; children: React.ReactNode }) {
   const c = { error: ["#FFE9E1", "#A8340A"], ok: ["#D6F5F0", "#00695E"], info: ["#E2EAFB", "#123F8C"], warn: ["#FCEFC9", "#7A4E00"] }[tone];
   return (
-    <p role={tone === "error" ? "alert" : "status"} className="fade-up" style={sx(`margin:0 0 12px;padding:8px 12px;background:${c[0]};color:${c[1]};border-radius:6px;font-weight:600;text-wrap:pretty`)}>
+    <div role={tone === "error" ? "alert" : "status"} className="fade-up" style={sx(`margin:0 0 12px;padding:8px 12px;background:${c[0]};color:${c[1]};border-radius:6px;font-weight:600;text-wrap:pretty`)}>
       {children}
-    </p>
+    </div>
   );
 }
 

@@ -121,14 +121,14 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
 }
 
 /** Tải tệp cần đăng nhập (ví dụ PDF chứng nhận). `path` có thể kèm sẵn tiền tố /api/v1. */
-export async function apiBlob(path: string): Promise<Blob> {
+export async function apiBlob(path: string, method: "GET" | "POST" = "GET"): Promise<Blob> {
   const rel = path.startsWith(API_BASE) ? path.slice(API_BASE.length) : path;
   let current = session.get();
   if (current && current.expiresAt - Date.now() < 15_000) current = await refreshSession();
-  let res = await send(rel, {}, current?.accessToken);
+  let res = await send(rel, { method }, current?.accessToken);
   if (res.status === 401 && current) {
     const next = await refreshSession();
-    if (next) res = await send(rel, {}, next.accessToken);
+    if (next) res = await send(rel, { method }, next.accessToken);
   }
   if (!res.ok) await parse(res);
   return res.blob();

@@ -169,3 +169,12 @@ h1.hero-title { font-size: clamp(30px, 3.6vw, 44px) !important; font-weight: 900
   .hero .course { height: 210px !important; }
 }
 @media (prefers-reduced-motion: reduce) { .flag { animation: none; transition: none; } }
+
+/* ---- Trang quản lý (đợt 3) ---- */
+.task:hover .task-cta, .mine-row:hover .mine-link { color: #C2410C; }
+.road-done { transform-origin: left center; animation: road .9s cubic-bezier(.16, 1, .3, 1) both; }
+.course-scroll { overflow-x: auto; padding-top: 4px; }
+.course-scroll > .course { min-width: 640px; }
+.admin input:disabled, .admin select:disabled, .admin textarea:disabled { background: #EEF2F7; color: #3A4663; }
+.admin-row:hover { background: #F8FAFC; }
+@media (prefers-reduced-motion: reduce) { .road-done { animation: none; } }

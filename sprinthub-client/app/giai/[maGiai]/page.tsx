@@ -7,10 +7,14 @@ import { ErrorState, Shell } from "@/components/ui";
 import { daysUntil, fmtDate, fmtDayMonth, fmtKm, fmtLongDate, fmtMinutes, fmtMoney, fmtNumber, fmtTime } from "@/lib/format";
 import { activeDistances, feeText, regPhase, sortDistances, usePublicRace, type Distance, type RaceDetail } from "@/lib/races";
 import { sx } from "@/lib/sx";
+import { PageBand, RoadSvg, VW, makeRoad, onRoad } from "@/components/Scenery";
+
+/** Đường của trang tuyến: thoải, uốn nhẹ, đi lên về phía Finish. */
+const ROUTE_ROAD = makeRoad({ vh: 170, base: 150, rise: 50, wave: 10, near: 24, far: 14 });
 
 const h2 = sx("margin:0 0 4px;font-size:17px;font-weight:800");
 const sectionStyle = sx("border-top:1px solid #E2E8F0;padding:24px 0 8px;scroll-margin-top:16px");
-const dt = sx("font-size:13px;font-weight:600;color:#3A4663");
+const dt = sx("font-size:13px;font-weight:600;color:#0F1A36;opacity:.8");
 const dd = sx("margin:2px 0 0;font-weight:800");
 const small = sx("display:block;font-size:12px;color:#56617A");
 
@@ -19,12 +23,15 @@ export default function RacePage() {
   const race = usePublicRace(maGiai);
   return (
     <Shell active="races">
-      <main style={sx("max-width:1320px;margin:0 auto;padding:20px clamp(16px,3vw,48px) 56px")}>
-        <nav aria-label="Đường dẫn" style={sx("display:flex;gap:6px;align-items:center;min-height:32px;color:#3A4663")}>
+      <PageBand>
+        <nav aria-label="Đường dẫn" style={sx("display:flex;gap:6px;align-items:center;min-height:32px;color:#0F1A36;font-weight:600")}>
           <Link href="/giai">Giải chạy</Link>
           <span aria-hidden="true">/</span>
           <span>{race.data?.tenGiai ?? "..."}</span>
         </nav>
+        {race.data && <RaceHead r={race.data} />}
+      </PageBand>
+      <main style={sx("max-width:1320px;margin:0 auto;padding:8px clamp(16px,3vw,48px) 56px")}>
         {race.isLoading && <DetailSkeleton />}
         {race.isError && <div style={sx("margin-top:16px")}><ErrorState error={race.error} onRetry={() => race.refetch()} /></div>}
         {race.data && <Detail r={race.data} />}
@@ -69,6 +76,22 @@ const finishCot = (d: Distance) => {
   const t = [...d.tram].sort((a, b) => a.sequenceOrder - b.sequenceOrder);
   return t.length ? t[t.length - 1].gioiHanCotPhut : null;
 };
+
+/** Tên giải và bốn thông tin chính, đặt trong dải tiêu đề màu trời. */
+function RaceHead({ r }: { r: RaceDetail }) {
+  const dists = sortDistances(activeDistances(r.cuLy));
+  return (
+    <div className="fade-up">
+      <h1 id="ten-giai" style={sx("margin:4px 0 0")}>{r.tenGiai}</h1>
+      <dl style={sx("margin:16px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px 32px;padding-top:14px;border-top:2px solid #0F1A36")}>
+        <div><dt style={dt}>Ngày chạy</dt><dd style={dd}>{r.thoiGianToChuc ? fmtLongDate(r.thoiGianToChuc) : "Chưa công bố"}</dd></div>
+        <div><dt style={dt}>Địa điểm</dt><dd style={dd}>{r.diaDiem ?? "Chưa công bố"}</dd></div>
+        <div><dt style={dt}>Cự ly</dt><dd style={dd}>{dists.map((d) => d.tenCuLy).join(", ") || "Chưa có"}</dd></div>
+        <div><dt style={dt}>Tổ chức</dt><dd style={dd}>{r.donViToChuc ?? "Ban tổ chức"}</dd></div>
+      </dl>
+    </div>
+  );
+}
 
 function Detail({ r }: { r: RaceDetail }) {
   const dists = sortDistances(activeDistances(r.cuLy));
@@ -119,15 +142,6 @@ function Detail({ r }: { r: RaceDetail }) {
     <>
       <div style={sx("display:flex;flex-wrap:wrap;gap:40px 48px;align-items:flex-start;margin-top:16px")}>
         <div style={sx("flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:40px")}>
-          <section aria-labelledby="ten-giai" className="fade-up">
-            <h1 id="ten-giai" style={sx("margin:0;font-size:26px;font-weight:900;line-height:1.25;letter-spacing:-.01em")}>{r.tenGiai}</h1>
-            <dl style={sx("margin:16px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:16px 32px;padding-top:16px;border-top:1px solid #E2E8F0")}>
-              <div><dt style={dt}>Ngày chạy</dt><dd style={dd}>{r.thoiGianToChuc ? fmtLongDate(r.thoiGianToChuc) : "Chưa công bố"}</dd></div>
-              <div><dt style={dt}>Địa điểm</dt><dd style={dd}>{r.diaDiem ?? "Chưa công bố"}</dd></div>
-              <div><dt style={dt}>Cự ly</dt><dd style={dd}>{dists.map((d) => d.tenCuLy).join(", ") || "Chưa có"}</dd></div>
-              <div><dt style={dt}>Tổ chức</dt><dd style={dd}>{r.donViToChuc ?? "Ban tổ chức"}</dd></div>
-            </dl>
-          </section>
 
           <nav aria-label="Các phần của trang giải" style={sx("margin-top:-16px;overflow-x:auto")}>
             <div style={sx("display:flex;gap:28px;white-space:nowrap")}>
@@ -223,21 +237,25 @@ function Detail({ r }: { r: RaceDetail }) {
               <p style={sx("margin:12px 0 0;color:#56617A")}>Chưa có trạm nào cho cự ly này.</p>
             ) : (
               <div style={sx("overflow-x:auto")}>
-                <ol key={routeDist?.maCuLy} style={sx("list-style:none;margin:12px 0 0;padding:0;position:relative;height:150px;min-width:600px")}>
-                  <span aria-hidden="true" className="road-line" style={sx("position:absolute;left:60px;right:60px;top:58px;height:4px;background:#0F1A36;border-radius:2px")} />
-                  {cps.map((c, i) => (
-                    <li key={c.id} className="pin" style={sx(`position:absolute;left:calc(60px + (100% - 120px) * ${(Number(c.cumulativeDistanceKm) / L).toFixed(4)});top:0;transform:translateX(-50%);text-align:center;width:110px;animation-delay:${i * 0.06}s`)}>
-                      <span style={sx("display:inline-block;min-width:64px;background:#fff;border-radius:6px 6px 2px 2px;box-shadow:inset 0 0 0 1.5px #0F1A36;overflow:hidden")}>
-                        <span style={sx(`display:block;height:10px;background:${i === 0 || i === cps.length - 1 ? "#0F1A36" : "#FF5A1F"}`)} />
-                        <span style={sx("display:block;padding:2px 8px 4px;font-weight:900;font-size:16px;line-height:1.2")}>{fmtKm(c.cumulativeDistanceKm)}</span>
-                      </span>
-                      <span aria-hidden="true" style={sx("display:block;width:3px;height:6px;margin:0 auto;background:#0F1A36")} />
-                      <span style={sx("display:block;margin-top:14px;font-size:13px;line-height:1.35")}>
-                        <strong style={sx("display:block")}>{c.name ?? c.checkpointType}</strong>
-                        <span style={sx("color:#3A4663")}>{c.gioiHanCotPhut ? `COT ${fmtMinutes(c.gioiHanCotPhut)}` : c.checkpointType === "START" ? "Xuất phát" : "Không có COT"}</span>
-                      </span>
-                    </li>
-                  ))}
+                <ol key={routeDist?.maCuLy} style={sx("list-style:none;margin:12px 0 0;padding:0;position:relative;height:170px;min-width:600px")}>
+                  <svg aria-hidden="true" viewBox={`0 0 ${VW} ${ROUTE_ROAD.vh}`} preserveAspectRatio="none" style={sx("position:absolute;inset:0;width:100%;height:100%;display:block")}>
+                    <path d="M0 150 C300 128 560 140 820 118 C1080 98 1260 100 1440 86 V170 H0Z" fill="#D6F5F0" />
+                    <RoadSvg road={ROUTE_ROAD} />
+                  </svg>
+                  {cps.map((c, i) => {
+                    const x = 80 + (VW - 160) * (Number(c.cumulativeDistanceKm) / L);
+                    const end = i === 0 || i === cps.length - 1;
+                    return (
+                      <li key={c.id} className="flag" style={{ ...onRoad(ROUTE_ROAD, x), transform: "translate(-50%,-100%)", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", width: 120, animationDelay: `${i * 0.06}s` }}>
+                        <span style={sx("font-size:12px;line-height:1.3;margin-bottom:4px")}>
+                          <strong style={sx("display:block")}>{c.name ?? c.checkpointType}</strong>
+                          <span style={sx("color:#3A4663")}>{c.gioiHanCotPhut ? `COT ${fmtMinutes(c.gioiHanCotPhut)}` : c.checkpointType === "START" ? "Xuất phát" : "Không có COT"}</span>
+                        </span>
+                        <span style={sx(`padding:1px 8px;background:${end ? "#0F1A36" : "#fff"};color:${end ? "#fff" : "#0F1A36"};border:2px solid #0F1A36;box-shadow:0 3px 0 ${end ? "#FF5A1F" : "#0F1A36"};font-family:var(--font-display),'Barlow Condensed',sans-serif;font-weight:800;font-size:17px;line-height:1.2`)}>{fmtKm(c.cumulativeDistanceKm)}</span>
+                        <span aria-hidden="true" style={{ width: 2, height: 12, background: "#0F1A36" }} />
+                      </li>
+                    );
+                  })}
                 </ol>
               </div>
             )}

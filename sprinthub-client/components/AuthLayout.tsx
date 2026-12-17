@@ -8,6 +8,7 @@ import { feeText, regPhase, usePublicRaces } from "@/lib/races";
 import { sx } from "@/lib/sx";
 import SiteFooter from "./SiteFooter";
 import SiteHeader from "./SiteHeader";
+import { HeroScene, SKY } from "./Scenery";
 
 /** Bố cục hai cột của các trang tài khoản: form bên trái, cột navy bên phải. */
 export function AuthLayout({ children, aside, width = 420 }: { children: React.ReactNode; aside: React.ReactNode; width?: number }) {
@@ -18,8 +19,9 @@ export function AuthLayout({ children, aside, width = 420 }: { children: React.R
         <main style={sx("display:flex;justify-content:center;padding:clamp(32px,5vw,72px) clamp(16px,4vw,64px)")}>
           <div className="fade-up" style={sx(`width:100%;max-width:${width}px`)}>{children}</div>
         </main>
-        <aside style={sx("background:#0F1A36;color:#fff;padding:clamp(32px,5vw,64px) clamp(16px,4vw,64px)")}>
-          <div style={sx("max-width:480px")}>{aside}</div>
+        <aside style={sx(`position:relative;overflow:hidden;background:${SKY};color:#0F1A36;padding:clamp(32px,5vw,64px) clamp(16px,4vw,64px) 220px`)}>
+          <div style={sx("position:relative;z-index:1;max-width:480px")}>{aside}</div>
+          <div style={sx("position:absolute;left:0;right:0;bottom:0;height:200px")}><HeroScene /></div>
         </aside>
       </div>
       <SiteFooter />
@@ -46,10 +48,10 @@ export function UpcomingAside() {
   return (
     <>
       <h2 style={sx("margin:0;font-size:20px;font-weight:800;line-height:1.3")}>Giải sắp diễn ra</h2>
-      <p style={sx("margin:4px 0 0;color:#C3CDE0;font-size:14px")}>Mỗi cột mốc là một giải, đặt theo tỉ lệ ngày chạy.</p>
-      {soon.isSuccess && !races.length && <p style={sx("margin:16px 0 0;color:#C3CDE0")}>Chưa có giải nào sắp diễn ra.</p>}
+      <p style={sx("margin:4px 0 0;color:#3B2416;font-size:14px")}>Mỗi cột mốc là một giải, đặt theo tỉ lệ ngày chạy.</p>
+      {soon.isSuccess && !races.length && <p style={sx("margin:16px 0 0;color:#3B2416")}>Chưa có giải nào sắp diễn ra.</p>}
       <ol style={sx(`list-style:none;margin:24px 0 0;padding:0;position:relative;height:${races.length ? ys[ys.length - 1] + 52 : 0}px`)}>
-        {races.length > 0 && <span aria-hidden="true" style={sx("position:absolute;left:26px;top:10px;bottom:10px;width:4px;background:#2F3F6B;border-radius:2px")} />}
+        {races.length > 0 && <span aria-hidden="true" style={sx("position:absolute;left:26px;top:10px;bottom:10px;width:4px;background:#0F1A36")} />}
         {races.map((r, i) => (
           <li key={r.maGiai} className="fade-up" style={sx(`position:absolute;left:0;right:0;top:${ys[i]}px;display:flex;align-items:flex-start;gap:16px;animation-delay:${i * 0.07}s`)}>
             <span aria-hidden="true" style={sx("flex:none;display:inline-block;width:56px;background:#fff;color:#0F1A36;border-radius:6px 6px 2px 2px;overflow:hidden;text-align:center")}>
@@ -57,8 +59,8 @@ export function UpcomingAside() {
               <span style={sx("display:block;padding:1px 0 3px;font-weight:900;font-size:18px;line-height:1.2")}>{dateParts(r.thoiGianToChuc!).day}</span>
             </span>
             <span style={sx("min-width:0;padding-top:2px")}>
-              <Link href={`/giai/${r.maGiai}`} style={sx("display:block;color:#fff;font-weight:800;line-height:1.3;text-decoration:none")}>{r.tenGiai}</Link>
-              <span style={sx("display:block;font-size:13px;color:#C3CDE0")}>Tháng {dateParts(r.thoiGianToChuc!).month}, {r.diaDiem}</span>
+              <Link href={`/giai/${r.maGiai}`} style={sx("display:block;color:#0F1A36;font-weight:800;line-height:1.3;text-decoration:none")}>{r.tenGiai}</Link>
+              <span style={sx("display:block;font-size:13px;color:#3B2416")}>Tháng {dateParts(r.thoiGianToChuc!).month}, {r.diaDiem}</span>
             </span>
           </li>
         ))}
@@ -91,31 +93,31 @@ export function JourneyAside() {
   return (
     <>
       <h2 style={sx("margin:0;font-size:20px;font-weight:800;line-height:1.3")}>Tài khoản sẽ đồng bộ với thông tin đăng kí giải chạy</h2>
-      <p style={sx("margin:4px 0 0;color:#C3CDE0;font-size:14px")}>Một tài khoản cho mọi giải: từ lúc đăng ký đến khi tải chứng nhận.</p>
+      <p style={sx("margin:4px 0 0;color:#3B2416;font-size:14px")}>Một tài khoản cho mọi giải: từ lúc đăng ký đến khi tải chứng nhận.</p>
       <ol style={sx("list-style:none;margin:24px 0 0;padding:0;position:relative")}>
-        <span aria-hidden="true" style={sx("position:absolute;left:26px;top:10px;bottom:30px;width:4px;background:#2F3F6B;border-radius:2px")} />
+        <span aria-hidden="true" style={sx("position:absolute;left:26px;top:10px;bottom:30px;width:4px;background:#0F1A36")} />
         {JOURNEY.map((j, i) => (
           <li key={j[0]} className="fade-up" style={sx(`position:relative;display:flex;align-items:flex-start;gap:16px;padding-bottom:22px;animation-delay:${i * 0.07}s`)}>
             <span aria-hidden="true" style={sx("flex:none;display:inline-block;width:56px;background:#fff;color:#0F1A36;border-radius:6px 6px 2px 2px;overflow:hidden;text-align:center")}>
-              <span style={sx(`display:block;height:8px;background:${i === 0 ? "#FF5A1F" : "#fff"}`)} />
+              <span style={sx(`display:block;height:8px;background:${i === 0 ? "#0F1A36" : "#fff"}`)} />
               <span style={sx("display:block;padding:1px 0 3px;font-weight:900;font-size:18px;line-height:1.2")}>{i + 1}</span>
             </span>
             <span style={sx("min-width:0;padding-top:2px")}>
               <span style={sx("display:block;font-weight:800")}>{j[0]}</span>
-              <span style={sx("display:block;font-size:14px;color:#C3CDE0")}>{j[1]}</span>
+              <span style={sx("display:block;font-size:14px;color:#3B2416")}>{j[1]}</span>
             </span>
           </li>
         ))}
       </ol>
       {open.length > 0 && (
         <>
-          <h3 style={sx("margin:12px 0 0;padding-top:20px;border-top:1px solid #2F3F6B;font-size:15px;font-weight:800")}>Đang mở đăng ký</h3>
+          <h3 style={sx("margin:12px 0 0;padding-top:20px;border-top:2px solid #0F1A36;font-size:15px;font-weight:800")}>Đang mở đăng ký</h3>
           <ul style={sx("list-style:none;margin:8px 0 0;padding:0")}>
             {open.map((r) => (
-              <li key={r.maGiai} style={sx("display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #2F3F6B")}>
+              <li key={r.maGiai} style={sx("display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgba(15,26,54,.3)")}>
                 <span>
-                  <Link href={`/giai/${r.maGiai}`} style={sx("color:#fff;font-weight:700;text-decoration:none")}>{r.tenGiai}</Link>
-                  <span style={sx("display:block;font-size:13px;color:#C3CDE0")}>{fmtDayMonth(r.thoiGianToChuc)}, {r.diaDiem}</span>
+                  <Link href={`/giai/${r.maGiai}`} style={sx("color:#0F1A36;font-weight:700;text-decoration:none")}>{r.tenGiai}</Link>
+                  <span style={sx("display:block;font-size:13px;color:#3B2416")}>{fmtDayMonth(r.thoiGianToChuc)}, {r.diaDiem}</span>
                 </span>
                 <span style={sx("flex:none;font-size:14px;font-weight:700")}>{feeText(r)}</span>
               </li>

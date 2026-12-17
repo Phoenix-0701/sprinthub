@@ -8,6 +8,7 @@ import { fmtDayMonth, fmtDuration, fmtTime } from "@/lib/format";
 import { activeDistances, sortDistances, usePublicRace, usePublicRaces } from "@/lib/races";
 import { STATUS_LABEL, useBoard, useVersions } from "@/lib/results";
 import { sx } from "@/lib/sx";
+import { PageBand } from "@/components/Scenery";
 
 export default function Page() {
   return (
@@ -74,21 +75,23 @@ function RankingPage() {
 
   return (
     <Shell active="ranking">
-      <main style={sx("max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 56px")}>
-        <nav aria-label="Đường dẫn" style={sx("display:flex;gap:6px;align-items:center;min-height:32px;color:#3A4663")}>
+      <PageBand>
+        <nav aria-label="Đường dẫn" style={sx("display:flex;gap:6px;align-items:center;min-height:32px;color:#0F1A36;font-weight:600")}>
           <Link href="/giai">Giải chạy</Link>
           {race.data && (<><span aria-hidden="true">/</span><Link href={`/giai/${race.data.maGiai}`}>{race.data.tenGiai}</Link></>)}
         </nav>
         <div style={sx("display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px")}>
-          <h1 style={sx("margin:4px 0 0;text-wrap:balance;font-size:22px;font-weight:800;line-height:1.3")}>Bảng xếp hạng</h1>
+          <h1 style={sx("margin:4px 0 0")}>Bảng xếp hạng</h1>
           <div style={sx("flex:0 1 360px")}>
             <label htmlFor="giai" className="sr-only">Giải chạy</label>
-            <select id="giai" value={giai} onChange={(e) => { setGiai(e.target.value); setCuly(""); setAge(""); setVersion(undefined); resetPage(); }} style={sx("width:100%;height:44px;padding:0 10px;background:#fff;border:1px solid #8391A8;border-radius:6px")}>
+            <select id="giai" value={giai} onChange={(e) => { setGiai(e.target.value); setCuly(""); setAge(""); setVersion(undefined); resetPage(); }} style={sx("width:100%;height:48px;padding:0 10px;background:#fff;border:2px solid #0F1A36;border-radius:6px")}>
               {!races.length && <option value="">{done.isLoading ? "Đang tải..." : "Chưa có giải nào"}</option>}
               {races.map((r) => <option key={r.maGiai} value={r.maGiai}>{r.tenGiai}</option>)}
             </select>
           </div>
         </div>
+      </PageBand>
+      <main style={sx("max-width:1320px;margin:0 auto;padding:8px clamp(16px,3vw,48px) 56px")}>
 
         {dist && (
           <div className="fade-up" style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:16px")}>

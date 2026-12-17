@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { Shell } from "./ui";
 import { useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
+import { PageBand } from "./Scenery";
 
 /** Trang tạm cho các màn sẽ dựng ở đợt sau, để đăng nhập xong không gặp trang 404. */
 export default function Upcoming({ title, phase, needLogin = true }: { title: string; phase: string; needLogin?: boolean }) {
@@ -16,8 +17,10 @@ export default function Upcoming({ title, phase, needLogin = true }: { title: st
   }, [s, needLogin, router]);
   return (
     <Shell>
-      <main style={sx("max-width:760px;margin:0 auto;padding:64px clamp(16px,3vw,48px)")}>
-        <h1 style={sx("margin:0;font-size:26px;font-weight:900")}>{title}</h1>
+      <PageBand inner="max-width:760px">
+        <h1 style={sx("margin:0")}>{title}</h1>
+      </PageBand>
+      <main style={sx("max-width:760px;margin:0 auto;padding:24px clamp(16px,3vw,48px) 64px")}>
         {s?.user && <p style={sx("margin:6px 0 0;color:#3A4663")}>Xin chào {s.user.hoTen}. Vai trò: {s.user.roles.join(", ") || "chưa có"}.</p>}
         <p style={sx("margin:16px 0 24px;color:#3A4663;text-wrap:pretty")}>Màn hình này sẽ được dựng ở {phase} theo bản thiết kế.</p>
         <Link href="/" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 20px;background:#0F1A36;color:#fff;font-weight:700;text-decoration:none;border-radius:6px")}>Về trang chủ</Link>

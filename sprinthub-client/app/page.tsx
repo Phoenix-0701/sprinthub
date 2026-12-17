@@ -11,6 +11,7 @@ import {
 } from "@/lib/races";
 import { useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
+import { HERO_ROAD, HeroScene, SKY, VW, onRoad } from "@/components/Scenery";
 
 const TERMS = [
   { q: "BIB là gì?", a: "Số áo của bạn trong giải. Dán trước ngực, không đổi cho người khác." },
@@ -174,22 +175,6 @@ function HomeRow({ r }: { r: RaceListItem }) {
 }
 
 /** Đường chạy của mùa giải: con đường uốn lên dốc qua đồi, mỗi lá cờ là một giải đặt theo ngày. */
-const VW = 1440;
-const VH = 300;
-/** Tâm con đường (toạ độ viewBox): đi lên từ trái sang phải, có một khúc uốn. */
-const roadY = (x: number) => {
-  const t = x / VW;
-  return 272 - 150 * t - 22 * Math.sin(t * Math.PI * 2.2);
-};
-/** Bề rộng đường: gần (trái) rộng, xa (phải) hẹp, tạo phối cảnh. */
-const roadW = (x: number) => 54 - 36 * (x / VW);
-const ROAD = (() => {
-  const xs = Array.from({ length: 61 }, (_, i) => -30 + (i * (VW + 60)) / 60);
-  const top = xs.map((x) => `${x.toFixed(1)},${(roadY(x) - roadW(x) / 2).toFixed(1)}`);
-  const bot = xs.map((x) => `${x.toFixed(1)},${(roadY(x) + roadW(x) / 2).toFixed(1)}`).reverse();
-  return { area: `M${top.join(" L")} L${bot.join(" L")} Z`, mid: `M${xs.map((x) => `${x.toFixed(1)},${roadY(x).toFixed(1)}`).join(" L")}` };
-})();
-
 function Course({ races, loading }: { races: RaceListItem[]; loading: boolean }) {
   const [now] = useState(() => Date.now());
   const dated = races.filter((r) => r.thoiGianToChuc && daysUntil(r.thoiGianToChuc, now) >= 0);
@@ -199,7 +184,7 @@ function Course({ races, loading }: { races: RaceListItem[]; loading: boolean })
   const endY = dateParts(new Date(now + SPAN).toISOString()).year;
   const years = startY === endY ? `${endY}` : `${startY}–${endY}`;
   return (
-    <section aria-labelledby="tuyen" className="hero" style={sx("position:relative;overflow:hidden;background:linear-gradient(180deg,#FF6A30 0%,#FF8A55 60%,#FFB08A 100%);color:#0F1A36")}>
+    <section aria-labelledby="tuyen" className="hero" style={sx(`position:relative;overflow:hidden;background:${SKY};color:#0F1A36`)}>
       <div className="hero-copy" style={sx("position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 32px")}>
         <div>
           <h1 id="tuyen" className="hero-title">Mùa chạy <span style={sx("color:#fff")}>{years}</span></h1>
@@ -212,14 +197,7 @@ function Course({ races, loading }: { races: RaceListItem[]; loading: boolean })
       <div className="course-scroll">
         <div className="course" aria-label="Các giải sắp tới theo ngày" style={sx("position:relative;height:250px;margin-top:-16px")}>
           <span aria-hidden="true" style={sx("position:absolute;right:17%;top:4px;width:84px;height:84px;border-radius:50%;background:#FFE1C9")} />
-          <svg aria-hidden="true" viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="none" style={sx("position:absolute;inset:0;width:100%;height:100%;display:block")}>
-            <path d="M0 140 L160 50 L280 110 L430 20 L600 120 L760 40 L930 130 L1090 60 L1260 120 L1440 50 V300 H0Z" fill="#E8603A" opacity=".75" />
-            <path d="M0 190 L200 110 L380 175 L560 100 L760 180 L980 110 L1200 170 L1440 110 V300 H0Z" fill="#C94A2B" opacity=".85" />
-            <path d="M0 230 C240 190 420 215 640 180 C860 150 1080 150 1440 110 V300 H0Z" fill="#00A896" />
-            <path d="M0 270 C300 245 520 250 760 225 C1000 200 1200 190 1440 170 V300 H0Z" fill="#008F80" />
-            <path className="road-line" d={ROAD.area} fill="#22305A" />
-            <path d={ROAD.mid} fill="none" stroke="#fff" strokeWidth="2" strokeDasharray="12 12" vectorEffect="non-scaling-stroke" />
-          </svg>
+          <HeroScene />
           {dated.map((r, i) => {
             const open = regPhase(r) === "open";
             let bump = 0;
@@ -230,7 +208,6 @@ function Course({ races, loading }: { races: RaceListItem[]; loading: boolean })
             }
             const t = (new Date(r.thoiGianToChuc!).getTime() - now) / SPAN;
             const x = (0.05 + t * 0.9) * VW + bump * 80;
-            const y = roadY(x);
             const pole = 14 + (bump % 2) * 48;
             const d = dateParts(r.thoiGianToChuc!);
             const short = r.tenGiai.replace(/\s*\d{4}$/, "").split(/\s+/).slice(0, 3).join(" ");
@@ -240,7 +217,7 @@ function Course({ races, loading }: { races: RaceListItem[]; loading: boolean })
                 className="flag"
                 href={`/giai/${r.maGiai}`}
                 aria-label={`${r.tenGiai}, ${fmtDate(r.thoiGianToChuc)}${open ? "" : ", " + lookOf(r).status}`}
-                style={{ position: "absolute", left: `${((x / VW) * 100).toFixed(2)}%`, top: `${((y / VH) * 100).toFixed(2)}%`, transform: "translate(-50%,-100%)", display: "flex", flexDirection: "column", alignItems: "center", textDecoration: "none", animationDelay: `${(0.15 + i * 0.07).toFixed(2)}s` }}
+                style={{ ...onRoad(HERO_ROAD, x), transform: "translate(-50%,-100%)", display: "flex", flexDirection: "column", alignItems: "center", textDecoration: "none", animationDelay: `${(0.15 + i * 0.07).toFixed(2)}s` }}
               >
                 <span className="flag-name" style={sx("padding:1px 6px;margin-bottom:4px;background:#0F1A36;color:#fff;font-size:11px;font-weight:700;white-space:nowrap")}>{short}</span>
                 <span style={sx(`padding:1px 8px;background:${open ? "#fff" : "#FFD23F"};color:#0F1A36;border:2px solid #0F1A36;box-shadow:0 3px 0 #0F1A36;font-family:var(--font-display),'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;line-height:1.2`)}>{String(d.day).padStart(2, "0")}.{String(d.month).padStart(2, "0")}</span>

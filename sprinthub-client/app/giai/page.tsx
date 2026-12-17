@@ -6,6 +6,7 @@ import { ErrorState, RaceRow, RowSkeleton, Shell } from "@/components/ui";
 import { dateParts } from "@/lib/format";
 import { activeDistances, lookOf, minFee, provinceOf, sortDistances, usePublicRaces, type Tab } from "@/lib/races";
 import { sx } from "@/lib/sx";
+import { PageBand } from "@/components/Scenery";
 
 export default function Page() {
   return (
@@ -69,22 +70,24 @@ function RaceListPage() {
 
   return (
     <Shell active="races" hideSearch>
-      <main style={sx("max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 56px")}>
+      <PageBand>
         <div style={sx("display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center")}>
-          <h1 style={sx("margin:0;font-size:22px;font-weight:800;line-height:1.3;flex:none")}>Giải chạy</h1>
+          <h1 style={sx("margin:0;flex:none")}>Giải chạy</h1>
           <div style={sx("flex:1 1 240px")}>
             <label htmlFor="q" className="sr-only">Tìm giải chạy</label>
-            <input id="q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên giải hoặc địa điểm" style={sx("width:100%;height:48px;padding:0 14px;background:#fff;border:1.5px solid #0F1A36;border-radius:6px")} />
+            <input id="q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên giải hoặc địa điểm" style={sx("width:100%;height:48px;padding:0 14px;background:#fff;border:2px solid #0F1A36;border-radius:6px")} />
           </div>
           <div style={sx("display:flex;align-items:center;gap:6px")}>
-            <label htmlFor="sx" style={sx("font-weight:600;white-space:nowrap")}>Sắp xếp</label>
-            <select id="sx" value={sort} onChange={(e) => setSort(e.target.value)} style={sx("height:44px;padding:0 8px;background:#fff;border:1px solid #8391A8;border-radius:6px")}>
+            <label htmlFor="sx" style={sx("font-weight:700;white-space:nowrap")}>Sắp xếp</label>
+            <select id="sx" value={sort} onChange={(e) => setSort(e.target.value)} style={sx("height:48px;padding:0 8px;background:#fff;border:2px solid #0F1A36;border-radius:6px")}>
               <option value="date">Ngày gần nhất</option>
               <option value="fee">Lệ phí thấp nhất</option>
             </select>
           </div>
           <button className="show-sm" type="button" aria-expanded={showF} onClick={() => setShowF(!showF)} style={sx("align-items:center;min-height:44px;padding:0 14px;background:#fff;border:1.5px solid #0F1A36;border-radius:6px;color:#0F1A36;font-weight:600;cursor:pointer")}>Bộ lọc</button>
         </div>
+      </PageBand>
+      <main style={sx("max-width:1320px;margin:0 auto;padding:8px clamp(16px,3vw,48px) 56px")}>
 
         <div role="tablist" className="tabs" aria-label="Lọc theo thời điểm" style={sx("display:flex;gap:0 28px;margin-top:24px;border-bottom:1px solid #E2E8F0;overflow-x:auto;white-space:nowrap")}>
           {([["soon", "Sắp diễn ra"], ["live", "Đang diễn ra"], ["done", "Đã kết thúc"]] as [Tab, string][]).map(([k, label]) => {

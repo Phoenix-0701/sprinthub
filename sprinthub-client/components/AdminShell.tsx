@@ -11,6 +11,7 @@ import type { RaceDetail } from "@/lib/races";
 import { useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
 import NotifBell from "./NotifBell";
+import RefreshAssignments from "./RefreshAssignments";
 
 /** Mục menu của khu quản lý: [khóa, nhãn, đường dẫn con, đã dựng chưa]. */
 type Item = [string, string, string];
@@ -160,7 +161,8 @@ function NoAccess() {
   return (
     <main style={sx("max-width:560px;margin:0 auto;padding:80px 24px;text-align:center")}>
       <h1 style={sx("margin:0;font-size:26px;font-weight:800")}>Bạn chưa có quyền Ban tổ chức</h1>
-      <p style={sx("margin:8px 0 20px;color:#3A4663")}>Khu quản lý dành cho Organizer và Phụ trách chuyên môn được phân công. Nếu bạn vừa nhận lời mời, hãy đăng nhập lại để cập nhật quyền.</p>
+      <p style={sx("margin:8px 0 20px;color:#3A4663")}>Khu quản lý dành cho Organizer và Phụ trách chuyên môn được phân công. Nếu bạn vừa nhận lời mời, bấm Cập nhật phân công.</p>
+      <div style={sx("margin-bottom:16px")}><RefreshAssignments /></div>
       <Link href="/" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 20px;background:#0F1A36;color:#fff;font-weight:700;text-decoration:none")}>Về trang chủ</Link>
     </main>
   );

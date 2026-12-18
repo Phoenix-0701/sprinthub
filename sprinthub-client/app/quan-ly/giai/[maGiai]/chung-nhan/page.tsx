@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import AdminShell, { H1, H2, btnL, btnN, btnO, lbl, tag } from "@/components/AdminShell";
 import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
 import { api, apiBlob, errorText, saveBlob } from "@/lib/api";
-import { useAccess, useOpsRace } from "@/lib/ops";
+import { stamp, useAccess, useOpsRace } from "@/lib/ops";
 import type { Distance } from "@/lib/races";
 import { mx, sx } from "@/lib/sx";
 
@@ -93,11 +93,33 @@ function Editor({ maGiai, name, dists }: { maGiai: string; name: string; dists: 
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ key: Key; dx: number; dy: number } | null>(null);
 
+  const [loaded, setLoaded] = useState("");
   useEffect(() => {
+    // API-98/99: mở lại mẫu đã lưu; chưa có mẫu thì dùng bố cục và nền mặc định.
     let alive = true;
-    defaultBackground().then((b) => alive && setBackground(b));
+    (async () => {
+      try {
+        const t = await api<{ layout: { fields: { key: Key; x: number; y: number; fontSize?: number }[] } | null; updatedAt: string | null }>(`/organizer/races/${maGiai}/certificate-template`);
+        if (t.layout?.fields?.length) {
+          const img = await apiBlob(`/organizer/races/${maGiai}/certificate-template/background`);
+          if (!alive) return;
+          setFields(DEFAULT.map((d) => {
+            const f = t.layout!.fields.find((x) => x.key === d.key);
+            return f ? { ...d, x: f.x, y: f.y, fontSize: f.fontSize ?? d.fontSize, on: true } : { ...d, on: !OPTIONAL.includes(d.key) };
+          }));
+          setBackground(img);
+          setSaved(true);
+          setLoaded(t.updatedAt ?? "");
+          return;
+        }
+      } catch {
+        /* chưa có mẫu hoặc lỗi mạng: dùng mặc định */
+      }
+      const b = await defaultBackground();
+      if (alive) setBackground(b);
+    })();
     return () => { alive = false; };
-  }, []);
+  }, [maGiai]);
   useEffect(() => () => { if (bgUrl) URL.revokeObjectURL(bgUrl); }, [bgUrl]);
   function setBackground(b: Blob) {
     setBg(b);
@@ -221,6 +243,7 @@ function Editor({ maGiai, name, dists }: { maGiai: string; name: string; dists: 
           <button type="button" style={btnL} disabled={!!busy} onClick={preview}>{busy === "preview" ? "Đang tạo…" : "Xem trước PDF"}</button>
           <button type="button" style={btnL} onClick={() => setFields(DEFAULT)}>Bố cục mặc định</button>
         </div>
+        {loaded && <p style={sx("margin:8px 0 0;font-size:13px;color:#00695E;font-weight:600")}>Đang mở mẫu đã lưu lúc {stamp(loaded)}.</p>}
         {!saved && <p style={sx("margin:8px 0 0;font-size:13px;color:#56617A")}>Xem trước PDF dùng mẫu đã lưu gần nhất trên máy chủ.</p>}
         {err && <div style={sx("margin-top:10px")}><Notice>{err}</Notice></div>}
         {ok && <div style={sx("margin-top:10px")}><Notice tone="ok">{ok}</Notice></div>}

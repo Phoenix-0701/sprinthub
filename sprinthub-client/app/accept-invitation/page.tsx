@@ -5,7 +5,7 @@ import { useState } from "react";
 import { AuthLayout, UpcomingAside } from "@/components/AuthLayout";
 import { Notice, btnPrimary } from "@/components/ui";
 import { errorText } from "@/lib/api";
-import { acceptInvitation, useHashToken } from "@/lib/auth";
+import { acceptInvitation, refreshAssignments, useHashToken } from "@/lib/auth";
 import { useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
 
@@ -13,7 +13,7 @@ import { sx } from "@/lib/sx";
 export default function AcceptInvitationPage() {
   const s = useSession();
   const [err, setErr] = useState("");
-  const [done, setDone] = useState<null | { chucDanh: string; message: string }>(null);
+  const [done, setDone] = useState<null | { chucDanh: string; message: string; maGiai: string }>(null);
   const [busy, setBusy] = useState(false);
   const hash = useHashToken();
   const token = hash ?? "";
@@ -23,6 +23,7 @@ export default function AcceptInvitationPage() {
     setBusy(true);
     try {
       const r = await acceptInvitation(token);
+      await refreshAssignments().catch(() => undefined);
       setDone(r);
     } catch (x) {
       setErr(errorText(x));
@@ -37,8 +38,8 @@ export default function AcceptInvitationPage() {
       {done ? (
         <>
           <p style={sx("margin:4px 0 20px;color:#3A4663")}>{done.message || "Bạn đã nhận lời mời."} Vai trò: {done.chucDanh === "PTCM" ? "Phụ trách chuyên môn" : "Staff"}.</p>
-          <p style={sx("margin:0 0 16px;color:#3A4663")}>Hãy đăng nhập lại để hệ thống cập nhật quyền mới.</p>
-          <Link href="/dang-nhap" style={sx("display:inline-flex;align-items:center;min-height:48px;padding:0 28px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;border-radius:6px")}>Đăng nhập lại</Link>
+          <p style={sx("margin:0 0 16px;color:#3A4663")}>Quyền mới đã được cập nhật vào phiên đăng nhập của bạn.</p>
+          <Link href={done.chucDanh === "PTCM" ? `/quan-ly/giai/${done.maGiai}` : "/staff"} style={sx("display:inline-flex;align-items:center;min-height:48px;padding:0 28px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;text-transform:uppercase;font-family:'Barlow Condensed',system-ui,sans-serif")}>{done.chucDanh === "PTCM" ? "Vào khu quản lý giải" : "Vào màn nhân viên"}</Link>
         </>
       ) : (
         <>

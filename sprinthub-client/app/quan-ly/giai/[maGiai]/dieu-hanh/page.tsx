@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import AdminShell, { H1, H2, area, btnD, btnL, btnN, btnO, inp, lbl, tag } from "@/components/AdminShell";
 import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
@@ -299,14 +299,15 @@ function Stations({ maGiai, d, org, now }: { maGiai: string; d: DashDistance; or
           </tr>
         </thead>
         <tbody>
-          {d.tram.map((t) => <StationRow key={t.maTram} maGiai={maGiai} t={t} org={org} now={now} open={open === t.maTram} toggle={() => setOpen(open === t.maTram ? null : t.maTram)} />)}
+          {d.tram.map((t) => <StationRow key={t.maTram} maGiai={maGiai} t={t} org={org} now={now} open={open?.startsWith(t.maTram + ":") ? (open.split(":")[1] as Panel) : null} toggle={(k) => setOpen(open === `${t.maTram}:${k}` ? null : `${t.maTram}:${k}`)} />)}
         </tbody>
       </table>
     </div>
   );
 }
 
-function StationRow({ maGiai, t, org, now, open, toggle }: { maGiai: string; t: Station; org: boolean; now: number; open: boolean; toggle: () => void }) {
+type Panel = "import" | "key";
+function StationRow({ maGiai, t, org, now, open, toggle }: { maGiai: string; t: Station; org: boolean; now: number; open: Panel | null; toggle: (k: Panel) => void }) {
   const r = t.dauDoc[0];
   const alive = r && new Date(r.heartbeatExpiresAt).getTime() > now;
   const state: [string, string, string] = !r ? ["CHƯA KẾT NỐI", "#FFE9E1", "#A8340A"] : !alive ? ["MẤT NHỊP TIM", "#FFE9E1", "#A8340A"] : t.isReady ? ["SẴN SÀNG", "#D6F5F0", "#00695E"] : ["CHƯA SẴN SÀNG", "#FCEFC9", "#7A4E00"];
@@ -327,18 +328,81 @@ function StationRow({ maGiai, t, org, now, open, toggle }: { maGiai: string; t: 
         </td>
         {org && (
           <td style={sx("padding:6px 8px;text-align:right")}>
-            <button type="button" aria-expanded={open} onClick={toggle} style={{ ...btnL, minHeight: 40, padding: "0 12px", fontSize: 14 }}>Nhập tệp dự phòng</button>
+            <span style={sx("display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:flex-end")}>
+              <button type="button" aria-expanded={open === "key"} onClick={() => toggle("key")} style={{ ...btnL, minHeight: 40, padding: "0 12px", fontSize: 14 }}>Khóa trạm</button>
+              <button type="button" aria-expanded={open === "import"} onClick={() => toggle("import")} style={{ ...btnL, minHeight: 40, padding: "0 12px", fontSize: 14 }}>Nhập tệp dự phòng</button>
+            </span>
           </td>
         )}
       </tr>
       {open && (
         <tr>
           <td colSpan={5} style={sx("padding:0 8px 14px")}>
-            <ImportForm maGiai={maGiai} t={t} />
+            {open === "import" ? <ImportForm maGiai={maGiai} t={t} /> : <StationKey maGiai={maGiai} t={t} />}
           </td>
         </tr>
       )}
     </>
+  );
+}
+
+type KeyState = { coKhoa: boolean; daThuHoi: boolean; capNhatLuc: string | null; maBridge: string | null };
+
+/** API-92/93/94: cấp, thay, thu hồi khóa X-Station-Api-Key của hộp đọc RFID. */
+function StationKey({ maGiai, t }: { maGiai: string; t: Station }) {
+  const b = useBusy(maGiai);
+  const st = useQuery({
+    queryKey: ["station-key", t.maTram],
+    queryFn: ({ signal }) => api<KeyState>(`/organizer/stations/${t.maTram}/credential`, { signal }),
+  });
+  const [why, setWhy] = useState("");
+  const [key, setKey] = useState("");
+  const [copied, setCopied] = useState(false);
+  const active = st.data?.coKhoa;
+  async function issue() {
+    if (active && !why.trim()) return b.setErr("Trạm đang có khóa. Ghi lý do để thay khóa.");
+    setKey("");
+    setCopied(false);
+    await b.run(async () => {
+      const r = await api<{ khoaTram: string; thayKhoaCu: boolean }>(`/organizer/stations/${t.maTram}/credential`, { method: "POST", body: why.trim() ? { lyDo: why.trim() } : {} });
+      setKey(r.khoaTram);
+      setWhy("");
+      st.refetch();
+      return r;
+    }, (r) => ((r as { thayKhoaCu: boolean }).thayKhoaCu ? "Đã thay khóa. Khóa cũ hết hiệu lực ngay." : "Đã cấp khóa cho trạm."));
+  }
+  async function revoke() {
+    if (!why.trim()) return b.setErr("Ghi lý do thu hồi khóa.");
+    setKey("");
+    await b.run(async () => {
+      await api(`/organizer/stations/${t.maTram}/credential`, { method: "DELETE", body: { lyDo: why.trim() } });
+      setWhy("");
+      st.refetch();
+    }, "Đã thu hồi khóa. Hộp đọc của trạm sẽ không gửi được dữ liệu.");
+  }
+  return (
+    <div style={sx("padding:12px;background:#F4F6FA;display:grid;gap:10px")}>
+      {st.isPending ? <RowSkeleton n={1} /> : st.isError ? <ErrorState error={st.error} onRetry={() => st.refetch()} /> : (
+        <p style={sx("margin:0;font-size:14px;color:#3A4663")}>
+          {active ? <><strong>Đang có khóa.</strong> Cập nhật lần cuối {st.data.capNhatLuc ? clock(st.data.capNhatLuc) : "–"}.</> : st.data.daThuHoi ? <strong>Khóa đã bị thu hồi.</strong> : <strong>Trạm chưa có khóa.</strong>}
+          {" "}Hộp đọc gửi khóa này trong header X-Station-Api-Key. Khóa chỉ hiện một lần khi cấp.
+        </p>
+      )}
+      <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
+        <div style={sx("flex:1 1 240px")}><label htmlFor={`kw-${t.maTram}`} style={lbl}>Lý do {active ? "(bắt buộc khi thay hoặc thu hồi)" : ""}</label><input id={`kw-${t.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Đổi hộp đọc dự phòng" style={inp()} /></div>
+        <button type="button" disabled={b.busy || st.isPending} onClick={issue} style={btnN}>{active ? "Thay khóa" : "Cấp khóa"}</button>
+        {active && <button type="button" disabled={b.busy} onClick={revoke} style={btnD}>Thu hồi</button>}
+      </div>
+      {key && (
+        <div role="status" style={sx("padding:12px;background:#fff;border:2px solid #0F1A36")}>
+          <div style={sx("font-weight:700;margin-bottom:6px")}>Khóa mới, chép ngay vào cấu hình bridge của trạm. Đóng bảng này là không xem lại được.</div>
+          <code style={sx("display:block;word-break:break-all;font-size:15px;padding:8px;background:#F4F6FA")}>{key}</code>
+          <button type="button" onClick={() => navigator.clipboard?.writeText(key).then(() => setCopied(true))} style={{ ...btnL, marginTop: 8, minHeight: 40 }}>{copied ? "Đã chép" : "Chép khóa"}</button>
+        </div>
+      )}
+      {b.err && <Notice>{b.err}</Notice>}
+      {b.ok && <p role="status" style={sx("margin:0;color:#00695E;font-weight:700")}>{b.ok}</p>}
+    </div>
   );
 }
 

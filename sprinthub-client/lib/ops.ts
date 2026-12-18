@@ -86,7 +86,7 @@ export function useBoards(maCuLy: string | undefined) {
 
 export type Passage = { checkpointId: string; selectedRawReadId: string | null; timestamp: string; cutoffSeconds: number | null; validForProgress?: boolean };
 export type Anomaly = {
-  maKQ_VDV: string; maDangKy: string; soBIB: string | null; ttThiDau: "STARTED" | "NEEDS_VERIFICATION" | "PROPOSED_DNS" | "PROPOSED_DNF";
+  maKQ_VDV: string; maDangKy: string; soBIB: string | null; hoTen?: string | null; ttThiDau: "STARTED" | "NEEDS_VERIFICATION" | "PROPOSED_DNS" | "PROPOSED_DNF";
   timingEvidence: { chipId?: string | null; flags?: string[]; passages?: Passage[]; isManualDecisionLocked?: boolean; manualReason?: string };
 };
 
@@ -220,7 +220,11 @@ export function useRun(keys: string[][]) {
 
 export const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
-export type DisputeItem = { maKhieuNai: string; ttXuLy: DisputeState; loaiKhieuNai: string; createdAt: string };
+export type DisputeItem = {
+  maKhieuNai: string; ttXuLy: DisputeState; loaiKhieuNai: string; createdAt: string;
+  maDangKy?: string | null; maCuLy?: string | null; soBIB?: string | null; hoTen?: string | null; hanBoSung?: string | null;
+};
+export type StationMark = { maTram: string; tenTram: string | null; loaiTram: string; thuTu: number; thoiDiem: string | null };
 export type DisputeDetail = DisputeItem & {
   moTa: string | null; lyDoQuyetDinh: string | null; hanBoSung: string | null;
   phienBanKhieuNai: number; phienBanHienHanh: number | null; phienBanDaDoiChieu: number | null;
@@ -228,6 +232,10 @@ export type DisputeDetail = DisputeItem & {
   lichSu: { id?: string; createdAt: string; action: string; reason?: string | null }[];
   tepMinhChungs: { tenTep: string | null; uploadedAt: string; signedUrl: string | null }[];
   maKQ_VDV?: string; maPTCM?: string | null;
+  maDangKy?: string; maCuLy?: string; soBIB?: string | null; hoTen?: string | null;
+  ketQuaHienHanh?: { ttThiDau: string; chipTimeSeconds: number | null; gunTimeSeconds: number | null } | null;
+  mocQuaTram?: StationMark[];
+  lanBoSung?: { noiDung: string | null; createdAt: string }[];
 };
 export function useDispute(id: string | undefined) {
   return useQuery({

@@ -9,6 +9,7 @@ import { ChangeFields, changeReady, fromChange, toThayDoi } from "@/components/C
 import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDuration } from "@/lib/format";
+import { STATUS_LABEL } from "@/lib/results";
 import {
   COMPETITION_LABEL, SYNC_LABEL, clock, flagText, isoToLocal, localToIso, newKey, useAccess, useAnomalies, useBoards, useOpsRace,
   useDispute, useRoster, useRun, type Access, type Anomaly, type BoardVersion, type Change, type CorrectionAction, type ReadLogs,
@@ -67,7 +68,71 @@ const STAGES: [BoardVersion["status"], string][] = [
   ["PUBLISHED", "Công khai, nhận khiếu nại"],
 ];
 
-type Ranked = { maDangKy: string; soBIB: string | null; chipTimeSeconds: number | null; gunTimeSeconds: number | null; genderRank: number | null; ageGroupRank: number | null; genderCategorySnapshot: string | null };
+type FullRow = {
+  maKQ_VDV: string; maDangKy: string; soBIB: string | null; hoTen: string | null; wave: string | null; ttThiDau: string;
+  gioiTinh: string | null; nhomTuoi: string | null; chipTimeSeconds: number | null; gunTimeSeconds: number | null;
+  hangGioiTinh: number | null; hangNhomTuoi: number | null; lyDo: string | null;
+};
+type Full = { phienBan: { soPhienBan: number; ttBang: string } | null; cacPhienBan: { soPhienBan: number; ttBang: string }[]; items: FullRow[] };
+const BOARD_LABEL: Record<string, string> = { PROVISIONAL: "Tạm thời", VERIFIED: "Đã xác minh", FINAL: "Đã chốt", PUBLISHED: "Đã công bố" };
+
+/** API-91: bảng đầy đủ của phiên bản hiện hành hoặc phiên bản cũ, cho BTC và PTCM. */
+function FullResults({ d }: { d: Distance }) {
+  const [v, setV] = useState<number>();
+  const [gender, setGender] = useState("");
+  const [find, setFind] = useState("");
+  const q = useQuery({
+    queryKey: ["boards", d.maCuLy, "full", v ?? "cur"],
+    queryFn: ({ signal }) => api<Full>(`/operator/distances/${d.maCuLy}/results`, { query: { phienBan: v }, signal }),
+  });
+  const rows = (q.data?.items ?? []).filter((x) =>
+    (!gender || x.gioiTinh === gender) &&
+    (!find.trim() || `${x.soBIB ?? ""} ${x.hoTen ?? ""}`.toLowerCase().includes(find.trim().toLowerCase())));
+  const th = sx("padding:8px 6px;white-space:nowrap");
+  return (
+    <section aria-label="Bảng kết quả đầy đủ" style={sx("margin-top:16px;background:#fff;border:1px solid #DCE3EC;padding:18px")}>
+      <div style={sx("display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between")}>
+        <h2 style={mx(H2, "margin:0")}>Bảng kết quả {q.data?.phienBan ? `v${q.data.phienBan.soPhienBan} · ${BOARD_LABEL[q.data.phienBan.ttBang] ?? q.data.phienBan.ttBang}` : ""}</h2>
+        <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
+          <input aria-label="Tìm BIB hoặc tên" placeholder="Tìm BIB hoặc tên" value={find} onChange={(e) => setFind(e.target.value)} style={sx("height:40px;padding:0 10px;border:1px solid #8391A8;border-radius:0;font:inherit;width:180px")} />
+          <select aria-label="Giới tính" value={gender} onChange={(e) => setGender(e.target.value)} style={sx("height:40px;padding:0 8px;border:1px solid #8391A8;border-radius:0;font:inherit;background:#fff")}>
+            <option value="">Mọi giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option>
+          </select>
+          {(q.data?.cacPhienBan.length ?? 0) > 1 && (
+            <select aria-label="Phiên bản" value={v ?? ""} onChange={(e) => setV(e.target.value ? Number(e.target.value) : undefined)} style={sx("height:40px;padding:0 8px;border:1px solid #8391A8;border-radius:0;font:inherit;background:#fff")}>
+              <option value="">Phiên bản hiện hành</option>
+              {q.data!.cacPhienBan.map((x) => <option key={x.soPhienBan} value={x.soPhienBan}>v{x.soPhienBan} · {BOARD_LABEL[x.ttBang] ?? x.ttBang}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+      {q.isPending && <RowSkeleton n={3} />}
+      {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
+      {q.data && (
+        <div style={sx("overflow-x:auto;margin-top:10px")}>
+          <table style={sx("width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums")}>
+            <thead><tr style={sx("text-align:left;color:#56617A")}><th style={th}>Hạng GT</th><th style={th}>Hạng nhóm</th><th style={th}>BIB</th><th style={th}>VĐV</th><th style={th}>Nhóm tuổi</th><th style={th}>Trạng thái</th><th style={th}>Gun time</th><th style={th}>Chip time</th></tr></thead>
+            <tbody>
+              {rows.map((x) => (
+                <tr key={x.maKQ_VDV} style={sx("border-top:1px solid #EEF2F7")}>
+                  <td style={sx("padding:8px 6px;font-weight:800")}>{x.hangGioiTinh ?? "–"}</td>
+                  <td style={sx("padding:8px 6px")}>{x.hangNhomTuoi ?? "–"}</td>
+                  <td style={sx("padding:8px 6px")}>{x.soBIB ?? "–"}</td>
+                  <td style={sx("padding:8px 6px")}>{x.hoTen ?? "–"}</td>
+                  <td style={sx("padding:8px 6px")}>{x.nhomTuoi ?? "–"}</td>
+                  <td style={sx(`padding:8px 6px;font-weight:700;color:${STATUS_LABEL[x.ttThiDau]?.[1] ?? "#3A4663"}`)} title={x.lyDo ?? undefined}>{STATUS_LABEL[x.ttThiDau]?.[0] ?? x.ttThiDau}</td>
+                  <td style={sx("padding:8px 6px")}>{x.gunTimeSeconds != null ? fmtDuration(x.gunTimeSeconds) : "–"}</td>
+                  <td style={sx("padding:8px 6px")}>{x.chipTimeSeconds != null ? fmtDuration(x.chipTimeSeconds) : "–"}</td>
+                </tr>
+              ))}
+              {rows.length === 0 && <tr><td colSpan={8} style={sx("padding:12px 6px;color:#56617A")}>Không có VĐV phù hợp.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc: Access; khieuNai?: string }) {
   const org = acc.role === "org";
@@ -79,7 +144,6 @@ function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc:
   const [sel, setSel] = useState<string>();
   const [forcing, setForcing] = useState(false);
   const [why, setWhy] = useState("");
-  const [table, setTable] = useState<Ranked[]>();
   const [fixing, setFixing] = useState(!!khieuNai);
   const [saved, setSaved] = useState("");
   const versions = boards.data?.items ?? [];
@@ -93,10 +157,7 @@ function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc:
   const stationName = (id: string) => d.tram.find((t) => t.id === id)?.name ?? "Trạm";
 
   const recalc = () =>
-    r.run(() => api<{ maPhienBan: string; bangGioiTinh: Ranked[] }>(`/operator/distances/${d.maCuLy}/recalculate`, { method: "POST" }), (x) => {
-      setTable(x.bangGioiTinh);
-      return "Đã tính lại thành tích. Bảng tạm thời ở cuối trang.";
-    });
+    r.run(() => api(`/operator/distances/${d.maCuLy}/recalculate`, { method: "POST" }), "Đã tính lại thành tích. Bảng đầy đủ ở cuối trang.");
 
   let cta: { title: string; body: string; btn?: [string, () => void, boolean] } = { title: "", body: "" };
   if (!cur) {
@@ -193,7 +254,7 @@ function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc:
               <table style={sx("width:100%;border-collapse:collapse;font-size:14px")}>
                 <thead>
                   <tr style={sx("text-align:left;color:#56617A")}>
-                    <th style={sx("padding:8px 6px")}>BIB</th>{org && <th style={sx("padding:8px 6px")}>VĐV</th>}<th style={sx("padding:8px 6px")}>Vấn đề</th><th style={sx("padding:8px 6px")}>Trạng thái</th><th style={sx("padding:8px 6px")}><span style={sx("position:absolute;left:-9999px")}>Mở</span></th>
+                    <th style={sx("padding:8px 6px")}>BIB</th><th style={sx("padding:8px 6px")}>VĐV</th><th style={sx("padding:8px 6px")}>Vấn đề</th><th style={sx("padding:8px 6px")}>Trạng thái</th><th style={sx("padding:8px 6px")}><span style={sx("position:absolute;left:-9999px")}>Mở</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -203,7 +264,7 @@ function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc:
                     return (
                       <tr key={a.maKQ_VDV} style={sx(`border-top:1px solid #EEF2F7;background:${on ? "#FFF4EE" : "transparent"}`)}>
                         <td style={sx("padding:10px 6px;font-weight:800")}>{a.soBIB ?? "–"}</td>
-                        {org && <td style={sx("padding:10px 6px")}>{names.get(a.maDangKy) || "–"}</td>}
+                        <td style={sx("padding:10px 6px")}>{a.hoTen || names.get(a.maDangKy) || "–"}</td>
                         <td style={sx("padding:10px 6px")}>{(a.timingEvidence.flags ?? []).map(flagText).join(", ") || "–"}</td>
                         <td style={sx("padding:10px 6px")}><span style={tag(lk[1], lk[2])}>{lk[0]}</span></td>
                         <td style={sx("padding:6px")}><button type="button" aria-label={`Xem BIB ${a.soBIB ?? ""}`} onClick={() => setSel(a.maKQ_VDV)} style={mx("min-height:40px;padding:0 12px", btnL)}>Xem</button></td>
@@ -217,35 +278,14 @@ function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc:
         </section>
         <aside aria-label="Kiểm tra kết quả" style={sx("background:#fff;border:1px solid #DCE3EC;padding:18px;min-width:0")}>
           {picked ? (
-            <Inspect key={picked.maKQ_VDV} a={picked} d={d} acc={acc} name={names.get(picked.maDangKy)} locked={stage > 0} boardKey={d.maCuLy} maGiai={maGiai} onDone={setSaved} />
+            <Inspect key={picked.maKQ_VDV} a={picked} d={d} acc={acc} name={picked.hoTen || names.get(picked.maDangKy)} locked={stage > 0} boardKey={d.maCuLy} maGiai={maGiai} onDone={setSaved} />
           ) : (
             <p style={sx("margin:0;color:#56617A")}>Chọn một VĐV ở danh sách để xem các mốc qua trạm và kết luận.</p>
           )}
         </aside>
       </div>
 
-      {table && (
-        <section style={sx("margin-top:16px;background:#fff;border:1px solid #DCE3EC;padding:18px")}>
-          <h2 style={H2}>Bảng tạm thời theo giới tính</h2>
-          <div style={sx("overflow-x:auto")}>
-            <table style={sx("width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums")}>
-              <thead><tr style={sx("text-align:left;color:#56617A")}><th style={sx("padding:8px 6px")}>Hạng</th><th style={sx("padding:8px 6px")}>BIB</th>{org && <th style={sx("padding:8px 6px")}>VĐV</th>}<th style={sx("padding:8px 6px")}>Giới tính</th><th style={sx("padding:8px 6px")}>Gun time</th><th style={sx("padding:8px 6px")}>Chip time</th></tr></thead>
-              <tbody>
-                {[...table].sort((a, b) => (a.genderCategorySnapshot ?? "").localeCompare(b.genderCategorySnapshot ?? "") || (a.genderRank ?? 1e9) - (b.genderRank ?? 1e9)).map((x) => (
-                  <tr key={x.maDangKy} style={sx("border-top:1px solid #EEF2F7")}>
-                    <td style={sx("padding:8px 6px;font-weight:800")}>{x.genderRank ?? "–"}</td>
-                    <td style={sx("padding:8px 6px")}>{x.soBIB ?? "–"}</td>
-                    {org && <td style={sx("padding:8px 6px")}>{names.get(x.maDangKy) || "–"}</td>}
-                    <td style={sx("padding:8px 6px")}>{x.genderCategorySnapshot === "MALE" ? "Nam" : x.genderCategorySnapshot === "FEMALE" ? "Nữ" : "Khác"}</td>
-                    <td style={sx("padding:8px 6px")}>{x.gunTimeSeconds != null ? fmtDuration(x.gunTimeSeconds) : "–"}</td>
-                    <td style={sx("padding:8px 6px")}>{x.chipTimeSeconds != null ? fmtDuration(x.chipTimeSeconds) : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      {cur && <FullResults d={d} />}
     </div>
   );
 }

@@ -71,6 +71,21 @@ export function acceptInvitation(invitationToken: string) {
   });
 }
 
+/** API-96 + API-09: cập nhật phân công và vai trò trong phiên hiện tại, không cần đăng nhập lại. */
+export async function refreshAssignments() {
+  const [a, user] = await Promise.all([
+    api<{ assignedRaces: AssignedRace[] }>("/users/me/assignments"),
+    api<Profile>("/users/me/profile"),
+  ]);
+  session.update({ assignedRaces: a.assignedRaces, user });
+  return a.assignedRaces;
+}
+
+/** API-97: đổi mật khẩu khi đã đăng nhập. Phiên hiện tại được giữ. */
+export function changePassword(currentPassword: string, newPassword: string, confirmPassword: string) {
+  return api<{ message: string }>("/users/me/password", { method: "PUT", body: { currentPassword, newPassword, confirmPassword } });
+}
+
 /** Token trong đường dẫn email có dạng #token=... */
 export function tokenFromHash(): string {
   if (typeof window === "undefined") return "";

@@ -148,6 +148,23 @@ function Body({ r }: { r: OrgRaceDetail }) {
               ))}
             </dl>
           )}
+          {live && r.cuLy.some((d) => d.soDaDuyet !== undefined) && (
+            <div style={sx("margin-top:18px")}>
+              <h3 style={sx("margin:0 0 6px;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:17px;text-transform:uppercase")}>Suất theo cự ly</h3>
+              {r.cuLy.filter((d) => !d.huyLuc).map((d) => {
+                const n = d.soDaDuyet ?? 0, cap = d.sucChua ?? 0;
+                return (
+                  <div key={d.maCuLy} style={sx("padding:8px 0;border-top:1px solid #E2E8F0")}>
+                    <div style={sx("display:flex;justify-content:space-between;gap:8px;font-size:14px")}>
+                      <span style={sx("font-weight:700")}>{d.tenCuLy}</span>
+                      <span style={sx("font-variant-numeric:tabular-nums")}>{fmtNumber(n)}{cap ? ` / ${fmtNumber(cap)}` : ""} đã duyệt{d.soChoDuyet ? ` · ${fmtNumber(d.soChoDuyet)} chờ` : ""}</span>
+                    </div>
+                    {cap > 0 && <div aria-hidden="true" style={sx("height:6px;margin-top:6px;background:#E2E8F0")}><span style={sx(`display:block;width:${Math.min(100, Math.round((100 * n) / cap))}%;height:100%;background:#FF5A1F`)} /></div>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
 

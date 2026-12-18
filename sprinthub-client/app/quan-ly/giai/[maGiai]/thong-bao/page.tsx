@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import AdminShell, { H1, H2, area, btnO, inp, lbl, tag } from "@/components/AdminShell";
 import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
@@ -8,6 +9,7 @@ import { api, errorText } from "@/lib/api";
 import { fmtNumber, fmtTime } from "@/lib/format";
 import { useOrgRace, type OrgRaceDetail } from "@/lib/organizer";
 import { activeDistances, sortDistances } from "@/lib/races";
+import { stamp } from "@/lib/ops";
 import { sx } from "@/lib/sx";
 
 type Scope = "ALL" | "BY_DISTANCE" | "BY_WAVE" | "BY_AGE_GROUP" | "PERSONNEL";
@@ -147,6 +149,43 @@ function Body({ r }: { r: OrgRaceDetail }) {
           )}
         </aside>
       </div>
+      <History maGiai={r.maGiai} />
     </>
+  );
+}
+
+type Past = { maThongBao: string; tieuDe: string | null; noiDung: string; guiLuc: string; soNguoiNhan: number; soDaDoc: number };
+
+/** API-100: các lần đã gửi, kèm số người đã đọc. */
+function History({ maGiai }: { maGiai: string }) {
+  const q = useQuery({
+    queryKey: ["noti-history", maGiai],
+    queryFn: ({ signal }) => api<{ items: Past[] }>(`/organizer/races/${maGiai}/notifications`, { signal }),
+    refetchInterval: 20000,
+  });
+  return (
+    <section aria-labelledby="h-lich-su" style={sx("margin-top:32px")}>
+      <h2 id="h-lich-su" style={H2}>Đã gửi trước đây</h2>
+      {q.isPending && <RowSkeleton n={2} />}
+      {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
+      {q.data && q.data.items.length === 0 && <p style={sx("margin:0;color:#56617A")}>Chưa gửi thông báo nào. Thông báo vừa gửi hiện ở đây sau vài giây.</p>}
+      {q.data && q.data.items.length > 0 && (
+        <div style={sx("overflow-x:auto;background:#fff;border:1px solid #DCE3EC")}>
+          <table style={sx("width:100%;border-collapse:collapse;font-size:14px")}>
+            <thead><tr style={sx("text-align:left;color:#56617A")}><th style={sx("padding:10px 12px")}>Thời điểm</th><th style={sx("padding:10px 12px")}>Tiêu đề</th><th style={sx("padding:10px 12px;text-align:right")}>Người nhận</th><th style={sx("padding:10px 12px;text-align:right")}>Đã đọc</th></tr></thead>
+            <tbody>
+              {q.data.items.map((m) => (
+                <tr key={m.maThongBao} style={sx("border-top:1px solid #EEF2F7;vertical-align:top")}>
+                  <td style={sx("padding:10px 12px;white-space:nowrap")}>{stamp(m.guiLuc)}</td>
+                  <td style={sx("padding:10px 12px")}><strong>{m.tieuDe ?? "(không tiêu đề)"}</strong><div style={sx("color:#56617A;max-width:60ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap")}>{m.noiDung}</div></td>
+                  <td style={sx("padding:10px 12px;text-align:right;font-variant-numeric:tabular-nums")}>{fmtNumber(m.soNguoiNhan)}</td>
+                  <td style={sx("padding:10px 12px;text-align:right;font-variant-numeric:tabular-nums")}>{fmtNumber(m.soDaDoc)} ({m.soNguoiNhan ? Math.round((100 * m.soDaDoc) / m.soNguoiNhan) : 0}%)</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

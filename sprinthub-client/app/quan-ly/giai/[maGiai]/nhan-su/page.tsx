@@ -12,7 +12,7 @@ import { sx } from "@/lib/sx";
 
 type Perm = "VIEW_PROVISIONAL" | "VERIFY_ANOMALY" | "CONFIRM_DNS_DNF_DSQ" | "HANDLE_DISPUTE" | "VIEW_STATS";
 type Member = {
-  maNhanSu: string; email: string; chucDanh: "PTCM" | "STAFF"; status: "INVITED" | "ACTIVE" | "REVOKED";
+  maNhanSu: string; email: string; hoTen?: string | null; sdt?: string | null; chucDanh: "PTCM" | "STAFF"; status: "INVITED" | "ACTIVE" | "REVOKED";
   quyenChuyenMon: Perm[]; assignedCheckpointIds: string[]; loaiNhiemVu: "KIT_COUNTER" | "CHECKPOINT_STATION" | null; khuVucTruc: string | null;
 };
 
@@ -153,7 +153,7 @@ function LeadCard({ r, m }: { r: OrgRaceDetail; m: Member }) {
   return (
     <div style={card}>
       <div style={sx("display:flex;justify-content:space-between;gap:8px;align-items:flex-start")}>
-        <span style={sx("font-weight:700;min-width:0;overflow-wrap:anywhere")}>{m.email}</span>
+        <span style={sx("min-width:0;overflow-wrap:anywhere")}>{m.hoTen ? <><strong>{m.hoTen}</strong><span style={sx("display:block;font-size:13px;color:#56617A")}>{m.email}{m.sdt ? ` · ${m.sdt}` : ""}</span></> : <strong>{m.email}</strong>}</span>
         <span style={tag(st[1], st[2])}>{st[0]}</span>
       </div>
       <ul style={sx(`list-style:none;margin:10px 0 0;padding:0;opacity:${a.busy ? 0.6 : 1}`)}>
@@ -270,7 +270,7 @@ function Posts({ r, staff }: { r: OrgRaceDetail; staff: Member[] }) {
                 {list.map((m) => (
                   <li key={m.maNhanSu} style={sx("display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #EEF2F7")}>
                     <span style={sx("min-width:0;font-size:14px;overflow-wrap:anywhere")}>
-                      {m.email}
+                      {m.hoTen ?? m.email}
                       {m.status === "INVITED" && <span style={sx("color:#7A4E00")}> · chờ nhận lời</span>}
                       {m.khuVucTruc && <span style={sx("display:block;color:#56617A;font-size:13px")}>{m.khuVucTruc}</span>}
                     </span>

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errorText } from "@/lib/api";
 import { logout } from "@/lib/auth";
 import type { RaceDetail } from "@/lib/races";
 import { useSession, type AssignedRace } from "@/lib/session";
 import { sx } from "@/lib/sx";
+import RefreshAssignments from "@/components/RefreshAssignments";
 
 /* ---------- kiểu dáng chung cho màn điện thoại ---------- */
 const big = sx("display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 18px;background:#FF5A1F;color:#0F1A36;border:none;border-radius:0;font-family:'Barlow Condensed',system-ui,sans-serif;font-size:20px;font-weight:800;text-transform:uppercase;cursor:pointer");
@@ -59,7 +60,10 @@ export default function Page() {
       </header>
       <main style={sx("max-width:560px;margin:0 auto;padding:16px 16px 48px")}>
         {!t && (
-          <p style={sx("margin:8px 0;color:#3A4663")}>Bạn chưa được phân công ở giải nào. Nếu vừa nhận lời mời, hãy đăng xuất rồi đăng nhập lại để cập nhật phân công.</p>
+          <>
+            <p style={sx("margin:8px 0 14px;color:#3A4663")}>Bạn chưa được phân công ở giải nào. Nếu vừa nhận lời mời, bấm Cập nhật phân công.</p>
+            <RefreshAssignments />
+          </>
         )}
         {t?.loaiNhiemVu === "KIT_COUNTER" && <KitCounter key={t.maGiai} task={t} race={race} />}
         {t?.loaiNhiemVu === "CHECKPOINT_STATION" && <Station key={t.maGiai} task={t} race={race} />}
@@ -337,6 +341,45 @@ function loadNotes(maGiai: string): Note[] {
   }
 }
 
+type Summary = {
+  soDaQua: number; tongVDV: number; luotDocChipLa: number;
+  luotDocGanNhat: { maLuotDoc: string; maChip: string; soBIB: string | null; thoiDiem: string; nguon: string; trungLap: boolean }[];
+};
+
+/** API-95: số VĐV đã qua trạm và lượt đọc gần nhất, làm mới mỗi 15 giây. */
+function StationSummary({ maTram, online }: { maTram: string; online: boolean }) {
+  const q = useQuery({
+    queryKey: ["station-summary", maTram],
+    queryFn: ({ signal }) => api<Summary>(`/staff/stations/${maTram}/summary`, { signal }),
+    refetchInterval: online ? 15000 : false,
+  });
+  const t = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3600e3).toISOString().slice(11, 19);
+  if (!q.data) return null;
+  const s = q.data;
+  return (
+    <section aria-label="Tình hình trạm" style={sx("margin-top:16px;background:#0F1A36;color:#fff;padding:16px")}>
+      <div style={sx("display:flex;align-items:baseline;gap:8px")}>
+        <span style={sx("font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:900;font-size:44px;line-height:1;font-variant-numeric:tabular-nums")}>{s.soDaQua}</span>
+        <span style={sx("color:#C3CDE0")}>/ {s.tongVDV} VĐV đã qua trạm</span>
+      </div>
+      {s.luotDocChipLa > 0 && <p style={sx("margin:8px 0 0;padding:8px 10px;background:#FFE9E1;color:#A8340A;font-weight:700")}>{s.luotDocChipLa} lượt đọc từ chip chưa gán cho VĐV nào. Ghi phiếu nếu thấy VĐV đeo chip lạ.</p>}
+      {s.luotDocGanNhat.length > 0 && (
+        <details style={sx("margin-top:10px")}>
+          <summary style={sx("cursor:pointer;min-height:36px;font-weight:700")}>Lượt đọc gần nhất ({s.luotDocGanNhat.length})</summary>
+          <ul style={sx("list-style:none;margin:6px 0 0;padding:0;font-size:15px;font-variant-numeric:tabular-nums")}>
+            {s.luotDocGanNhat.map((x) => (
+              <li key={x.maLuotDoc} style={sx("display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #24345E")}>
+                <span style={sx("font-weight:700")}>{x.soBIB ? `BIB ${x.soBIB}` : `Chip ${x.maChip}`}{x.trungLap ? " · trùng" : ""}</span>
+                <span style={sx("color:#C3CDE0")}>{t(x.thoiDiem)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
 function Station({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
   const stations = (race?.cuLy ?? []).flatMap((d) => d.tram.filter((t) => task.assignedCheckpointIds.includes(t.id)).map((t) => ({ id: t.id, name: `${t.name ?? "Trạm"}, ${d.tenCuLy}` })));
   const [maTram, setMaTram] = useState("");
@@ -431,6 +474,7 @@ function Station({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
         <span style={sx(`padding:6px 10px;font-weight:800;font-size:13px;background:${online ? "#D6F5F0" : "#FFE9E1"};color:${online ? "#00695E" : "#A8340A"}`)}>{online ? "TRỰC TUYẾN" : "MẤT KẾT NỐI"}</span>
       </div>
       {!online && <p role="status" style={sx("margin:10px 0 0;padding:10px 12px;background:#FFE9E1;color:#A8340A;font-weight:600")}>Mất kết nối. Cứ ghi dự phòng bên dưới, phiếu tự gửi khi có mạng.</p>}
+      <StationSummary key={tram.id} maTram={tram.id} online={online} />
 
       <section aria-label="Ghi dự phòng" style={sx("margin-top:16px;background:#fff;border:1px solid #DCE3EC;padding:16px")}>
         <h2 style={sx("margin:0 0 4px;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:22px;text-transform:uppercase")}>Ghi dự phòng</h2>

@@ -66,6 +66,9 @@ export type Distance = {
   chieuDaiKm: string;
   lePhi: string;
   sucChua: number | null;
+  /** Chỉ có khi BTC hoặc nhân sự xem (API-15). */
+  soDaDuyet?: number;
+  soChoDuyet?: number;
   tuoiToiThieu: number | null;
   tepGPX: string | null;
   tienToBib: string | null;

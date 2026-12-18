@@ -8,7 +8,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { DisputeForm, MyDisputes } from "@/components/RunnerDisputes";
 import { ErrorState, Notice, RowSkeleton, Shell, fieldErr, inputStyle, labelStyle } from "@/components/ui";
 import { api, apiBlob, errorText, saveBlob } from "@/lib/api";
-import { forgotPassword, logout } from "@/lib/auth";
+import { changePassword, forgotPassword, logout, passwordRules } from "@/lib/auth";
 import { fmtDate, fmtDuration, fmtLongDate, fmtTime, pace } from "@/lib/format";
 import type { RaceDetail } from "@/lib/races";
 import { STATUS_LABEL } from "@/lib/results";
@@ -445,14 +445,18 @@ function ProfileForms({ p }: { p: Profile }) {
       <section aria-labelledby="h-pw" style={section}>
         <div style={sideHead}>
           <h2 id="h-pw" style={sx("margin:0;font-size:16px;font-weight:700")}>Mật khẩu</h2>
-          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>Đổi mật khẩu qua đường dẫn gửi về email. Đặt xong, mọi thiết bị cần đăng nhập lại.</p>
+          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>Đổi xong, các thiết bị khác cần đăng nhập lại. Máy này vẫn giữ đăng nhập.</p>
         </div>
         <div style={sideBody}>
-          {pwSent ? (
-            <p role="status" style={sx("margin:0;color:#00695E;font-weight:600")}>Đã gửi đường dẫn đặt mật khẩu mới đến {p.email}.</p>
-          ) : (
-            <button type="button" onClick={resetPw} disabled={pwBusy} style={btnOutline}>{pwBusy ? "Đang gửi..." : "Gửi đường dẫn đổi mật khẩu"}</button>
-          )}
+          <ChangePassword />
+          <div style={sx("margin-top:14px;font-size:14px;color:#56617A")}>
+            Quên mật khẩu hiện tại?{" "}
+            {pwSent ? (
+              <span role="status" style={sx("color:#00695E;font-weight:600")}>Đã gửi đường dẫn đặt mật khẩu mới đến {p.email}.</span>
+            ) : (
+              <button type="button" onClick={resetPw} disabled={pwBusy} style={sx("min-height:36px;padding:0;background:none;border:none;color:#0F1A36;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer")}>{pwBusy ? "Đang gửi..." : "Gửi đường dẫn về email"}</button>
+            )}
+          </div>
         </div>
       </section>
 
@@ -467,5 +471,47 @@ function ProfileForms({ p }: { p: Profile }) {
         </div>
       </section>
     </div>
+  );
+}
+
+/** API-97: đổi mật khẩu khi đã đăng nhập. */
+function ChangePassword() {
+  const [cur, setCur] = useState("");
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [ok, setOk] = useState("");
+  const rules = passwordRules(pw);
+  const ready = cur && rules.every((r) => r.ok) && pw === pw2;
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ready) return setErr(pw !== pw2 ? "Mật khẩu xác nhận không khớp." : "Kiểm tra lại mật khẩu mới.");
+    setBusy(true);
+    setErr("");
+    setOk("");
+    try {
+      const r = await changePassword(cur, pw, pw2);
+      setOk(r.message);
+      setCur(""); setPw(""); setPw2("");
+    } catch (x) {
+      setErr(errorText(x));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} style={sx("display:grid;gap:12px;max-width:420px")}>
+      <div><label htmlFor="pw-cur" style={labelStyle}>Mật khẩu hiện tại</label><input id="pw-cur" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} style={inputStyle()} /></div>
+      <div>
+        <label htmlFor="pw-new" style={labelStyle}>Mật khẩu mới</label>
+        <input id="pw-new" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} style={inputStyle()} />
+        {pw && <ul style={sx("list-style:none;margin:6px 0 0;padding:0;font-size:13px")}>{rules.map((r) => <li key={r.label} style={sx(`color:${r.ok ? "#00695E" : "#56617A"}`)}>{r.ok ? "✓" : "○"} {r.label}</li>)}</ul>}
+      </div>
+      <div><label htmlFor="pw-2" style={labelStyle}>Nhập lại mật khẩu mới</label><input id="pw-2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} style={inputStyle(!!pw2 && pw2 !== pw)} /></div>
+      <div><button type="submit" disabled={busy} style={btnOutline}>{busy ? "Đang đổi..." : "Đổi mật khẩu"}</button></div>
+      {err && <p role="alert" style={fieldErr}>{err}</p>}
+      {ok && <p role="status" style={sx("margin:0;color:#00695E;font-weight:600")}>{ok}</p>}
+    </form>
   );
 }

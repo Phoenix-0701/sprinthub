@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import Providers from "./providers";
 import "./globals.css";
@@ -23,6 +23,8 @@ export const metadata: Metadata = {
   title: { default: "Sprinthub", template: "%s · Sprinthub" },
   description: "Sprinthub: tìm giải chạy, đăng ký, theo dõi VĐV và xem kết quả.",
 };
+
+export const viewport: Viewport = { themeColor: "#0F1A36" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQueries } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import AdminShell, { H1, H2, area, btnD, btnL, btnO, lbl, tag } from "@/components/AdminShell";
 import { ChangeFields, changeReady, fromChange, toThayDoi } from "@/components/ChangeFields";
 import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { fmtDuration } from "@/lib/format";
 import {
-  CORRECTION_LABEL, DISPUTE_ACTION_LABEL, DISPUTE_LOOK, stamp, useAccess, useDispute, useOpsRace, useRoster, useRun,
+  CORRECTION_LABEL, DISPUTE_ACTION_LABEL, DISPUTE_LOOK, clock, stamp, useAccess, useDispute, useOpsRace, useRoster, useRun,
   type Access, type Change, type CorrectionAction, type DisputeItem,
 } from "@/lib/ops";
 import type { Distance } from "@/lib/races";
@@ -39,21 +40,20 @@ export default function Page() {
 type Row = DisputeItem & { d: Distance };
 
 function Disputes({ maGiai, acc, dists }: { maGiai: string; acc: Access; dists: Distance[] }) {
-  // API-74 lọc theo từng cự ly để biết khiếu nại thuộc cự ly nào (danh sách không trả cự ly).
-  const qs = useQueries({
-    queries: dists.map((d) => ({
-      queryKey: ["disputes", maGiai, d.maCuLy],
-      queryFn: ({ signal }: { signal: AbortSignal }) => api<{ items: DisputeItem[] }>("/disputes", { query: { maGiai, maCuLy: d.maCuLy, limit: 100 }, signal }),
-    })),
+  // API-74 trả kèm cự ly, BIB, họ tên nên chỉ cần một lần gọi cho cả giải.
+  const q = useQuery({
+    queryKey: ["disputes", maGiai],
+    queryFn: ({ signal }) => api<{ items: DisputeItem[] }>("/disputes", { query: { maGiai, limit: 100 }, signal }),
   });
   const [group, setGroup] = useState<Group>("open");
   const [dist, setDist] = useState("");
   const [sel, setSel] = useState<string>();
-  const all: Row[] = qs.flatMap((q, i) => (q.data?.items ?? []).map((k) => ({ ...k, d: dists[i] }))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const all: Row[] = (q.data?.items ?? [])
+    .flatMap((k) => { const d = dists.find((x) => x.maCuLy === k.maCuLy); return d ? [{ ...k, d }] : []; })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const inGroup = (k: Row, g: Group) => (GROUPS.find((x) => x[0] === g)![2] as readonly string[]).includes(k.ttXuLy);
   const shown = all.filter((k) => inGroup(k, group) && (!dist || k.d.maCuLy === dist));
   const cur = all.find((k) => k.maKhieuNai === sel) ?? shown[0];
-  const err = qs.find((q) => q.isError);
   return (
     <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin-top:18px;align-items:start")}>
       <section aria-label="Danh sách khiếu nại" style={sx("background:#fff;border:1px solid #DCE3EC;padding:16px;min-width:0")}>
@@ -74,8 +74,8 @@ function Disputes({ maGiai, acc, dists }: { maGiai: string; acc: Access; dists: 
             {dists.map((d) => <option key={d.maCuLy} value={d.maCuLy}>{d.tenCuLy}</option>)}
           </select>
         )}
-        {err && <div style={sx("margin-top:10px")}><ErrorState error={err.error} onRetry={() => err.refetch()} /></div>}
-        {qs.some((q) => q.isPending) ? <RowSkeleton n={3} /> : shown.length === 0 ? (
+        {q.isError && <div style={sx("margin-top:10px")}><ErrorState error={q.error} onRetry={() => q.refetch()} /></div>}
+        {q.isPending ? <RowSkeleton n={3} /> : shown.length === 0 ? (
           <p style={sx("margin:14px 0 0;color:#56617A")}>Không có khiếu nại nào ở mục này.</p>
         ) : (
           <ul style={sx("list-style:none;margin:12px 0 0;padding:0")}>
@@ -90,7 +90,8 @@ function Disputes({ maGiai, acc, dists }: { maGiai: string; acc: Access; dists: 
                       <span style={sx("font-weight:700")}>{k.loaiKhieuNai}</span>
                       <span style={tag(lk[1], lk[2])}>{lk[0]}</span>
                     </span>
-                    <span style={sx("display:block;font-size:13px;margin-top:4px;opacity:.85")}>{k.d.tenCuLy} · gửi {stamp(k.createdAt)} · #{k.maKhieuNai.slice(0, 8)}</span>
+                    <span style={sx("display:block;font-size:13px;margin-top:4px;opacity:.85")}>{k.soBIB ? `BIB ${k.soBIB}` : "Chưa có BIB"}{k.hoTen ? ` · ${k.hoTen}` : ""}</span>
+                    <span style={sx("display:block;font-size:13px;margin-top:2px;opacity:.85")}>{k.d.tenCuLy} · gửi {stamp(k.createdAt)}{k.ttXuLy === "NEED_INFO" && k.hanBoSung ? ` · hạn bổ sung ${stamp(k.hanBoSung)}` : ""}</span>
                   </button>
                 </li>
               );
@@ -118,7 +119,8 @@ function Detail({ row, maGiai, acc, pin }: { row: Row; maGiai: string; acc: Acce
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const k = q.data;
   const lk = DISPUTE_LOOK[k.ttXuLy] ?? [k.ttXuLy, "#EEF2F7", "#3A4663"];
-  const canDecide = (org || acc.can("HANDLE_DISPUTE")) && ["DISPUTE_OPEN", "OPEN", "IN_REVIEW"].includes(k.ttXuLy);
+  const canDecide = (org || acc.can("HANDLE_DISPUTE")) && ["DISPUTE_OPEN", "OPEN", "IN_REVIEW", "PENDING_CORRECTION"].includes(k.ttXuLy);
+  const redo = k.ttXuLy === "PENDING_CORRECTION";
   const proposalOk = !propose || changeReady(action, c);
   const decide = (quyetDinh: "ACCEPTED" | "REJECTED" | "NEED_INFO") => {
     pin();
@@ -140,6 +142,7 @@ function Detail({ row, maGiai, acc, pin }: { row: Row; maGiai: string; acc: Acce
       <div style={sx("display:flex;justify-content:space-between;gap:12px;align-items:flex-start")}>
         <div>
           <h2 style={H2}>{k.loaiKhieuNai}</h2>
+          <div style={sx("font-weight:700;margin-bottom:2px")}>{k.soBIB ? `BIB ${k.soBIB}` : "Chưa có BIB"}{k.hoTen ? ` · ${k.hoTen}` : ""}</div>
           <div style={sx("font-size:14px;color:#56617A")}>{row.d.tenCuLy} · gửi {stamp(row.createdAt)} · về bảng kết quả phiên bản {k.phienBanKhieuNai}{k.phienBanHienHanh && k.phienBanHienHanh !== k.phienBanKhieuNai ? ` (hiện hành: ${k.phienBanHienHanh})` : ""}</div>
         </div>
         <span style={tag(lk[1], lk[2])}>{lk[0]}</span>
@@ -155,6 +158,27 @@ function Detail({ row, maGiai, acc, pin }: { row: Row; maGiai: string; acc: Acce
           </ul>
         )}
       </div>
+      {(k.lanBoSung?.length ?? 0) > 0 && (
+        <div style={sx("margin-top:10px;padding:12px;background:#F8FAFC;border:1px solid #EEF2F7;font-size:14px")}>
+          <div style={sx("font-weight:700;margin-bottom:4px")}>VĐV bổ sung</div>
+          {k.lanBoSung!.map((b, i) => <p key={i} style={sx("margin:4px 0 0;white-space:pre-wrap")}><span style={sx("color:#56617A")}>{stamp(b.createdAt)} · </span>{b.noiDung || "Chỉ gửi thêm tệp."}</p>)}
+        </div>
+      )}
+      {(k.mocQuaTram?.length ?? 0) > 0 && (
+        <div style={sx("margin-top:10px;font-size:14px")}>
+          <div style={sx("font-weight:700;margin-bottom:4px")}>Mốc hệ thống ghi nhận{k.ketQuaHienHanh ? ` · ${k.ketQuaHienHanh.ttThiDau}${k.ketQuaHienHanh.chipTimeSeconds != null ? ` · chip ${fmtDuration(k.ketQuaHienHanh.chipTimeSeconds)}` : ""}` : ""}</div>
+          <table style={sx("width:100%;border-collapse:collapse")}>
+            <tbody>
+              {k.mocQuaTram!.map((m) => (
+                <tr key={m.maTram} style={sx("border-top:1px solid #EEF2F7")}>
+                  <td style={sx("padding:6px 8px 6px 0")}>{m.tenTram ?? m.loaiTram}</td>
+                  <td style={sx(`padding:6px 0;text-align:right;font-variant-numeric:tabular-nums;${m.thoiDiem ? "" : "color:#B42318;font-weight:700"}`)}>{m.thoiDiem ? clock(m.thoiDiem) : "Không có mốc"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {k.hanBoSung && k.ttXuLy === "NEED_INFO" && <p style={sx("margin:10px 0 0;color:#123F8C;font-weight:600")}>VĐV có hạn bổ sung tới {stamp(k.hanBoSung)}. Quá hạn, khiếu nại tự đóng.</p>}
       {k.lyDoQuyetDinh && <p style={sx("margin:10px 0 0;padding:10px 12px;background:#F1F5F9;border-left:3px solid #0F1A36")}><strong>Phản hồi đã gửi:</strong> {k.lyDoQuyetDinh}</p>}
       {k.duLieuDeXuatSua && <p style={sx("margin:8px 0 0;font-size:14px")}><strong>Đề xuất sửa:</strong> {CORRECTION_LABEL[k.duLieuDeXuatSua.action] ?? k.duLieuDeXuatSua.action}</p>}
@@ -166,6 +190,7 @@ function Detail({ row, maGiai, acc, pin }: { row: Row; maGiai: string; acc: Acce
 
       {canDecide && (
         <div style={sx("margin-top:16px;padding-top:14px;border-top:1px solid #EEF2F7")}>
+          {redo && <p style={sx("margin:0 0 10px;font-size:14px;color:#56617A;max-width:70ch")}>Có thể xét lại khiếu nại đang chờ hiệu chỉnh: đổi đề xuất sửa, chấp nhận không kèm đề xuất để đóng đơn, hoặc từ chối.</p>}
           <label htmlFor="ph" style={lbl}>Phản hồi gửi cho VĐV</label>
           <textarea id="ph" rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Bắt buộc khi từ chối hoặc yêu cầu bổ sung." style={area()} />
           <label style={sx("display:flex;gap:8px;align-items:center;margin-top:10px;min-height:40px;font-weight:600;cursor:pointer")}>
@@ -174,7 +199,7 @@ function Detail({ row, maGiai, acc, pin }: { row: Row; maGiai: string; acc: Acce
           </label>
           {propose && (
             <div style={sx("margin-top:6px;padding:12px;background:#F8FAFC;border:1px solid #EEF2F7")}>
-              <p style={sx("margin:0 0 8px;font-size:13px;color:#7A4E00")}>Organizer phải hiệu chỉnh đúng nội dung này và không đổi được đề xuất sau khi chấp nhận. Dùng Bổ sung mốc cho trạm chưa có mốc, Sửa giờ qua trạm cho trạm đã có mốc.</p>
+              <p style={sx("margin:0 0 8px;font-size:13px;color:#7A4E00")}>Organizer phải hiệu chỉnh đúng nội dung này. Hệ thống kiểm tra đề xuất ngay khi chấp nhận: Bổ sung mốc chỉ cho trạm chưa có mốc, Sửa giờ qua trạm cho trạm đã có mốc.</p>
               {!org && <p style={sx("margin:0 0 8px;font-size:13px;color:#56617A")}>Danh sách VĐV chỉ Organizer xem được. Bạn vẫn đề xuất được giờ súng của wave.</p>}
               <ChangeFields d={row.d} roster={roster.data?.items ?? []} action={action} setAction={(x) => { setAction(x); setC({}); }} c={c} set={(key, v) => setC((x) => ({ ...x, [key]: v }))} />
             </div>

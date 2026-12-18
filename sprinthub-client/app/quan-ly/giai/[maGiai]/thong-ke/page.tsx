@@ -20,7 +20,31 @@ type Stats = {
   versions: { id: string; name: string; currentLeaderboardVersion: { versionNumber: number; status: string } | null }[];
   totals: Counts;
   groups: (Counts & { distanceId: string; gender: string; ageGroupId: string | null; ageGroup: string | null })[];
+  dangKyTheoTuan?: { tuanBatDau: string; soDon: number }[];
 };
+
+/** T2: đơn mới theo tuần (một chuỗi số liệu nên không cần chú giải). */
+function Weekly({ rows }: { rows: { tuanBatDau: string; soDon: number }[] }) {
+  const max = Math.max(1, ...rows.map((r) => r.soDon));
+  const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  return (
+    <section aria-labelledby="h-tuan" style={sx("margin-top:16px;background:#fff;border:1px solid #DCE3EC;padding:18px")}>
+      <h2 id="h-tuan" style={H2}>Đăng ký mới theo tuần</h2>
+      <div role="img" aria-label={rows.map((r) => `Tuần từ ${dm(r.tuanBatDau)}: ${r.soDon} đơn`).join(". ")} style={sx("display:flex;align-items:flex-end;gap:8px;height:180px;padding-top:20px;border-bottom:1px solid #8391A8;overflow-x:auto")}>
+        {rows.map((r) => (
+          <div key={r.tuanBatDau} className="wk" title={`Tuần từ ${dm(r.tuanBatDau)}: ${fmtNumber(r.soDon)} đơn`} style={sx("flex:1 0 36px;max-width:72px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center")}>
+            <span style={sx("font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:4px")}>{fmtNumber(r.soDon)}</span>
+            <span style={sx(`display:block;width:100%;height:${Math.max(2, Math.round((r.soDon / max) * 140))}px;background:#257de0`)} />
+          </div>
+        ))}
+      </div>
+      <div style={sx("display:flex;gap:8px;overflow-x:auto")}>
+        {rows.map((r) => <span key={r.tuanBatDau} style={sx("flex:1 0 36px;max-width:72px;text-align:center;font-size:12px;color:#56617A;padding-top:4px")}>{dm(r.tuanBatDau)}</span>)}
+      </div>
+      <p style={sx("margin:6px 0 0;font-size:13px;color:#56617A")}>Mỗi cột là một tuần, tính từ thứ Hai theo giờ Việt Nam. Theo bộ lọc đang chọn.</p>
+    </section>
+  );
+}
 
 /* Màu định danh theo bảng màu tham chiếu đã kiểm tra mù màu (thứ tự cố định). */
 const OUTCOME: [keyof Counts, string, string][] = [
@@ -174,6 +198,8 @@ function Body({ maGiai, org, dists }: { maGiai: string; org: boolean; dists: imp
               </>
             )}
           </section>
+
+          {(q.data?.dangKyTheoTuan?.length ?? 0) > 0 && <Weekly rows={q.data!.dangKyTheoTuan!} />}
 
           <section style={sx("margin-top:16px;background:#fff;border:1px solid #DCE3EC;padding:18px")}>
             <h2 style={H2}>Bảng số liệu</h2>

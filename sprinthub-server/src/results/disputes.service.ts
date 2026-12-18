@@ -27,7 +27,7 @@ import {
 import { EvidenceService } from './evidence.service.js';
 import { queueNews } from './boards.service.js';
 import { extname } from 'node:path';
-import { applyChange, checkGunChange } from './changes.js';
+import { applyChange, checkGunChange, checkStationChange } from './changes.js';
 import type { Upload } from '../registrations/files.js';
 const openStates: ComplaintStatus[] = [
   'OPEN',
@@ -44,7 +44,13 @@ const relation = {
           registrationOrder: {
             select: {
               waveId: true,
-              registrationEntry: { select: { runnerId: true } },
+              bibNumber: true,
+              registrationEntry: {
+                select: {
+                  runnerId: true,
+                  runner: { select: { user: { select: { fullName: true } } } },
+                },
+              },
             },
           },
           leaderboardVersion: {
@@ -351,6 +357,7 @@ export class DisputesService {
           orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
           skip: (q.page - 1) * q.limit,
           take: q.limit,
+          include: { complaintResolution: { select: relation } },
         }),
       ],
       { isolationLevel: 'RepeatableRead' },
@@ -359,12 +366,22 @@ export class DisputesService {
       page: q.page,
       limit: q.limit,
       total,
-      items: rows.map((r) => ({
-        maKhieuNai: r.id,
-        ttXuLy: label(r.resolutionStatus),
-        loaiKhieuNai: r.complaintType,
-        createdAt: r.createdAt,
-      })),
+      items: rows.map((r) => {
+        const entry = r.complaintResolution?.athleteResult.leaderboardEntry;
+        return {
+          maKhieuNai: r.id,
+          ttXuLy: label(r.resolutionStatus),
+          loaiKhieuNai: r.complaintType,
+          createdAt: r.createdAt,
+          maDangKy: entry?.registrationId ?? null,
+          maCuLy: entry?.leaderboardVersion.distanceId ?? null,
+          soBIB: entry?.registrationOrder.bibNumber ?? null,
+          hoTen:
+            entry?.registrationOrder.registrationEntry?.runner.user.fullName ??
+            null,
+          hanBoSung: r.needInfoDeadline,
+        };
+      }),
     };
   }
   async detail(user: string, id: string) {
@@ -420,10 +437,78 @@ export class DisputesService {
         const history = await tx.auditLog.findMany({
           where: { entityType: 'COMPLAINT', entityId: id },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          select: internal ? undefined : { action: true, createdAt: true },
+          select: internal
+            ? undefined
+            : { action: true, createdAt: true, reason: true },
         });
+        const now = await tx.leaderboardEntry.findFirst({
+          where: {
+            registrationId: entry.registrationId,
+            leaderboardVersion: {
+              currentForDistance: { id: entry.leaderboardVersion.distanceId },
+            },
+          },
+          select: {
+            athleteResult: {
+              select: {
+                competitionStatus: true,
+                chipTimeSeconds: true,
+                gunTimeSeconds: true,
+                timingEvidence: true,
+              },
+            },
+          },
+        });
+        const stations = await tx.checkpoint.findMany({
+          where: { distanceId: entry.leaderboardVersion.distanceId },
+          orderBy: { sequenceOrder: 'asc' },
+          select: {
+            id: true,
+            name: true,
+            checkpointType: true,
+            sequenceOrder: true,
+          },
+        });
+        const evidence = now?.athleteResult.timingEvidence;
+        const passages =
+          evidence &&
+          typeof evidence === 'object' &&
+          !Array.isArray(evidence) &&
+          Array.isArray(evidence.passages)
+            ? (evidence.passages as {
+                checkpointId?: string;
+                timestamp?: string;
+              }[])
+            : [];
+        const mocQuaTram = stations.map((p) => ({
+          maTram: p.id,
+          tenTram: p.name,
+          loaiTram: p.checkpointType,
+          thuTu: p.sequenceOrder,
+          thoiDiem:
+            passages.find((x) => x?.checkpointId === p.id)?.timestamp ?? null,
+        }));
+        // Nội dung VĐV bổ sung nằm ở lý do của dòng SUPPLEMENT.
+        const boSung = history
+          .filter((h) => h.action === 'SUPPLEMENT')
+          .map((h) => ({ noiDung: h.reason, createdAt: h.createdAt }));
         return {
           maKhieuNai: id,
+          maDangKy: entry.registrationId,
+          maCuLy: entry.leaderboardVersion.distanceId,
+          soBIB: entry.registrationOrder.bibNumber,
+          hoTen:
+            entry.registrationOrder.registrationEntry?.runner.user.fullName,
+          createdAt: row.createdAt,
+          ketQuaHienHanh: now
+            ? {
+                ttThiDau: now.athleteResult.competitionStatus,
+                chipTimeSeconds: now.athleteResult.chipTimeSeconds,
+                gunTimeSeconds: now.athleteResult.gunTimeSeconds,
+              }
+            : null,
+          mocQuaTram,
+          lanBoSung: boSung,
           phienBanKhieuNai: entry.leaderboardVersion.versionNumber,
           phienBanHienHanh:
             distance.currentLeaderboardVersion?.versionNumber ?? null,
@@ -436,7 +521,12 @@ export class DisputesService {
           lyDoQuyetDinh: row.decisionReason,
           hanBoSung: row.needInfoDeadline,
           duLieuDeXuatSua: internal ? proposal : summary,
-          lichSu: history,
+          lichSu: internal
+            ? history
+            : history.map((h) => ({
+                action: h.action,
+                createdAt: h.createdAt,
+              })),
           tepMinhChungs: row.evidences.map((e) => ({
             tenTep: e.originalName,
             uploadedAt: e.uploadedAt,
@@ -474,8 +564,11 @@ export class DisputesService {
       const staleProposal =
         row.resolutionStatus === 'PENDING_CORRECTION' &&
         row.reviewedVersion !== board.versionNumber;
+      // Cho xét lại đơn đang chờ hiệu chỉnh để đổi hoặc bỏ đề xuất (K1).
       if (
-        !['OPEN', 'IN_REVIEW'].includes(row.resolutionStatus) &&
+        !['OPEN', 'IN_REVIEW', 'PENDING_CORRECTION'].includes(
+          row.resolutionStatus,
+        ) &&
         !staleProposal
       )
         conflict('DISPUTE_STATE_CONFLICT', 'Đơn không ở trạng thái đang xét.');
@@ -502,6 +595,7 @@ export class DisputesService {
               d.lyDoQuyetDinh,
               'preview',
             );
+          else await checkStationChange(tx, distance.id, change);
           status = 'PENDING_CORRECTION';
         } else {
           const before = await currentEntry(

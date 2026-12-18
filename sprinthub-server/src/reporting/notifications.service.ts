@@ -112,6 +112,33 @@ export class NotificationsService {
       return queueAnnouncement(tx, race, d);
     });
   }
+  // C4: lịch sử thông báo BTC đã gửi cho giải.
+  async history(user: string, race: string) {
+    await authorizeRace(this.db, race, user);
+    const rows = await this.db.$queryRaw<
+      {
+        event_key: string;
+        title: string | null;
+        message: string;
+        sent_at: Date;
+        recipients: bigint;
+        read: bigint;
+      }[]
+    >`SELECT event_key, max(title) AS title, max(message) AS message, min(created_at) AS sent_at,
+        count(*) AS recipients, count(read_at) AS read
+      FROM race_notifications WHERE race_id=${race} AND event_key LIKE 'ANNOUNCE:%'
+      GROUP BY event_key ORDER BY min(created_at) DESC LIMIT 100`;
+    return {
+      items: rows.map((r) => ({
+        maThongBao: r.event_key.slice('ANNOUNCE:'.length),
+        tieuDe: r.title,
+        noiDung: r.message,
+        guiLuc: r.sent_at,
+        soNguoiNhan: Number(r.recipients),
+        soDaDoc: Number(r.read),
+      })),
+    };
+  }
   inbox(userId: string, q: InboxQuery) {
     const where = {
       userId,

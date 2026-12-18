@@ -133,6 +133,40 @@ async function rebind(
   });
   await recalculate(tx, distance, regs);
 }
+// Chặn sớm đề xuất sửa mốc không thể áp dụng, để khiếu nại không bị kẹt ở
+// PENDING_CORRECTION với một đề xuất API-77 chắc chắn từ chối.
+export async function checkStationChange(tx: Tx, distance: string, c: Change) {
+  if (
+    c.action !== 'SUPPLEMENT_STATION_TIME' &&
+    c.action !== 'UPDATE_STATION_TIME'
+  )
+    return;
+  const entry = await currentEntry(tx, distance, c.maDangKy!);
+  const p = await tx.checkpoint.findFirst({
+    where: { id: c.maTram, distanceId: distance },
+  });
+  if (!p) return absent();
+  const chip = entry.registrationOrder.chipAssignment?.chipId;
+  if (!chip) conflict('CHIP_REQUIRED', 'Đơn chưa có ánh xạ chip.');
+  const old = await tx.checkpointScan.findUnique({
+    where: { chipId_checkpointId: { chipId: chip, checkpointId: p.id } },
+  });
+  if (
+    c.action === 'SUPPLEMENT_STATION_TIME'
+      ? old && old.passageStatus !== 'INVALID'
+      : !old
+  )
+    conflict(
+      'PASSAGE_STATE_CONFLICT',
+      c.action === 'SUPPLEMENT_STATION_TIME'
+        ? 'Trạm này đã có mốc hợp lệ. Hãy đề xuất "Sửa mốc qua trạm" thay vì bổ sung.'
+        : 'Trạm này chưa có mốc. Hãy đề xuất "Bổ sung mốc qua trạm".',
+    );
+  if (new Date(c.timestampMoi!) > new Date())
+    throw new BadRequestException(
+      'Mốc qua trạm không được nằm trong tương lai.',
+    );
+}
 // A sealed proposal must carry the selected STARTs before API-77 can
 // compare it byte for byte with the approved change.
 export async function checkGunChange(

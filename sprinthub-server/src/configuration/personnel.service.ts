@@ -98,7 +98,11 @@ export class PersonnelService {
         const members = await tx.staffAssignment.findMany({
           where: { raceId },
           include: {
-            raceStaff: { include: { user: { select: { email: true } } } },
+            raceStaff: {
+              include: {
+                user: { select: { email: true, fullName: true, phone: true } },
+              },
+            },
             checkpointAssignments: true,
           },
           orderBy: { assignedAt: 'desc' },
@@ -107,6 +111,8 @@ export class PersonnelService {
           ...members.map((a) => ({
             maNhanSu: a.staffId,
             email: a.invitedEmail ?? a.raceStaff.user.email,
+            hoTen: a.raceStaff.user.fullName,
+            sdt: a.raceStaff.user.phone,
             chucDanh: roleName(a.raceStaff.title),
             status: a.permissionStatus,
             quyenChuyenMon: display(a.grantedRights),
@@ -119,6 +125,8 @@ export class PersonnelService {
           ...invites.map((i) => ({
             maNhanSu: i.id,
             email: i.email,
+            hoTen: null,
+            sdt: null,
             chucDanh: roleName(i.role),
             status: i.status === 'REVOKED' ? 'REVOKED' : 'INVITED',
             quyenChuyenMon: display(i.grantedRights),

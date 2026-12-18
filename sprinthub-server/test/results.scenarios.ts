@@ -291,7 +291,10 @@ export function resultScenarios(
       operations
         .map((o) => o.summary.split(' ')[0])
         .sort((a, b) => a.localeCompare(b)),
-    ).toEqual(Array.from({ length: 13 }, (_, i) => 'API-' + (65 + i)));
+    ).toEqual([
+      ...Array.from({ length: 13 }, (_, i) => 'API-' + (65 + i)),
+      'API-91',
+    ]);
     const p = s.operator + '/distances/' + s.dist.id;
     await s.http
       .post(p + '/recalculate')

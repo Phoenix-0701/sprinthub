@@ -67,6 +67,34 @@ function open(d: Distance, version: string, now: Date) {
       'Vui lòng đọc phiên bản điều lệ hiện tại.',
     );
 }
+// C10: tên giải, tên cự ly để danh sách đơn không phải gọi thêm API-13.
+const names = {
+  race: { select: { name: true, eventDate: true, location: true } },
+  registrationEntry: {
+    select: {
+      distanceId: true,
+      distance: { select: { name: true, distanceKm: true } },
+    },
+  },
+} as const;
+function named(o: {
+  race: { name: string; eventDate: Date | null; location: string | null };
+  registrationEntry: {
+    distanceId: string;
+    distance: { name: string; distanceKm: unknown };
+  } | null;
+}) {
+  return {
+    tenGiai: o.race.name,
+    ngayToChuc: o.race.eventDate,
+    diaDiem: o.race.location,
+    maCuLy: o.registrationEntry?.distanceId ?? null,
+    tenCuLy: o.registrationEntry?.distance.name ?? null,
+    soKm: o.registrationEntry
+      ? Number(o.registrationEntry.distance.distanceKm)
+      : null,
+  };
+}
 @Injectable()
 export class RegistrationService {
   constructor(@Inject(PrismaService) private db: PrismaService) {}
@@ -342,18 +370,24 @@ export class RegistrationService {
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: (q.page - 1) * q.limit,
           take: q.limit,
+          include: names,
         }),
         this.db.registrationOrder.count({ where }),
       ],
       { isolationLevel: 'RepeatableRead' },
     );
-    return { items: records.map(view), total, page: q.page, limit: q.limit };
+    return {
+      items: records.map((o) => ({ ...view(o), ...named(o) })),
+      total,
+      page: q.page,
+      limit: q.limit,
+    };
   }
   async detail(user: string, id: string) {
     const o = await this.db.registrationOrder.findFirst({
       where: { id, registrationEntry: { runnerId: user } },
       include: {
-        registrationEntry: { select: { distanceId: true } },
+        ...names,
         wave: { select: { id: true, name: true, scheduledStartTime: true } },
         paymentTransactions: {
           orderBy: { transactionTime: 'desc' },
@@ -392,6 +426,7 @@ export class RegistrationService {
     if (!o) return absent();
     return {
       ...view(o),
+      ...named(o),
       maCuLy: o.registrationEntry?.distanceId,
       maQR: o.qrCode,
       wave: o.wave,

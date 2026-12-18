@@ -743,7 +743,13 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
       ops
         .map((op) => op.summary.split(' ')[0])
         .sort((a, b) => a.localeCompare(b)),
-    ).toEqual(Array.from({ length: 9 }, (_, i) => 'API-' + (i + 56)));
+    ).toEqual([
+      ...Array.from({ length: 9 }, (_, i) => 'API-' + (i + 56)),
+      'API-92',
+      'API-93',
+      'API-94',
+      'API-95',
+    ]);
     expect(doc.components.securitySchemes.stationKey.name).toBe(
       'X-Station-Api-Key',
     );

@@ -394,7 +394,7 @@ export function reportingScenarios(
     const numbers = new Set(
       defs.flatMap((op) => op.summary?.match(/^API-(\d+)\b/)?.[1] ?? []),
     );
-    expect(numbers.size).toBe(90);
+    expect(numbers.size).toBe(100);
     const operation = spec.paths['/api/v1/public/{scope}/{id}/leaderboard'].get;
     expect(
       operation.responses['200'].content['application/json'].schema.oneOf,

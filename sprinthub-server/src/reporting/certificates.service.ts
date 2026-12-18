@@ -78,6 +78,31 @@ export class CertificatesService {
       select: { raceId: true, layout: true, updatedAt: true },
     });
   }
+  // T1: đọc lại mẫu đã lưu để trang chứng nhận hiện đúng bố cục cũ.
+  async template(user: string, raceId: string) {
+    await authorizeRace(this.db, raceId, user);
+    const t = await this.db.certificateTemplate.findUnique({
+      where: { raceId },
+      select: { raceId: true, layout: true, updatedAt: true },
+    });
+    return t ?? { raceId, layout: null, updatedAt: null };
+  }
+  async templateBackground(user: string, raceId: string) {
+    await authorizeRace(this.db, raceId, user);
+    const t = await this.db.certificateTemplate.findUnique({
+      where: { raceId },
+      select: { background: true },
+    });
+    if (!t) return absent();
+    const b = Buffer.from(t.background);
+    return {
+      data: b,
+      type:
+        b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+          ? 'image/png'
+          : 'image/jpeg',
+    };
+  }
   async preview(user: string, raceId: string) {
     await authorizeRace(this.db, raceId, user);
     const template = await this.db.certificateTemplate.findUnique({

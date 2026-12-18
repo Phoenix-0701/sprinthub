@@ -86,6 +86,38 @@ export class ReportingController {
   ) {
     return this.notes.send(r.auth.userId, id, body);
   }
+  @Get('organizer/races/:maGiai/notifications')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({
+    description: 'Các lần gửi thông báo gần nhất.',
+    schema: {
+      type: 'object',
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              maThongBao: { type: 'string' },
+              tieuDe: { type: 'string', nullable: true },
+              noiDung: { type: 'string' },
+              guiLuc: { type: 'string' },
+              soNguoiNhan: { type: 'integer' },
+              soDaDoc: { type: 'integer' },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'API-100 · Lịch sử thông báo đã gửi',
+    description:
+      'Mỗi lần gửi: tiêu đề, nội dung, thời điểm, số người nhận và số người đã đọc. Tối đa 100 lần gần nhất.',
+  })
+  history(@Req() r: AuthRequest, @Param('maGiai') id: string) {
+    return this.notes.history(r.auth.userId, id);
+  }
   @Get('users/me/notifications')
   @ApiOkResponse({
     description: 'Trang thông báo cá nhân, tổng số và số thông báo chưa đọc.',
@@ -191,6 +223,42 @@ export class ReportingController {
     @UploadedFile() image?: Upload,
   ) {
     return this.cert.save(r.auth.userId, id, d.layoutConfigJson, image);
+  }
+  @Get('organizer/races/:maGiai/certificate-template')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({
+    description: 'Bố cục đã lưu, null nếu chưa có mẫu.',
+    schema: {
+      type: 'object',
+      properties: {
+        raceId: { type: 'string' },
+        layout: { type: 'object', nullable: true },
+        updatedAt: { type: 'string', nullable: true },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'API-98 · Đọc mẫu chứng nhận đã lưu',
+    description:
+      'Trả layout đã lưu (null nếu chưa có). Ảnh nền lấy ở .../certificate-template/background.',
+  })
+  readTemplate(@Req() r: AuthRequest, @Param('maGiai') id: string) {
+    return this.cert.template(r.auth.userId, id);
+  }
+  @Get('organizer/races/:maGiai/certificate-template/background')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiProduces('image/png', 'image/jpeg')
+  @ApiOkResponse({
+    description: 'Ảnh nền PNG hoặc JPEG.',
+    content: {
+      'image/png': { schema: { type: 'string', format: 'binary' } },
+      'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({ summary: 'API-99 · Ảnh nền của mẫu chứng nhận đã lưu' })
+  async templateBackground(@Req() r: AuthRequest, @Param('maGiai') id: string) {
+    const bg = await this.cert.templateBackground(r.auth.userId, id);
+    return file(bg.data, bg.type, 'inline; filename="certificate-background"');
   }
   @Get('organizer/races/:maGiai/certificate-template/preview')
   @ApiProduces(pdfType)

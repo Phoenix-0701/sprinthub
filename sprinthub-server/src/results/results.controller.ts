@@ -16,6 +16,7 @@ import {
   UploadedFiles,
   StreamableFile,
   applyDecorators,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -127,6 +128,53 @@ export class ResultsController {
     @Query() d: AnomalyQuery,
   ) {
     return this.boards.anomalies(r.auth.userId, id, d);
+  }
+  @Get('operator/distances/:maCuLy/results')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({
+    description: 'Phiên bản đang xem, các phiên bản của cự ly và toàn bộ VĐV.',
+    schema: {
+      type: 'object',
+      properties: {
+        maCuLy: { type: 'string' },
+        tenCuLy: { type: 'string' },
+        phienBan: { type: 'object', nullable: true },
+        cacPhienBan: { type: 'array', items: { type: 'object' } },
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              maKQ_VDV: { type: 'string' },
+              maDangKy: { type: 'string' },
+              soBIB: { type: 'string', nullable: true },
+              hoTen: { type: 'string', nullable: true },
+              ttThiDau: { type: 'string' },
+              chipTimeSeconds: { type: 'integer', nullable: true },
+              gunTimeSeconds: { type: 'integer', nullable: true },
+              hangGioiTinh: { type: 'integer', nullable: true },
+              hangNhomTuoi: { type: 'integer', nullable: true },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiOperation({
+    summary: 'API-91 · Bảng kết quả đầy đủ cho BTC và PTCM',
+    description:
+      'Trả toàn bộ VĐV của phiên bản hiện hành (hoặc ?phienBan=), kể cả khi bảng còn PROVISIONAL, VERIFIED hay FINAL. Kèm danh sách các phiên bản của cự ly.',
+  })
+  fullResults(
+    @Req() r: AuthRequest,
+    @Param('maCuLy') id: string,
+    @Query('phienBan') version?: string,
+  ) {
+    const v =
+      version === undefined || version === '' ? undefined : Number(version);
+    if (v !== undefined && (!Number.isInteger(v) || v < 1))
+      throw new BadRequestException('phienBan phải là số nguyên dương.');
+    return this.boards.results(r.auth.userId, id, v);
   }
   @Get('operator/registrations/:maDangKy/read-logs')
   @Header('Cache-Control', 'no-store')

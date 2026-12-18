@@ -119,6 +119,13 @@ export class StatisticsService {
           LEFT JOIN start_waves w ON w.id=o.wave_id AND w.distance_id=e.distance_id
           LEFT JOIN age_groups ag ON ag.id=coalesce(a.age_group_id_snapshot,o.age_group_id_snapshot) AND ag.distance_id=e.distance_id
         WHERE ${Prisma.join(conditions, ' AND ')} GROUP BY 1,2,3 ORDER BY 1,2,3`;
+        // T2: số đơn mới theo tuần (giờ Việt Nam, tuần bắt đầu thứ Hai).
+        const weekly = await tx.$queryRaw<{ week: string; count: number }[]>`
+        SELECT to_char(date_trunc('week', o.created_at + interval '7 hours'),'YYYY-MM-DD') AS week, count(*)::int AS count
+        FROM registration_entries e JOIN registration_orders o ON o.id=e.registration_id JOIN race_distances d ON d.id=e.distance_id
+        LEFT JOIN leaderboard_entries le ON le.registration_id=e.registration_id AND le.leaderboard_version_id=d.current_leaderboard_version_id
+        LEFT JOIN athlete_results a ON a.id=le.athlete_result_id
+        WHERE ${Prisma.join(conditions, ' AND ')} GROUP BY 1 ORDER BY 1`;
         const totals = Object.fromEntries(
           keys.map((k) => [k, groups.reduce((s, g) => s + g[k], 0)]),
         ) as Counts;
@@ -134,6 +141,10 @@ export class StatisticsService {
           versions: distances,
           totals: { ...totals, completionPercent: pct(totals) },
           groups: groups.map((g) => ({ ...g, completionPercent: pct(g) })),
+          dangKyTheoTuan: weekly.map((w) => ({
+            tuanBatDau: w.week,
+            soDon: w.count,
+          })),
         };
       },
       { isolationLevel: 'RepeatableRead' },

@@ -278,7 +278,16 @@ export class BoardsService {
         take: q.limit,
         include: {
           athleteResult: true,
-          registrationOrder: { select: { bibNumber: true } },
+          registrationOrder: {
+            select: {
+              bibNumber: true,
+              registrationEntry: {
+                select: {
+                  runner: { select: { user: { select: { fullName: true } } } },
+                },
+              },
+            },
+          },
         },
       });
       return {
@@ -287,6 +296,8 @@ export class BoardsService {
           maKQ_VDV: e.athleteResultId,
           maDangKy: e.registrationId,
           soBIB: e.registrationOrder.bibNumber,
+          hoTen:
+            e.registrationOrder.registrationEntry?.runner.user.fullName ?? null,
           ttThiDau: e.athleteResult.competitionStatus
             .replace('DNS_PROPOSED', 'PROPOSED_DNS')
             .replace('DNF_PROPOSED', 'PROPOSED_DNF'),
@@ -295,6 +306,116 @@ export class BoardsService {
         page: q.page,
         limit: q.limit,
         total: await tx.leaderboardEntry.count({ where }),
+      };
+    });
+  }
+  // K4: bảng kết quả đầy đủ (mọi trạng thái bảng) cho BTC và PTCM.
+  results(user: string, id: string, version?: number) {
+    return transact(this.db, async (tx) => {
+      const d = await scope(tx, user, id, viewRights);
+      const board = await tx.leaderboardVersion.findFirst({
+        where:
+          version !== undefined
+            ? { distanceId: id, versionNumber: version }
+            : { currentForDistance: { id } },
+      });
+      if (!board) {
+        if (version !== undefined) return absent();
+        return { maCuLy: id, tenCuLy: d.name, phienBan: null, items: [] };
+      }
+      const versions = await tx.leaderboardVersion.findMany({
+        where: { distanceId: id },
+        orderBy: { versionNumber: 'asc' },
+        select: { versionNumber: true, status: true, createdAt: true },
+      });
+      const rows = await tx.leaderboardEntry.findMany({
+        where: { leaderboardVersionId: board.id },
+        select: {
+          registrationId: true,
+          athleteResultId: true,
+          registrationOrder: {
+            select: {
+              bibNumber: true,
+              wave: { select: { id: true, name: true } },
+              registrationEntry: {
+                select: {
+                  runner: {
+                    select: {
+                      club: true,
+                      user: { select: { fullName: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          athleteResult: {
+            select: {
+              competitionStatus: true,
+              chipTimeSeconds: true,
+              gunTimeSeconds: true,
+              chipTimeMs: true,
+              gunTimeMs: true,
+              genderRank: true,
+              ageGroupRank: true,
+              genderCategorySnapshot: true,
+              ageGroupLabelSnapshot: true,
+              statusReason: true,
+            },
+          },
+        },
+      });
+      const order = (s: string) =>
+        s === 'FINISHED'
+          ? 0
+          : s === 'DNF'
+            ? 2
+            : s === 'DSQ'
+              ? 3
+              : s === 'DNS'
+                ? 4
+                : 1;
+      const items = rows
+        .map((e) => ({
+          maKQ_VDV: e.athleteResultId,
+          maDangKy: e.registrationId,
+          soBIB: e.registrationOrder.bibNumber,
+          hoTen:
+            e.registrationOrder.registrationEntry?.runner.user.fullName ?? null,
+          clb: e.registrationOrder.registrationEntry?.runner.club ?? null,
+          wave: e.registrationOrder.wave?.name ?? null,
+          ttThiDau: e.athleteResult.competitionStatus,
+          gioiTinh: e.athleteResult.genderCategorySnapshot,
+          nhomTuoi: e.athleteResult.ageGroupLabelSnapshot,
+          chipTimeSeconds: e.athleteResult.chipTimeSeconds,
+          gunTimeSeconds: e.athleteResult.gunTimeSeconds,
+          chipTimeMs: e.athleteResult.chipTimeMs?.toString() ?? null,
+          gunTimeMs: e.athleteResult.gunTimeMs?.toString() ?? null,
+          hangGioiTinh: e.athleteResult.genderRank,
+          hangNhomTuoi: e.athleteResult.ageGroupRank,
+          lyDo: e.athleteResult.statusReason,
+        }))
+        .sort(
+          (a, b) =>
+            order(a.ttThiDau) - order(b.ttThiDau) ||
+            (a.chipTimeSeconds ?? Infinity) - (b.chipTimeSeconds ?? Infinity) ||
+            String(a.soBIB).localeCompare(String(b.soBIB)),
+        );
+      return {
+        maCuLy: id,
+        tenCuLy: d.name,
+        phienBan: {
+          maPhienBan: board.id,
+          soPhienBan: board.versionNumber,
+          ttBang: board.status,
+          createdAt: board.createdAt,
+        },
+        cacPhienBan: versions.map((v) => ({
+          soPhienBan: v.versionNumber,
+          ttBang: v.status,
+          createdAt: v.createdAt,
+        })),
+        items,
       };
     });
   }

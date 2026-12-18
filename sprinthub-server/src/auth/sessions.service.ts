@@ -18,6 +18,7 @@ import {
 import { authError, normalizeEmail } from './auth.errors.js';
 import { profile, profileSelect } from '../users/profile.js';
 import type { LoginDto, LogoutDto } from './auth.dto.js';
+import type { Tx } from './auth.database.js';
 
 export const permissionNames = {
   VIEW_PROVISIONAL_RESULTS: 'VIEW_PROVISIONAL',
@@ -26,6 +27,33 @@ export const permissionNames = {
   HANDLE_COMPLAINTS: 'HANDLE_DISPUTE',
   VIEW_STATISTICS: 'VIEW_STATS',
 };
+
+// Dùng chung cho API-04 và GET /users/me/assignments (N6).
+export async function assignedRaces(tx: Tx, userId: string) {
+  const assignments = await tx.staffAssignment.findMany({
+    where: { staffId: userId, permissionStatus: 'ACTIVE' },
+    include: {
+      raceStaff: { select: { title: true } },
+      checkpointAssignments: { select: { checkpointId: true } },
+    },
+  });
+  return assignments.map((a) => {
+    const ptcm = a.raceStaff.title === 'TECHNICAL_SPECIALIST';
+    return {
+      maGiai: a.raceId,
+      chucDanh: ptcm ? 'PTCM' : 'STAFF',
+      quyenChuyenMon: a.grantedRights.map((right) => permissionNames[right]),
+      loaiNhiemVu: a.dutyType,
+      assignedCheckpointIds: a.checkpointAssignments.map(
+        (cp) => cp.checkpointId,
+      ),
+      // Đường dẫn của front-end sprinthub-client (N5).
+      redirectUrl: ptcm
+        ? `/quan-ly/giai/${encodeURIComponent(a.raceId)}`
+        : '/staff',
+    };
+  });
+}
 @Injectable()
 export class SessionsService {
   constructor(
@@ -92,29 +120,10 @@ export class SessionsService {
         where: { id: current.id },
         select: profileSelect,
       });
-      const assignments = await tx.staffAssignment.findMany({
-        where: { staffId: current.id, permissionStatus: 'ACTIVE' },
-        include: {
-          raceStaff: { select: { title: true } },
-          checkpointAssignments: { select: { checkpointId: true } },
-        },
-      });
       return {
         session,
         user: profile(row),
-        assignedRaces: assignments.map((a) => ({
-          maGiai: a.raceId,
-          chucDanh:
-            a.raceStaff.title === 'TECHNICAL_SPECIALIST' ? 'PTCM' : 'STAFF',
-          quyenChuyenMon: a.grantedRights.map(
-            (right) => permissionNames[right],
-          ),
-          loaiNhiemVu: a.dutyType,
-          assignedCheckpointIds: a.checkpointAssignments.map(
-            (cp) => cp.checkpointId,
-          ),
-          redirectUrl: `/races/${encodeURIComponent(a.raceId)}/operations`,
-        })),
+        assignedRaces: await assignedRaces(tx, current.id),
       };
     });
     const clock = await databaseClock(this.prisma);

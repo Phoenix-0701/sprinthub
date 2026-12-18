@@ -321,6 +321,16 @@ export class RacesService {
           });
       }
     }
+    // C7: số đơn theo cự ly, chỉ cho BTC và nhân sự của giải.
+    const counts = userId
+      ? await this.db.$queryRaw<
+          { distance_id: string; approved: bigint; pending: bigint }[]
+        >`SELECT e.distance_id,
+            count(*) FILTER (WHERE o.approval_status='APPROVED') AS approved,
+            count(*) FILTER (WHERE o.approval_status='PENDING') AS pending
+          FROM registration_entries e JOIN registration_orders o ON o.id=e.registration_id
+          WHERE o.race_id=${id} GROUP BY e.distance_id`
+      : [];
     return {
       ...view(r),
       cuLy: r.distances
@@ -328,7 +338,16 @@ export class RacesService {
           (d) =>
             userId || d.timingCanceledAt || !courseIssue(d, approved(r.status)),
         )
-        .map(distanceView),
+        .map((d) => {
+          const c = counts.find((x) => x.distance_id === d.id);
+          return userId
+            ? {
+                ...distanceView(d),
+                soDaDuyet: Number(c?.approved ?? 0),
+                soChoDuyet: Number(c?.pending ?? 0),
+              }
+            : distanceView(d);
+        }),
       ...(userId
         ? { canhBaoCauHinh, hoSo: r.approvalDossier, maGiaiGoc: r.sourceRaceId }
         : {}),

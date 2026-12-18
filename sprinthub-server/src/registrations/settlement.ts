@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type {
   PaymentTransaction,
   RegistrationOrder,
@@ -7,6 +8,63 @@ import type {
 import type { Tx } from '../auth/auth.database.js';
 import { taken, paidMail } from './transactions.js';
 import { seatsOpenAt } from './seat-window.js';
+function unallocatedPayment(started: boolean, canceled: boolean) {
+  return {
+    paymentStatus: 'PAID_WAITLIST_OR_REFUND',
+    reservationStatus: canceled || started ? 'RELEASED' : 'WAITLIST',
+    ...(started && !canceled ? { approvalStatus: 'REJECTED' as const } : {}),
+    manualHoldTransactionId: null,
+    paymentExpiresAt: null,
+  } as const;
+}
+
+// A rejected receipt may have shielded an earlier IPN. Requests still in
+// progress do not reduce the money held, and must not be created again.
+export async function outstandingPayment(
+  tx: Tx,
+  order: RegistrationOrder,
+  distance: Parameters<typeof seatsOpenAt>[0],
+) {
+  const received = await tx.paymentTransaction.findMany({
+    where: {
+      registrationId: order.id,
+      status: {
+        in: [
+          'SUCCESS',
+          'PAID_AFTER_CUTOFF',
+          'PAID_OVER_CAPACITY',
+          'PAID_REFUND_REQUIRED',
+          'OVERPAID_REFUND_REQUIRED',
+        ],
+      },
+    },
+    select: {
+      amount: true,
+      refunds: {
+        where: { status: { in: ['REQUESTED', 'PROCESSING', 'SUCCEEDED'] } },
+        select: { status: true, amount: true },
+      },
+    },
+  });
+  const outstanding = received.some(({ amount, refunds }) => {
+    const remaining = refunds.reduce(
+      (balance, r) =>
+        r.status === 'SUCCEEDED' ? balance.minus(r.amount) : balance,
+      amount,
+    );
+    return remaining.gt(0) || refunds.some((r) => r.status !== 'SUCCEEDED');
+  });
+  if (!outstanding) return null;
+  const started =
+    !!distance.timingClosedAt ||
+    ['IN_PROGRESS', 'COMPLETED'].includes(distance.race.status);
+  const canceled =
+    !!distance.timingCanceledAt ||
+    distance.race.status === 'CANCELED' ||
+    ['CANCELED', 'REJECTED'].includes(order.approvalStatus);
+  return unallocatedPayment(started, canceled);
+}
+
 export async function capturePayment(
   tx: Tx,
   o: RegistrationOrder,
@@ -130,15 +188,7 @@ export async function capturePayment(
     if (!overpaid && !(manualSeat && !canceled && !ownsReceipt))
       await tx.registrationOrder.update({
         where: { id: o.id },
-        data: {
-          paymentStatus: 'PAID_WAITLIST_OR_REFUND',
-          reservationStatus: canceled || started ? 'RELEASED' : 'WAITLIST',
-          ...(started && !canceled
-            ? { approvalStatus: 'REJECTED' as const }
-            : {}),
-          manualHoldTransactionId: null,
-          paymentExpiresAt: null,
-        },
+        data: unallocatedPayment(started, canceled),
       });
     await tx.paymentRefund.create({
       data: {
@@ -201,6 +251,72 @@ export async function closePendingSettlements(
     reason,
     'LATE_PAYMENT_REGISTRATION_LOCKED',
   );
+  // No settlement exists for a free order. Require its captured price and
+  // exclude ambiguous transactions, even if the settlement link is empty.
+  const free = await tx.registrationOrder.findMany({
+    where: {
+      raceId,
+      snapshotState: 'CAPTURED',
+      amountDue: 0,
+      approvalStatus: 'PENDING',
+      paymentStatus: 'PAID',
+      settledPaymentTransactionId: null,
+      manualHoldTransactionId: null,
+      paymentTransactions: {
+        none: {
+          status: { notIn: ['FAILED', 'REJECTED', 'EXPIRED', 'CANCELED'] },
+        },
+      },
+    },
+    select: {
+      id: true,
+      reservationStatus: true,
+      registrationEntry: { select: { runnerId: true } },
+    },
+  });
+  if (!free.length) return;
+  const reasonFree = 'Đơn miễn phí chưa được duyệt khi giải xuất phát.';
+  await tx.registrationOrder.updateMany({
+    where: { id: { in: free.map((o) => o.id) }, approvalStatus: 'PENDING' },
+    data: {
+      approvalStatus: 'REJECTED',
+      reservationStatus: 'RELEASED',
+      paymentExpiresAt: null,
+    },
+  });
+  await tx.auditLog.createMany({
+    data: free.map((o) => ({
+      actorUserId: actor,
+      entityType: 'REGISTRATION_ORDER',
+      entityId: o.id,
+      action: 'REGISTRATION_REJECTED',
+      reason: reasonFree,
+      beforeData: {
+        approvalStatus: 'PENDING',
+        reservationStatus: o.reservationStatus,
+      },
+      afterData: {
+        approvalStatus: 'REJECTED',
+        reservationStatus: 'RELEASED',
+        amountDue: 0,
+      },
+    })),
+  });
+  const notices = free.map((o) => ({
+    id: randomUUID(),
+    raceId,
+    userId: o.registrationEntry!.runnerId,
+    eventKey: 'REJECTED:' + o.id,
+    message: 'Đơn ' + o.id + ' bị từ chối. ' + reasonFree,
+  }));
+  await tx.raceNotification.createMany({ data: notices });
+  await tx.outboxJob.createMany({
+    data: notices.map((n) => ({
+      type: 'SEND_NOTIFICATION' as const,
+      deduplicationKey: 'registration-notice:' + n.id,
+      payload: { channel: 'ORDER_DECISION_EMAIL', notificationId: n.id },
+    })),
+  });
 }
 
 async function requestRemainders(

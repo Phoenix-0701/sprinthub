@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -40,6 +41,72 @@ const headers = {
   PASSINGS: 'PASSINGS;2;7',
   LISTFILES: 'LISTFILES;2;6,0,,;7,2,,',
 };
+
+test('P2-10 preserves old quarantine rows and separates batch failures from a bad first passing', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sprinthub-quarantine-'));
+  const file = join(dir, 'old.sqlite');
+  t.after(() => rmSync(dir, { recursive: true }));
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE bridge_quarantine (
+    box TEXT NOT NULL, file INTEGER NOT NULL, first_no INTEGER NOT NULL,
+    received_at TEXT NOT NULL, raw_batch TEXT NOT NULL, issue TEXT NOT NULL,
+    PRIMARY KEY(box,file,first_no));
+    INSERT INTO bridge_quarantine VALUES('D-7',6,3,'previous','old data','prior issue');`);
+  old.close();
+  const store = new BridgeStore(file);
+  try {
+    const db = store.outbox.db;
+    let frame = ['bad frame', rows[1]];
+    const conn = { request: async (cmd) => headers[cmd] ?? frame };
+    const identity = await identify(conn, boxId);
+    const collect = () => collectCurrent(conn, store, 'START', identity);
+    await assert.rejects(collect(), /hộp/);
+    await assert.rejects(collect(), /hộp/);
+    assert.equal(store.cursor(boxId, 7), 0);
+    const parts = rows[0].split(';');
+    parts[2] = '2026-02-31';
+    frame = [parts.join(';'), rows[1]];
+    await collect();
+    assert.equal(store.cursor(boxId, 7), 2);
+    const issues = db
+      .prepare(
+        'SELECT scope,issue,raw_batch FROM bridge_quarantine WHERE file=7 AND first_no=1 ORDER BY scope',
+      )
+      .all();
+    assert.deepEqual(
+      issues.map((r) => r.scope),
+      ['BATCH', 'PASSING'],
+    );
+    assert.match(issues[0].raw_batch, /bad frame/);
+    assert.match(issues[1].raw_batch, /2026-02-31/);
+    assert.equal(
+      db.prepare('SELECT count(*) AS n FROM bridge_passings').get().n,
+      2,
+    );
+    assert.equal(
+      db.prepare('SELECT issue FROM bridge_outbox WHERE passing_no=1').get()
+        .issue,
+      'INVALID_PASSING',
+    );
+  } finally {
+    store.close();
+  }
+  const reopened = new BridgeStore(file);
+  try {
+    const db = reopened.outbox.db;
+    assert.equal(
+      db.prepare('SELECT count(*) AS n FROM bridge_quarantine').get().n,
+      3,
+    );
+    assert.equal(
+      db.prepare('SELECT raw_batch FROM bridge_quarantine WHERE file=6').get()
+        .raw_batch,
+      'old data',
+    );
+  } finally {
+    reopened.close();
+  }
+});
 
 test('response framing survives every byte boundary, UTF-8 and coalesced records', async () => {
   const message = Buffer.from('Hộp số 1\r\n' + sample);

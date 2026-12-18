@@ -232,7 +232,12 @@ export class OrderQueries {
         >`SELECT p.id AS "maGiaoDich",o.id AS "maDangKy",e.distance_id AS "maCuLy",${kind} AS type,p.amount AS "soTien",${refunded}::decimal AS "daHoan",(p.amount-${refunded})::decimal AS "conLai",
           (SELECT (payload->>'amount100')::decimal/100 FROM payment_webhook_events WHERE transaction_id=p.id AND signature_verified AND error_code='04' AND (payload->>'amount100') ~ '^[0-9]{1,20}$' ORDER BY received_at DESC,id LIMIT 1) AS "soTienCongBao",
 (SELECT payload->>'currency' FROM payment_webhook_events WHERE transaction_id=p.id AND signature_verified AND error_code='04' ORDER BY received_at DESC,id LIMIT 1) AS "tienTeCongBao",
-COALESCE((SELECT reason FROM payment_refunds WHERE transaction_id=p.id AND status<>'CANCELED' ORDER BY created_at DESC,id LIMIT 1),CASE WHEN ${stranded} THEN 'LATE_PAYMENT_REGISTRATION_LOCKED'::"RefundReason" END) AS "lyDoHoan",p.status AS "ttGiaoDich",o.payment_status AS "ttThanhToan" ${scope} ORDER BY p.transaction_time,p.id LIMIT ${limit} OFFSET ${skip}`,
+COALESCE(
+            (SELECT reason FROM payment_refunds WHERE transaction_id=p.id AND status IN ('REQUESTED','PROCESSING','FAILED')
+             ORDER BY (status='FAILED'),created_at DESC,id LIMIT 1),
+            CASE WHEN ${stranded} THEN 'LATE_PAYMENT_REGISTRATION_LOCKED'::"RefundReason" END,
+            (SELECT reason FROM payment_refunds WHERE transaction_id=p.id AND status='SUCCEEDED' ORDER BY created_at DESC,id LIMIT 1)
+          ) AS "lyDoHoan",p.status AS "ttGiaoDich",o.payment_status AS "ttThanhToan" ${scope} ORDER BY p.transaction_time,p.id LIMIT ${limit} OFFSET ${skip}`,
       ],
       { isolationLevel: 'RepeatableRead' },
     );

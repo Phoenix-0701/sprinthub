@@ -63,11 +63,33 @@ function distanceView(d: RaceDistance) {
   };
 }
 async function distance(tx: Tx, user: string, id: string, locked = true) {
-  const d = await tx.raceDistance.findUnique({ where: { id } });
-  if (!d) return missing();
-  const race = await owner(tx, user, d.raceId, locked);
+  const ref = await tx.raceDistance.findUnique({
+    where: { id },
+    select: { raceId: true },
+  });
+  if (!ref) return missing();
+  const race = await owner(tx, user, ref.raceId, locked);
+  // Lock the parent before any checkpoint or wave. Never reuse a pre-lock snapshot.
+  const [row] = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM race_distances WHERE id=${id} AND race_id=${ref.raceId} FOR UPDATE`;
+  if (!row) return missing();
+  const d = await tx.raceDistance.findUniqueOrThrow({ where: { id } });
   if (locked && d.timingCanceledAt) conflict('Cự ly đã hủy.');
   return { ...d, race };
+}
+async function lockedStation(tx: Tx, user: string, id: string) {
+  const ref = await tx.checkpoint.findUnique({
+    where: { id },
+    select: { distanceId: true },
+  });
+  if (!ref) return missing();
+  const d = await distance(tx, user, ref.distanceId);
+  const station = await tx.checkpoint.findUnique({
+    where: { id, distanceId: d.id },
+  });
+  if (!station) return missing();
+  return { d, station };
 }
 const ageView = (a: AgeGroup) => ({
   maNhomTuoi: a.id,
@@ -386,10 +408,7 @@ export class CourseService {
     // Read after the organizer lock so a registration that just committed
     // under its shared race lock is visible before we move any ranges.
     return transact(this.db, async (tx) => {
-      await distance(tx, user, id);
-      const d = await tx.raceDistance.findUnique({ where: { id } });
-      if (!d) return missing();
-      if (d.timingCanceledAt) conflict('Cự ly đã hủy.');
+      const d = await distance(tx, user, id);
       ranges(rows, d.minAge);
       const old = await tx.ageGroup.findMany({
           where: { distanceId: id },
@@ -456,9 +475,16 @@ export class CourseService {
   }
   deleteAge(user: string, id: string) {
     return write(this.db, async (tx) => {
-      const a = await tx.ageGroup.findUnique({ where: { id } });
+      const ref = await tx.ageGroup.findUnique({
+        where: { id },
+        select: { distanceId: true },
+      });
+      if (!ref) return missing();
+      const d = await distance(tx, user, ref.distanceId);
+      const a = await tx.ageGroup.findUnique({
+        where: { id, distanceId: d.id },
+      });
       if (!a) return missing();
-      const d = await distance(tx, user, a.distanceId);
       ranges(
         (
           await tx.ageGroup.findMany({
@@ -531,9 +557,7 @@ export class CourseService {
   }
   editStation(user: string, id: string, p: StationInput) {
     return write(this.db, async (tx) => {
-      const c = await tx.checkpoint.findUnique({ where: { id } });
-      if (!c) return missing();
-      const d = await distance(tx, user, c.distanceId);
+      const { d } = await lockedStation(tx, user, id);
       const others = await tx.checkpoint.findMany({
         where: { distanceId: d.id, id: { not: id } },
       });
@@ -545,9 +569,7 @@ export class CourseService {
   }
   deleteStation(user: string, id: string) {
     return write(this.db, async (tx) => {
-      const c = await tx.checkpoint.findUnique({ where: { id } });
-      if (!c) return missing();
-      await distance(tx, user, c.distanceId);
+      const { station: c } = await lockedStation(tx, user, id);
       if (c.isMandatory && c.checkpointType !== 'CP')
         conflict('Không xóa trạm START/FINISH bắt buộc.');
       await removable(tx, user, [id]);
@@ -576,24 +598,21 @@ export class CourseService {
     return write(this.db, async (tx) => {
       const ref = await tx.startWave.findUnique({
         where: { id },
-        select: { distance: { select: { raceId: true } } },
+        select: { distanceId: true },
       });
       if (!ref) return missing();
-      const race = await owner(tx, user, ref.distance.raceId);
-      const w = await tx.startWave.findUniqueOrThrow({
-        where: { id },
-        include: {
-          distance: {
-            select: { timingCanceledAt: true, timingClosedAt: true },
-          },
-        },
+      const d = await distance(tx, user, ref.distanceId, false);
+      const race = d.race;
+      const w = await tx.startWave.findUnique({
+        where: { id, distanceId: d.id },
       });
+      if (!w) return missing();
       const running = race.status === 'IN_PROGRESS';
       const name = input.tenWave?.trim() ?? w.name;
       if (
         ['COMPLETED', 'CANCELED'].includes(race.status) ||
-        w.distance.timingCanceledAt ||
-        w.distance.timingClosedAt ||
+        d.timingCanceledAt ||
+        d.timingClosedAt ||
         w.gunStartTime ||
         !['SCHEDULED', 'READY'].includes(w.status) ||
         (running && name !== w.name)
@@ -632,7 +651,7 @@ export class CourseService {
           timeZone: 'Asia/Ho_Chi_Minh',
           hour12: false,
         });
-        await queueAnnouncement(tx, ref.distance.raceId, {
+        await queueAnnouncement(tx, d.raceId, {
           phamVi: 'BY_WAVE',
           targetIds: [id],
           tieuDe: 'Thay đổi giờ xuất phát dự kiến',
@@ -656,6 +675,7 @@ export class CourseService {
       const removed = await tx.startWave.deleteMany({
         where: {
           id,
+          distanceId: w.distanceId,
           gunStartTime: null,
           status: { in: ['SCHEDULED', 'READY'] },
           registrationOrders: { none: {} },

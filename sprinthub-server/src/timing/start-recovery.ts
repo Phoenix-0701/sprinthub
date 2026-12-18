@@ -11,24 +11,40 @@ import {
 
 // An originally evidence-only START keeps that flag for idempotent replays.
 // Its recovery is durable even if a later read makes the scan ambiguous.
-export async function wasRestoredStart(
+export async function restoredStartCode(
   tx: Tx,
   registrationId: string,
   checkpointId: string,
-  code: string,
+  waveId: string,
 ) {
-  return !!(await tx.auditLog.findFirst({
+  const decision = await tx.auditLog.findFirst({
     where: {
       entityType: 'REGISTRATION_ORDER',
       entityId: registrationId,
-      action: 'START_REEVALUATED',
-      AND: [
-        { afterData: { path: ['maTram'], equals: checkpointId } },
-        { afterData: { path: ['maLuotDoc'], equals: code } },
+      afterData: { path: ['maTram'], equals: checkpointId },
+      OR: [
+        {
+          action: 'START_REEVALUATED',
+          afterData: { path: ['maWave'], equals: waveId },
+        },
+        // Keeping a different valid scan supersedes the previous recovery.
+        // A protected/ambiguous scan is not a new operator decision.
+        {
+          action: 'START_RETAINED',
+          afterData: { path: ['decision'], equals: 'KEEP_SELECTED' },
+        },
       ],
     },
-    select: { id: true },
-  }));
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { afterData: true },
+  });
+  const data = decision?.afterData;
+  return data &&
+    typeof data === 'object' &&
+    !Array.isArray(data) &&
+    typeof data.maLuotDoc === 'string'
+    ? data.maLuotDoc
+    : null;
 }
 
 // Caller holds the distance lock. Only re-examine the portion of this wave's
@@ -173,7 +189,8 @@ export async function recoverStarts(
         scan.rfidReview ||
         scan.passageStatus !== 'NEEDS_VERIFICATION' ||
         !scan.selectedRawRead?.evidenceOnly ||
-        (await wasRestoredStart(tx, order, pair.checkpointId, scan.scanCode)));
+        (await restoredStartCode(tx, order, pair.checkpointId, waveId)) ===
+          scan.scanCode);
     if (requested.length > 1)
       conflict(
         'START_SELECTION_INVALID',
@@ -194,6 +211,7 @@ export async function recoverStarts(
           action: 'START_RETAINED',
           afterData: {
             maTram: pair.checkpointId,
+            maWave: waveId,
             maLuotDoc: scan.scanCode,
             candidates,
             status: scan.passageStatus,

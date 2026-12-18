@@ -30,7 +30,9 @@ export async function owner(
 }
 export async function write<T>(db: PrismaService, fn: (tx: Tx) => Promise<T>) {
   try {
-    return await authTransaction(db, fn);
+    // All configuration writers take owner() first. Reads after waiting must
+    // include entries committed by holders of the shared race lock.
+    return await authTransaction(db, fn, 'ReadCommitted');
   } catch (e) {
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&

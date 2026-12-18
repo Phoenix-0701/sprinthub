@@ -3,6 +3,45 @@ import { DatabaseSync } from 'node:sqlite';
 import { loadMapping } from './normalize.mjs';
 import { Outbox } from './outbox.mjs';
 
+const quarantineTable = `CREATE TABLE IF NOT EXISTS bridge_quarantine (
+  box TEXT NOT NULL, file INTEGER NOT NULL, first_no INTEGER NOT NULL,
+  received_at TEXT NOT NULL, raw_batch TEXT NOT NULL, issue TEXT NOT NULL,
+  scope TEXT NOT NULL CHECK(scope IN ('BATCH','PASSING')),
+  PRIMARY KEY(box,file,first_no,scope,issue)
+);`;
+
+function upgradeQuarantine(db) {
+  const current = () =>
+    db
+      .prepare("PRAGMA table_info('bridge_quarantine')")
+      .all()
+      .some((c) => c.name === 'scope');
+  if (current()) return;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    // A second Bridge may have upgraded this ledger while we waited.
+    if (!current()) {
+      db.exec(`
+        ALTER TABLE bridge_quarantine RENAME TO bridge_quarantine_v1;
+        ${quarantineTable}
+        INSERT INTO bridge_quarantine(box,file,first_no,received_at,raw_batch,issue,scope)
+        SELECT q.box,q.file,q.first_no,q.received_at,q.raw_batch,q.issue,
+          CASE WHEN EXISTS (
+            SELECT 1 FROM bridge_passings p WHERE p.box_id=q.box AND p.file_number=q.file
+              AND p.passing_no=q.first_no AND p.received_at=q.received_at
+              AND q.raw_batch=p.raw_line || char(13,10)
+          ) THEN 'PASSING' ELSE 'BATCH' END
+        FROM bridge_quarantine_v1 q;
+        DROP TABLE bridge_quarantine_v1;
+      `);
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export class BridgeStore {
   #db;
 
@@ -24,16 +63,13 @@ export class BridgeStore {
           box_id TEXT NOT NULL, file_number INTEGER NOT NULL, last_passing INTEGER NOT NULL,
           PRIMARY KEY (box_id, file_number)
         ) WITHOUT ROWID;
-        CREATE TABLE IF NOT EXISTS bridge_quarantine (
-          box TEXT NOT NULL, file INTEGER NOT NULL, first_no INTEGER NOT NULL,
-          received_at TEXT NOT NULL, raw_batch TEXT NOT NULL, issue TEXT NOT NULL,
-          PRIMARY KEY(box,file,first_no)
-        );
+        ${quarantineTable}
         CREATE TABLE IF NOT EXISTS bridge_devices (
           box_id TEXT PRIMARY KEY, station TEXT NOT NULL, observed_at TEXT NOT NULL,
           snapshot TEXT NOT NULL
         );
       `);
+      upgradeQuarantine(this.#db);
       this.outbox = new Outbox(this.#db, mapping);
       if (!deferReconcile) this.outbox.reconcile();
     } catch (error) {
@@ -42,10 +78,21 @@ export class BridgeStore {
     }
   }
 
-  quarantine(box, file, first, lines, received, issue) {
+  quarantine(box, file, first, lines, received, issue, scope = 'BATCH') {
     this.#db
-      .prepare('INSERT OR IGNORE INTO bridge_quarantine VALUES (?,?,?,?,?,?)')
-      .run(box, file, first, received, lines.join('\r\n') + '\r\n\r\n', issue);
+      .prepare(
+        `INSERT INTO bridge_quarantine(box,file,first_no,received_at,raw_batch,issue,scope)
+        VALUES (?,?,?,?,?,?,?) ON CONFLICT(box,file,first_no,scope,issue) DO NOTHING`,
+      )
+      .run(
+        box,
+        file,
+        first,
+        received,
+        lines.join('\r\n') + '\r\n\r\n',
+        issue,
+        scope,
+      );
   }
 
   observe(station, snapshot) {
@@ -125,6 +172,7 @@ export class BridgeStore {
             [row.raw.slice(0, -2)],
             receivedAt,
             row.parseError,
+            'PASSING',
           );
         this.outbox.enqueue({
           parse_issue: row.parseError ? 'INVALID_PASSING' : null,

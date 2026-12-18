@@ -111,10 +111,17 @@ export class InvitationsService {
             );
           const ids = invite.checkpoints.map((cp) => cp.checkpointId);
           if (ids.length) {
-            // Lock both checkpoints and their distances against moving to another race during acceptance.
+            // Lock all parents in stable order, then revalidate their children.
+            const distances = await tx.$queryRaw<{ id: string }[]>`
+            SELECT d.id FROM race_distances d WHERE d.race_id=${invite.raceId}
+            AND EXISTS(SELECT 1 FROM checkpoints c WHERE c.distance_id=d.id AND c.id=ANY(${ids}::text[]))
+            ORDER BY d.id FOR SHARE`;
+            const parents = distances.map((d) => d.id);
             const valid = await tx.$queryRaw<
               { id: string }[]
-            >`SELECT c.id FROM checkpoints c JOIN race_distances d ON c.distance_id=d.id WHERE c.id=ANY(${ids}::text[]) AND d.race_id=${invite.raceId} FOR SHARE OF c,d`;
+            >`SELECT id FROM checkpoints
+            WHERE id=ANY(${ids}::text[]) AND distance_id=ANY(${parents}::text[])
+            ORDER BY id FOR SHARE`;
             if (valid.length !== ids.length)
               return authError(
                 409,

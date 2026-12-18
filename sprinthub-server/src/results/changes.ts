@@ -358,7 +358,7 @@ export async function applyChange(
         old.scanCode,
         'REPLACE_INVALID_PASSAGE',
         old,
-        saved,
+        { ...saved, registrationId: entry.registrationId },
         reason,
       );
     await unlock(tx, r.id);

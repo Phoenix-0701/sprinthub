@@ -1,4 +1,4 @@
-import { wasRestoredStart } from './start-recovery.js';
+import { restoredStartCode } from './start-recovery.js';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { Checkpoint, RawChipRead, ScanSyncSource } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
@@ -265,21 +265,20 @@ async function accept(
       retryable: false,
     };
   }
-  // A recovered START keeps its original Bridge ACK. Include the selected
-  // timestamp in debounce without reopening other warm-up evidence.
+  // An earlier offline read can replace the selected scan without resolving
+  // its conflict with an audited START. The raw ACK must stay evidence-only.
+  const startGun = p.checkpointType === 'START' ? gun : null;
   const restored =
-    p.checkpointType === 'START' &&
-    scan?.selectedRawReadId &&
-    gun &&
-    scan.rawTimestamp >= gun &&
-    (scan.passageStatus === 'VALID' ||
-      scan.rfidReview ||
-      (await wasRestoredStart(tx, o.id, p.id, scan.scanCode)))
-      ? scan.selectedRawReadId
+    startGun && scan
+      ? await restoredStartCode(tx, o.id, p.id, o.wave.id)
       : null;
-  const eligible = restored
-    ? { OR: [{ evidenceOnly: false }, { id: restored }] }
-    : { evidenceOnly: false };
+  const eligible = {
+    ...(startGun ? { deviceTimestamp: { gte: startGun } } : {}),
+    OR: [
+      { evidenceOnly: false },
+      ...(restored ? [{ scanCode: restored }] : []),
+    ],
+  };
   const first = await tx.rawChipRead.findFirstOrThrow({
     where: { ...pair, ...eligible },
     orderBy: [{ deviceTimestamp: 'asc' }, { scanCode: 'asc' }],
@@ -306,14 +305,14 @@ async function accept(
   const abnormal =
     !!review ||
     (await tx.rawChipRead.count({
-      where: { ...pair, ...eligible, deviceTimestamp: { gt: end } },
+      where: { ...pair, AND: [eligible, { deviceTimestamp: { gt: end } }] },
     })) > 0;
   await tx.rawChipRead.updateMany({
     where: {
       ...pair,
       evidenceOnly: false,
       id: { not: first.id },
-      deviceTimestamp: { lte: end },
+      deviceTimestamp: { ...(startGun ? { gte: startGun } : {}), lte: end },
       isDuplicate: false,
     },
     data: { isDuplicate: true },

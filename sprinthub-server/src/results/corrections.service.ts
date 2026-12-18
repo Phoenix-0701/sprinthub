@@ -1,3 +1,4 @@
+import { lockUserRow } from '../auth/auth.database.js';
 import { pinTemplate } from '../reporting/certificate-template.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -36,6 +37,8 @@ export class CorrectionsService {
   correct(user: string, id: string, key: string | undefined, d: Correction) {
     const c = parseChange(d.thayDoi);
     return transact(this.db, async (tx) => {
+      // Check current permissions even when once() can replay an old response.
+      await lockUserRow(tx, user);
       const distance = await scope(tx, user, id);
       return once(
         tx,

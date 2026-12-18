@@ -96,3 +96,44 @@ test('live bridge, restart, file rollover and raw lookup through real CLIs and s
       db.close();
     }
   });
+
+test(
+  'P2-09 read commands wait for a short SQLite lock and report a persistent one',
+  { timeout: 15000 },
+  async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'sprinthub-busy-'));
+    const path = join(dir, 'busy.sqlite');
+    const db = new DatabaseSync(path);
+    t.after(() => {
+      db.close();
+      rmSync(dir, { recursive: true });
+    });
+    db.exec(`CREATE TABLE bridge_passings(box_id TEXT,file_number INTEGER,passing_no INTEGER);
+    INSERT INTO bridge_passings VALUES('D-7001',7,1);`);
+    const read = () =>
+      [['--show', 'D-7001/7/1'], ['--mapping-status']].map((args) =>
+        execute(process.execPath, [bridge, '--db', path, ...args], {
+          windowsHide: true,
+        }),
+      );
+    db.exec('BEGIN EXCLUSIVE');
+    const brief = Promise.allSettled(read());
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    db.exec('COMMIT');
+    for (const result of await brief) assert.equal(result.status, 'fulfilled');
+    db.exec('BEGIN EXCLUSIVE');
+    const start = Date.now();
+    await Promise.all(
+      read().map((cmd) =>
+        assert.rejects(
+          cmd,
+          (error) =>
+            error.code === 1 &&
+            error.stderr.includes('SQLite vẫn đang bận sau 3 giây'),
+        ),
+      ),
+    );
+    assert.ok(Date.now() - start >= 2900);
+    db.exec('ROLLBACK');
+  },
+);

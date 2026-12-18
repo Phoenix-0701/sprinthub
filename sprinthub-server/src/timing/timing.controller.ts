@@ -155,7 +155,7 @@ export class TimingController {
   @ApiOperation({
     summary: 'API-58 · Xuất phát wave',
     description:
-      'Phát súng đầu tiên khóa duyệt đơn toàn giải, kể cả cự ly chưa xuất phát. Khoản đã thu của đơn còn chờ duyệt vào REFUND_PENDING ở API-47. Hệ thống không tự chuyển tiền. Trạm bridge cần heartbeat mới, decoder hoạt động và đủ ăng-ten, ánh xạ thẻ và sai lệch decoder so với máy chủ cộng độ bất định tối đa 500 ms. Lỗi 409 STATIONS_NOT_READY_FOR_START hoặc STATION_CLOCK_OUT_OF_SYNC.',
+      'Phát súng đầu tiên khóa duyệt đơn toàn giải, kể cả cự ly chưa xuất phát. Khoản đã thu của đơn còn chờ duyệt vào REFUND_PENDING ở API-47. Đơn miễn phí đủ bằng chứng còn chờ duyệt chuyển sang REJECTED và RELEASED, có thông báo và không lập khoản hoàn. Hệ thống không tự chuyển tiền. Trạm bridge cần heartbeat mới, decoder hoạt động và đủ ăng-ten, ánh xạ thẻ và sai lệch decoder so với máy chủ cộng độ bất định tối đa 500 ms. Lỗi 409 STATIONS_NOT_READY_FOR_START hoặc STATION_CLOCK_OUT_OF_SYNC.',
   })
   gun(
     @Req() req: AuthRequest,
@@ -172,7 +172,11 @@ export class TimingController {
       'Giờ súng, số lượng VĐV theo phân loại và các mã START khôi phục hoặc cần xác minh. Khi có nhiều ứng viên, trả 409 START_SELECTION_REQUIRED kèm candidates.',
     schema: timingResponses.adjustedGunStart,
   })
-  @ApiOperation({ summary: 'API-59 · Hiệu chỉnh giờ súng' })
+  @ApiOperation({
+    summary: 'API-59 · Hiệu chỉnh giờ súng',
+    description:
+      'Chỉ xét các lượt START từ giờ súng hiện tại. Nếu mốc đã khôi phục và lượt đồng bộ muộn nằm ngoài cửa sổ chống dội, VĐV phải được xác minh trước khi xếp hạng. Một lượt dội không giải quyết xung đột này.',
+  })
   adjust(
     @Req() req: AuthRequest,
     @Param('maWave') id: string,

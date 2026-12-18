@@ -198,6 +198,51 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
       completionPercent: null,
     });
   }, 30000);
+  it('P1-04: first gun closes a free pending order exactly once without a refund', async () => {
+    const s = await fixture();
+    const id = (await s.newOrder(s.other).expect(201)).body.maDangKy;
+    const approved = await s.register(s.auth, randomUUID());
+    await s.ready(s.start);
+    await s.ready(s.finish);
+    const key = randomUUID();
+    await s.gun(key).expect(200);
+    await s.gun(key).expect(200);
+    expect(
+      await s.prisma.registrationOrder.findUnique({ where: { id } }),
+    ).toMatchObject({
+      approvalStatus: 'REJECTED',
+      reservationStatus: 'RELEASED',
+      settledPaymentTransactionId: null,
+    });
+    expect(
+      (
+        await s.prisma.registrationOrder.findUniqueOrThrow({
+          where: { id: approved },
+        })
+      ).approvalStatus,
+    ).toBe('APPROVED');
+    expect(await s.prisma.paymentRefund.count()).toBe(0);
+    expect(
+      await s.prisma.auditLog.count({
+        where: { entityId: id, action: 'REGISTRATION_REJECTED' },
+      }),
+    ).toBe(1);
+    const notices = await s.prisma.raceNotification.findMany({
+      where: { eventKey: 'REJECTED:' + id },
+    });
+    expect(notices).toHaveLength(1);
+    expect(
+      await s.prisma.outboxJob.count({
+        where: { deduplicationKey: 'registration-notice:' + notices[0].id },
+      }),
+    ).toBe(1);
+    const stats = await s.http
+      .get(s.operator + '/races/' + s.race.id + '/statistics')
+      .set('Authorization', s.auth)
+      .expect(200);
+    expect(stats.body.totals.pending).toBe(0);
+  }, 30000);
+
   it('P0+02: first gun queues outstanding balance of paid but unapproved registrations once', async () => {
     const s = await fixture(100000);
     const later = await s.prisma.raceDistance.create({
@@ -694,7 +739,70 @@ export function timingScenarios(setup: ReturnType<typeof registrationFixture>) {
             gunStartTimeSnapshot: new Date(gun),
           },
         });
-        await resolve((await s.result(b)).id).expect(200);
+        const canceledId = (await s.result(b)).id;
+        await resolve(canceledId).expect(200);
+        // Simulate legacy timing surviving a manual cancellation.
+        await s.prisma.athleteResult.update({
+          where: { id: canceledId },
+          data: { chipTimeMs: 69000n, chipTimeSeconds: 69 },
+        });
+        const verifyAgain = () =>
+          s.http
+            .post(s.operator + '/result-boards/' + board.id + '/verify')
+            .set('Authorization', s.auth);
+        expect((await verifyAgain().expect(409)).body.code).toBe(
+          'CANCELED_WAVE_SNAPSHOT_MISMATCH',
+        );
+        await s.prisma.leaderboardVersion.update({
+          where: { id: board.id },
+          data: { status: 'VERIFIED' },
+        });
+        const finalize = await s.http
+          .post(s.base + '/organizer/result-boards/' + board.id + '/finalize')
+          .set('Authorization', s.auth)
+          .send({})
+          .expect(409);
+        expect(finalize.body.code).toBe('CANCELED_WAVE_SNAPSHOT_MISMATCH');
+        await s.prisma.athleteResult.update({
+          where: { id: canceledId },
+          data: {
+            gunStartTimeSnapshot: new Date(gun),
+            chipTimeMs: null,
+            chipTimeSeconds: null,
+          },
+        });
+        for (const [p, offset] of [
+          [s.start, 3000],
+          [s.finish, 72000],
+        ] as const) {
+          await s.prisma.checkpointScan.create({
+            data: {
+              checkpointId: p.id,
+              chipId: chipB,
+              scanCode: randomUUID(),
+              rawTimestamp: new Date(gun + offset),
+            },
+          });
+        }
+        await s.http
+          .post(s.operator + '/distances/' + s.dist.id + '/recalculate')
+          .set('Authorization', s.auth)
+          .expect(200);
+        expect(await s.result(b)).toMatchObject({
+          competitionStatus: 'NEEDS_VERIFICATION',
+          statusConfirmedById: null,
+          chipTimeMs: null,
+          chipTimeSeconds: null,
+          gunTimeSeconds: null,
+          gunTimeMs: null,
+          genderRank: null,
+          ageGroupRank: null,
+        });
+        await verifyAgain().expect(409);
+        expect(
+          await s.prisma.checkpointScan.count({ where: { chipId: chipB } }),
+        ).toBe(2);
+        await resolve(canceledId).expect(200);
         expect(await s.result(b)).toMatchObject({
           waveIdSnapshot: waveB.id,
           gunStartTimeSnapshot: null,

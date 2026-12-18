@@ -5,7 +5,10 @@ import { randomUUID } from 'node:crypto';
 import { notify } from './notifications.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { absent, conflict, transact } from '../registrations/transactions.js';
-import { capturePayment } from '../registrations/settlement.js';
+import {
+  capturePayment,
+  outstandingPayment,
+} from '../registrations/settlement.js';
 import { seatsOpenAt } from '../registrations/seat-window.js';
 import { scopedOrder, waitingWave, audit } from './scope.js';
 import type {
@@ -75,14 +78,16 @@ export class OrderManagement {
             o.paymentStatus,
           )
         ) {
+          const outstanding = await outstandingPayment(tx, o, distance);
           const retry =
+            !outstanding &&
             o.reservationStatus === 'CONFIRMED' &&
             o.manualHoldTransactionId === id &&
             o.approvalStatus === 'PENDING' &&
             seatsOpenAt(distance, now);
           await tx.registrationOrder.update({
             where: { id: o.id },
-            data: {
+            data: outstanding ?? {
               paymentStatus: 'PAYMENT_REJECTED',
               manualHoldTransactionId: null,
               ...(retry

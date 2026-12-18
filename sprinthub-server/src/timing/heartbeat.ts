@@ -43,10 +43,22 @@ export async function recordHeartbeat(
   received: Date,
   stationAuthenticated: boolean,
 ) {
-  const rows = await tx.$queryRaw<
+  // Use separate row locks so the join plan cannot lock a checkpoint first.
+  const [scope] = await tx.$queryRaw<{ raceId: string; distanceId: string }[]>`
+    SELECT r.id AS "raceId", d.id AS "distanceId" FROM races r
+    JOIN race_distances d ON d.race_id=r.id JOIN checkpoints p ON p.distance_id=d.id
+    WHERE p.id=${id} FOR SHARE OF r`;
+  if (!scope) return absent();
+  const [distance] = await tx.$queryRaw<
     { id: string }[]
-  >`SELECT p.id FROM checkpoints p JOIN race_distances d ON d.id=p.distance_id WHERE p.id=${id} FOR UPDATE OF d,p`;
-  if (!rows.length) return absent();
+  >`SELECT id FROM race_distances
+    WHERE id=${scope.distanceId} AND race_id=${scope.raceId} FOR UPDATE`;
+  if (!distance) return absent();
+  const [point] = await tx.$queryRaw<
+    { id: string }[]
+  >`SELECT id FROM checkpoints
+    WHERE id=${id} AND distance_id=${distance.id} FOR UPDATE`;
+  if (!point) return absent();
   const station = await tx.checkpoint.findUniqueOrThrow({
     where: { id },
     select: {

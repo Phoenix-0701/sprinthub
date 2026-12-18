@@ -74,22 +74,26 @@ export function rememberMapping(db, mapping, race) {
     throw Error(
       'Lịch sử đang gán nhiều mã cho cùng chip. Cần đối soát trước khi nạp.',
     );
-  const save = db.prepare(`INSERT INTO sprinthub_tag_history VALUES (?,?,?,?,?)
-    ON CONFLICT(race,bib_set,code) DO UPDATE SET holder=coalesce(holder,excluded.holder)
-    WHERE chip=excluded.chip AND (holder IS NULL OR excluded.holder IS NULL OR holder=excluded.holder)`);
-  const mismatch = db.prepare(
-    `SELECT 1 FROM sprinthub_tag_history WHERE race=? AND chip=? AND
-     (bib_set<>? OR code<>? OR (? IS NOT NULL AND holder IS NOT ?))`,
+  const byChip = db.prepare(
+    'SELECT bib_set,code,holder FROM sprinthub_tag_history WHERE race=? AND chip=?',
   );
+  const save = db.prepare(`INSERT INTO sprinthub_tag_history VALUES (?,?,?,?,?)
+    ON CONFLICT(race,bib_set,code) DO NOTHING`);
   function pin({ bibSet, code, chip, holder = null }) {
     if (!code || !chip) throw Error('Thiếu mã thẻ trong lịch sử.');
     const set = bibSet === '0' ? '' : (bibSet ?? '');
-    // A missing historical holder cannot establish a runner's identity.
-    if (
-      mismatch.get(race, chip, set, code, holder, holder) ||
-      !save.run(race, set, code, chip, holder).changes
-    )
-      throw Error('Không thể đổi chủ hoặc đổi mã của thẻ đã dùng trong giải.');
+    // Treat a replay as a read. Neither an unknown holder nor an old file
+    // can assign or replace the identity attached to an existing tag.
+    const prior = byChip.get(race, chip);
+    if (prior) {
+      if (
+        prior.bib_set === set &&
+        prior.code === code &&
+        (holder === null || prior.holder === holder)
+      )
+        return;
+    } else if (save.run(race, set, code, chip, holder).changes) return;
+    throw Error('Không thể đổi chủ hoặc đổi mã của thẻ đã dùng trong giải.');
   }
   // Old databases contain the original tag and chip in their saved payloads.
   if (

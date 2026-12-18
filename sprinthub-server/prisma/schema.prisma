@@ -644,7 +644,7 @@ model BibChangeHistory {
   newBibNumber    String   @map("new_bib_number")
   reason          String   @map("reason")
   changedByUserId String   @map("changed_by_user_id")
-  changedAt       DateTime @default(now()) @map("changed_at")
+  changedAt       DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @map("changed_at")
 
   registrationOrder RegistrationOrder @relation(fields: [registrationId], references: [id], onDelete: Restrict)
 
@@ -656,7 +656,7 @@ model PaymentTransaction {
   holdExpiresAtSnapshot DateTime? @map("hold_expires_at_snapshot")
   id              String            @id @default(uuid()) @map("id")
   amount          Decimal           @map("amount") @db.Decimal(12, 2)
-  transactionTime DateTime          @default(now()) @map("transaction_time")
+  transactionTime DateTime          @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @map("transaction_time")
   status          TransactionStatus @default(PAYMENT_PENDING) @map("status")
   registrationId  String            @map("registration_id")
 
@@ -796,7 +796,7 @@ model LeaderboardVersion {
   isForceFinalized Boolean           @default(false) @map("is_force_finalized")
   finalizeReason   String?           @map("finalize_reason")
   createdByUserId  String?           @map("created_by_user_id")
-  createdAt        DateTime          @default(now()) @map("created_at")
+  createdAt        DateTime          @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @map("created_at")
   distanceId       String            @map("distance_id")
 
   distance           RaceDistance        @relation("DistanceVersions", fields: [distanceId], references: [id], onDelete: Restrict)
@@ -902,7 +902,7 @@ model ComplaintOrder {
   resolutionStatus ComplaintStatus @default(OPEN) @map("resolution_status")
   decisionReason   String?         @map("decision_reason")
   needInfoDeadline DateTime?       @map("need_info_deadline")
-  createdAt        DateTime        @default(now()) @map("created_at")
+  createdAt        DateTime        @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @map("created_at")
   resolvedAt       DateTime?       @map("resolved_at")
   updatedAt        DateTime        @updatedAt @map("updated_at")
 
@@ -987,7 +987,7 @@ model AuditLog {
   reason      String?  @map("reason")
   beforeData  Json?    @map("before_data")
   afterData   Json?    @map("after_data")
-  createdAt   DateTime @default(now()) @map("created_at")
+  createdAt   DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @map("created_at")
 
   actorUser User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
@@ -1131,7 +1131,7 @@ model IdempotencyRecord {
   leaseToken     String            @map("lease_token") @db.Uuid
   leaseExpiresAt DateTime          @map("lease_expires_at")
   expiresAt      DateTime          @map("expires_at")
-  createdAt      DateTime          @default(now()) @map("created_at")
+  createdAt      DateTime          @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @map("created_at")
   updatedAt      DateTime          @updatedAt @map("updated_at")
   user           User              @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 

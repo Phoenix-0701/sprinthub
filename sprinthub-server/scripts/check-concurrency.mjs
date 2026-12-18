@@ -19,6 +19,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { CorrectionsService } from '../dist/results/corrections.service.js';
+import { ReadsService } from '../dist/timing/reads.service.js';
+import { OperatorService } from '../dist/timing/operator.service.js';
+import { recordHeartbeat } from '../dist/timing/heartbeat.js';
+import { transact } from '../dist/registrations/transactions.js';
+import { CourseService } from '../dist/configuration/course.service.js';
 import { RegistrationService } from '../dist/registrations/registration.service.js';
 import { OrderManagement } from '../dist/operations/order-management.service.js';
 import { InvitationsService } from '../dist/auth/invitations.service.js';
@@ -229,6 +235,7 @@ async function setup(db, owner, user) {
   };
   return {
     raceId: race.id,
+    distanceId: distance.id,
     waveId: distance.startWaves[0].id,
     accept: (client) =>
       new InvitationsService(client).accept(user.identity, raw),
@@ -298,6 +305,8 @@ async function overlap(db, first, second, afterLock) {
   if (a.status === 'rejected') throw a.reason;
   assert.ok(blocked, 'Missing expected database lock wait');
   if (b.status === 'fulfilled') return { first: a.value, second: b.value };
+  if (b.reason.getStatus?.() === 409 && !b.reason.response?.code)
+    return { first: a.value, conflict: b.reason.message };
   if (!b.reason.response?.code) throw b.reason;
   return { first: a.value, error: b.reason.response.code };
 }
@@ -353,12 +362,247 @@ async function runChecks(db) {
     );
     console.log('K01 closed order', status, 'OK');
   }
+  const input = {
+    tenCuLy: '5K',
+    chieuDaiKm: 5,
+    lePhi: 0,
+    sucChua: 20,
+    tuoiToiThieu: 12,
+  };
+  for (const editFirst of [false, true]) {
+    const s = await setup(db, owner, user);
+    await s.register(db, other.id);
+    const shrink = (c) =>
+      new CourseService(c).editDistance(owner, s.distanceId, {
+        ...input,
+        sucChua: 1,
+      });
+    const result = await overlap(
+      db,
+      ...(editFirst ? [shrink, s.register] : [s.register, shrink]),
+    );
+    if (editFirst) assert.equal(result.error, 'DISTANCE_FULL');
+    else assert.match(result.conflict, /Sức chứa/);
+    const saved = await db.raceDistance.findUniqueOrThrow({
+      where: { id: s.distanceId },
+    });
+    const taken = await db.registrationOrder.count({
+      where: { raceId: s.raceId, reservationStatus: 'CONFIRMED' },
+    });
+    assert.equal(taken, editFirst ? 1 : 2);
+    assert.equal(saved.capacity, editFirst ? 1 : 20);
+
+    const b = await setup(db, owner, user);
+    const order = await b.register(db);
+    const approve = (c) =>
+      new OrderManagement(c).approve(owner, order.maDangKy, {
+        maWave: b.waveId,
+      });
+    const range = (c) =>
+      new CourseService(c).editDistance(owner, b.distanceId, {
+        ...input,
+        bibTu: 2,
+        bibDen: 100,
+      });
+    const pair = await overlap(
+      db,
+      ...(editFirst ? [range, approve] : [approve, range]),
+    );
+    if (!editFirst) assert.match(pair.conflict, /BIB/);
+    const distance = await db.raceDistance.findUniqueOrThrow({
+      where: { id: b.distanceId },
+    });
+    const issued = await db.registrationOrder.findUniqueOrThrow({
+      where: { id: order.maDangKy },
+    });
+    assert.equal(distance.bibStart, editFirst ? 2 : 1);
+    assert.equal(Number(issued.bibNumber), distance.bibStart);
+    console.log('P0-02a capacity + BIB, edit first', editFirst, 'OK');
+  }
+  const raceLock = /FROM races WHERE .*FOR UPDATE/i;
+  const invitation = await setup(db, owner, other);
+  const invite = (c) =>
+    new PersonnelService(c, { encrypt: () => ({ channel: 'TEST' }) }).invite(
+      owner,
+      invitation.raceId,
+      { email: user.email, quyenChuyenMon: ['VIEW_PROVISIONAL'] },
+    );
+  const invited = await overlap(
+    db,
+    (c) => invitation.register(c, user.id),
+    invite,
+  );
+  assert.equal(invited.error, 'CONFLICT_OF_INTEREST_PTCM');
+  assert.equal(
+    await db.staffInvitation.count({
+      where: { raceId: invitation.raceId, email: user.email },
+    }),
+    0,
+  );
+  const fk = await setup(db, owner, user);
+  const pending = await fk.register(db);
+  const fkResult = await overlap(
+    db,
+    (c) =>
+      new OrderManagement(c).approve(owner, pending.maDangKy, {
+        maWave: fk.waveId,
+      }),
+    (c) => fk.register(c, owner),
+    raceLock,
+  );
+  assert.equal(fkResult.first.ttDuyet, 'APPROVED');
+  assert.ok(fkResult.second?.maDangKy);
+
+  const correction = await setup(db, owner, user);
+  // Business guards run after locking. Both must reject without a deadlock.
+  const pair = await overlap(
+    db,
+    (c) =>
+      new CorrectionsService(c)
+        .correct(owner, correction.distanceId, randomUUID(), {
+          expectedVersion: 1,
+          thayDoi: {
+            action: 'UPDATE_GUN_START',
+            maWave: correction.waveId,
+            gunStartTimeMoi: new Date().toISOString(),
+          },
+          lyDoHieuChinh: 'test',
+        })
+        .catch((e) => e.response?.code),
+    (c) =>
+      new OperatorService(c).gun(owner, correction.waveId, randomUUID(), {
+        expectedWaveStatus: 'WAITING',
+      }),
+    /FROM race_distances WHERE .*FOR UPDATE/,
+  );
+  assert.equal(pair.first, 'RESULT_BOARD_VERSION_CONFLICT');
+  assert.equal(pair.error, 'STATIONS_NOT_READY_FOR_START');
+
+  const course = await setup(db, owner, user);
+  await db.race.update({
+    where: { id: course.raceId },
+    data: { status: 'DRAFT' },
+  });
+  const cp = (
+    await db.checkpoint.findFirstOrThrow({
+      where: { distanceId: course.distanceId, checkpointType: 'FINISH' },
+    })
+  ).id;
+  const beat = (c) =>
+    transact(c, (tx) =>
+      recordHeartbeat(
+        tx,
+        cp,
+        {
+          maDauDoc: 'R',
+          t1ClientSendTime: new Date().toISOString(),
+          lastAckedSeq: 0,
+          lastCapturedSeq: 0,
+          pendingBufferCount: 0,
+          isReady: true,
+        },
+        new Date(),
+        true,
+      ),
+    );
+  await overlap(
+    db,
+    (c) =>
+      new CourseService(c).editDistance(owner, course.distanceId, {
+        ...input,
+        chieuDaiKm: 6,
+      }),
+    beat,
+    /FROM race_distances WHERE .*FOR UPDATE/,
+  );
+  const staff = await runner(db),
+    token = randomUUID();
+  await db.staffInvitation.create({
+    data: {
+      raceId: course.raceId,
+      email: staff.email,
+      role: 'FIELD_STAFF',
+      grantedRights: [],
+      dutyType: 'CHECKPOINT_STATION',
+      invitedByOrganizerId: owner,
+      tokenHash: tokenHash(token),
+      expiresAt: expiresAt(),
+      checkpoints: { create: [{ checkpointId: cp }] },
+    },
+  });
+  const waitForLocks = async (n) => {
+    for (let i = 0; i < 160; i++) {
+      const [row] =
+        await db.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND state='active' AND wait_event_type='Lock'`;
+      if (row.n >= n) return;
+      await delay(15);
+    }
+    throw Error('Expected waiting transactions: ' + n);
+  };
+  let both;
+  await db.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT id FROM race_distances WHERE id=${course.distanceId} FOR UPDATE`;
+      const first = beat(db);
+      await waitForLocks(1);
+      both = Promise.allSettled([
+        first,
+        new InvitationsService(db).accept(staff.identity, token),
+      ]);
+      await waitForLocks(2);
+      // No transaction waiting for the parent may already hold the checkpoint.
+      await db.$queryRaw`SELECT id FROM checkpoints WHERE id=${cp} FOR UPDATE NOWAIT`;
+    },
+    { timeout: 10000 },
+  );
+  for (const task of await both)
+    if (task.status === 'rejected') throw task.reason;
+  const read = await overlap(
+    db,
+    (client) =>
+      new ReadsService(client).ingest(
+        cp,
+        'R',
+        [
+          {
+            maChip: 'unassigned',
+            maLuotDoc: randomUUID(),
+            timestampGoc: new Date().toISOString(),
+            seqNo: 1,
+          },
+        ],
+        'RFID_READER_LIVE',
+      ),
+    beat,
+    /FROM race_distances WHERE .*FOR UPDATE/,
+  );
+  assert.equal(read.first.items[0].code, 'CHIP_NOT_ASSIGNED');
+  assert.ok(read.second);
+  const revoked = await overlap(
+    db,
+    (client) =>
+      new PersonnelService(client).change(owner, course.raceId, staff.id),
+    (client) =>
+      new ReadsService(client).note(staff.id, {
+        maTram: cp,
+        soBibQuanSat: '1',
+        thoiDiemQuanSat: new Date().toISOString(),
+        loaiGhiChu: 'CHECK',
+        ghiChu: 'test',
+      }),
+    raceLock,
+  );
+  assert.equal(revoked.error, 'CHECKPOINT_SCOPE_MISMATCH');
+  console.log(
+    'P1-01/02b corrections, FK, personnel, course, reads, revocation and heartbeat OK',
+  );
+
   const a = await setup(db, owner, user);
   const same = await overlap(
     db,
     a.register,
     a.group,
-    /FROM users .*FOR UPDATE/i,
+    /FROM users .*FOR NO KEY UPDATE/i,
   );
   assert.equal(same.error, 'ALREADY_REGISTERED');
   assert.equal(
@@ -428,6 +672,35 @@ async function runChecks(db) {
     1,
   );
   console.log('Concurrent invitations across races and reset tokens OK');
+  for (const zone of ['UTC', 'Asia/Ho_Chi_Minh']) {
+    const s = await setup(db, owner, user);
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('TimeZone',${zone},true)`;
+      const board = await tx.leaderboardVersion.create({
+        data: {
+          distanceId: s.distanceId,
+          versionNumber: 1,
+          createdByUserId: owner,
+        },
+      });
+      for (const status of ['VERIFIED', 'FINAL', 'PUBLISHED'])
+        await tx.leaderboardVersion.update({
+          where: { id: board.id },
+          data: { status },
+        });
+      const [row] =
+        await tx.$queryRaw`SELECT current_setting('TimeZone') AS zone,
+        v.finalized_at=(now() AT TIME ZONE 'UTC')::timestamp(3) AS correct,
+        v.published_at=v.finalized_at AND d.first_published_at=v.published_at AS published
+        FROM leaderboard_versions v JOIN race_distances d ON d.id=v.distance_id WHERE v.id=${board.id}`;
+      assert.deepEqual(row, { zone, correct: true, published: true });
+    });
+    console.log(
+      'P1-03 UTC publication and caller timezone preserved',
+      zone,
+      'OK',
+    );
+  }
   const [stats] =
     await db.$queryRaw`SELECT deadlocks::int AS n FROM pg_stat_database WHERE datname=current_database()`;
   assert.equal(stats.n, 0);

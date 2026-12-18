@@ -112,6 +112,46 @@ test("API v3 migrations and database invariants (isolated PostgreSQL/PGlite)", a
         }
       });
     }
+    for (const zone of ["UTC", "Asia/Ho_Chi_Minh"]) {
+      const local = `SET LOCAL TIME ZONE '${zone}';`;
+      await check(
+        `UTC settlement, BIB and publication instants in ${zone}`,
+        local +
+          payment("pt", "o2", 500000, "PAYMENT_PENDING") +
+          `INSERT INTO bib_change_histories(id,registration_id,new_bib_number,reason,changed_by_user_id)
+           VALUES ('b1','o2','12','assign','org');` +
+          seal("v1") +
+          publish("v1"),
+        null,
+        async (db) => {
+          const [row] = (
+            await db.query(`SELECT current_setting('TimeZone') AS zone,
+            transaction_time = (now() AT TIME ZONE 'UTC')::timestamp(3) AS payment,
+            changed_at = (now() AT TIME ZONE 'UTC')::timestamp(3) AS bib,
+            finalized_at = (now() AT TIME ZONE 'UTC')::timestamp(3) AS sealed,
+            published_at = finalized_at AND d.first_published_at = published_at AS published
+            FROM payment_transactions p, bib_change_histories b, leaderboard_versions v,
+              race_distances d WHERE p.id='pt' AND b.id='b1' AND v.id='v1' AND d.id='d'`)
+          ).rows;
+          assert.deepEqual(row, {
+            zone,
+            payment: true,
+            bib: true,
+            sealed: true,
+            published: true,
+          });
+        },
+      );
+      await check(
+        `Idempotency key with one UTC hour left remains protected in ${zone}`,
+        local +
+          idempotency
+            .replaceAll("now()", "(now() AT TIME ZONE 'UTC')")
+            .replace("24 hours", "1 hour") +
+          "DELETE FROM idempotency_records WHERE id='idem';",
+        /unexpired idempotency/,
+      );
+    }
     await check(
       "A complete order and ternary entry commit without invalid NEW/OLD access",
       order("new", "runner", "d2", "ag2", 0),

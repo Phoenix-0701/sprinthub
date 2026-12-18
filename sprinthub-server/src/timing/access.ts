@@ -73,18 +73,22 @@ export async function staffScope(
   id: string,
   allowOwner: boolean,
 ) {
-  const station = await tx.checkpoint.findUnique({
-    where: { id },
-    select: {
-      distance: { select: { race: { select: { organizerId: true } } } },
-    },
-  });
-  if (!station) return absent();
-  if (allowOwner && station.distance.race.organizerId === user) return;
-  const matches = await tx.$queryRaw<
-    { staff_id: string }[]
-  >`SELECT a.staff_id FROM staff_checkpoint_assignments c JOIN staff_assignments a USING(staff_id,race_id) JOIN checkpoints p ON p.id=c.checkpoint_id JOIN race_distances d ON d.id=p.distance_id AND d.race_id=a.race_id WHERE c.checkpoint_id=${id} AND a.staff_id=${user} AND a.permission_status='ACTIVE' AND a.duty_type='CHECKPOINT_STATION' FOR SHARE OF a,c`;
-  if (!matches.length)
+  const [race] = await tx.$queryRaw<{ id: string; organizer_id: string }[]>`
+    SELECT r.id,r.organizer_id FROM races r JOIN race_distances d ON d.race_id=r.id
+    JOIN checkpoints p ON p.distance_id=d.id WHERE p.id=${id} FOR SHARE OF r`;
+  if (!race) return absent();
+  if (allowOwner && race.organizer_id === user) return;
+  const [assignment] = await tx.$queryRaw<{ staff_id: string }[]>`
+    SELECT staff_id FROM staff_assignments WHERE staff_id=${user} AND race_id=${race.id}
+      AND permission_status='ACTIVE' AND duty_type='CHECKPOINT_STATION' FOR SHARE`;
+  const matches =
+    assignment &&
+    (await tx.$queryRaw<{ staff_id: string }[]>`
+    SELECT c.staff_id FROM staff_checkpoint_assignments c
+    JOIN checkpoints p ON p.id=c.checkpoint_id
+    JOIN race_distances d ON d.id=p.distance_id AND d.race_id=c.race_id
+    WHERE c.checkpoint_id=${id} AND c.staff_id=${user} AND c.race_id=${race.id} FOR SHARE OF c`);
+  if (!matches?.length)
     throw new ForbiddenException({
       code: 'CHECKPOINT_SCOPE_MISMATCH',
       message: 'Cần phân công trực đúng trạm.',

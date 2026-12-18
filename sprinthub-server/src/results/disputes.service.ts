@@ -161,13 +161,13 @@ function authorized(user: string): Prisma.ComplaintOrderWhereInput {
 }
 export async function expireDisputes(db: Pick<Tx, '$executeRaw'>, id?: string) {
   return db.$executeRaw`WITH expired AS (
- UPDATE complaint_orders SET resolution_status='EXPIRED_CLOSED',decision_reason='Không bổ sung minh chứng trong thời hạn',resolved_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP
- WHERE resolution_status='NEED_INFO' AND need_info_deadline<CURRENT_TIMESTAMP ${id ? Prisma.sql`AND id=${id}` : Prisma.empty} RETURNING id), notices AS (
+ UPDATE complaint_orders SET resolution_status='EXPIRED_CLOSED',decision_reason='Không bổ sung minh chứng trong thời hạn',resolved_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),updated_at=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+ WHERE resolution_status='NEED_INFO' AND need_info_deadline<(CURRENT_TIMESTAMP AT TIME ZONE 'UTC') ${id ? Prisma.sql`AND id=${id}` : Prisma.empty} RETURNING id), notices AS (
  INSERT INTO outbox_jobs(id,type,status,deduplication_key,payload,leaderboard_version_id,updated_at)
  SELECT gen_random_uuid()::text,'SEND_AFFECTED_NOTIFICATIONS','PENDING','dispute-expired:'||x.id,
- jsonb_build_object('raceId',o.race_id,'userIds',jsonb_build_array(re.runner_id),'message','Hết hạn bổ sung cho khiếu nại '||x.id,'event','DISPUTE_EXPIRED:'||x.id),e.leaderboard_version_id,CURRENT_TIMESTAMP
+ jsonb_build_object('raceId',o.race_id,'userIds',jsonb_build_array(re.runner_id),'message','Hết hạn bổ sung cho khiếu nại '||x.id,'event','DISPUTE_EXPIRED:'||x.id),e.leaderboard_version_id,(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
  FROM expired x JOIN complaint_resolutions c ON c.complaint_id=x.id JOIN leaderboard_entries e ON e.athlete_result_id=c.athlete_result_id JOIN registration_orders o ON o.id=e.registration_id JOIN registration_entries re ON re.registration_id=o.id RETURNING id)
- INSERT INTO audit_logs(id,entity_type,entity_id,action,created_at,after_data) SELECT gen_random_uuid()::text,'COMPLAINT',id,'EXPIRE_NEED_INFO',CURRENT_TIMESTAMP,'{"status":"EXPIRED_CLOSED"}'::jsonb FROM expired`;
+ INSERT INTO audit_logs(id,entity_type,entity_id,action,created_at,after_data) SELECT gen_random_uuid()::text,'COMPLAINT',id,'EXPIRE_NEED_INFO',(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),'{"status":"EXPIRED_CLOSED"}'::jsonb FROM expired`;
 }
 async function ref(tx: Tx, id: string) {
   const link = await tx.complaintResolution.findUnique({

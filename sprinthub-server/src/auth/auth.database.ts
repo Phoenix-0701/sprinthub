@@ -24,8 +24,12 @@ export async function authTransaction<T>(
     }
   }
 }
+// Serialize actions by this user while allowing foreign-key checks on users.id.
+export async function lockUserRow(tx: Tx, id: string) {
+  await tx.$queryRaw`SELECT id FROM users WHERE id=${id} FOR NO KEY UPDATE`;
+}
 export async function lockUser(tx: Tx, id: string) {
-  await tx.$queryRaw`SELECT id FROM users WHERE id = ${id} FOR UPDATE`;
+  await lockUserRow(tx, id);
   return tx.user.findUniqueOrThrow({ where: { id } });
 }
 export async function assertSession(tx: Tx, identity: AuthIdentity) {

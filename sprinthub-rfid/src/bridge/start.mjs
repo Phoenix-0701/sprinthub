@@ -38,12 +38,29 @@ const { values } = parseArgs({
   },
 });
 
+function withLedger(readOnly, query) {
+  const db = new DatabaseSync(values.db, { readOnly });
+  try {
+    db.exec('PRAGMA busy_timeout = 3000');
+    return query(db);
+  } catch (error) {
+    // Extended SQLite busy codes have the same low byte.
+    if ((error.errcode & 255) === 5)
+      throw new Error(
+        'SQLite vẫn đang bận sau 3 giây. Kiểm tra sổ gửi và thử lại.',
+        { cause: error },
+      );
+    throw error;
+  } finally {
+    db.close();
+  }
+}
+
 function showPassing(key) {
   const match = /^([^/]+)\/(\d+)\/(\d+)$/.exec(key);
   if (!match)
     throw new Error('Dùng --show D-7001/7/1 (mã hộp/số tệp/số lượt).');
-  const db = new DatabaseSync(values.db, { readOnly: true });
-  try {
+  return withLedger(true, (db) => {
     const row = db
       .prepare(
         'SELECT * FROM bridge_passings WHERE box_id = ? AND file_number = ? AND passing_no = ?',
@@ -73,9 +90,7 @@ function showPassing(key) {
       );
     }
     console.log(JSON.stringify(row, null, 2));
-  } finally {
-    db.close();
-  }
+  });
 }
 
 async function watch(station, store, signal, adapter) {
@@ -212,8 +227,7 @@ async function main() {
   )
     throw new Error('Chỉ chọn một thao tác kiểm tra hoặc đối soát.');
   if (values['mapping-status']) {
-    const db = new DatabaseSync(values.db, { readOnly: true });
-    try {
+    return withLedger(true, (db) => {
       const has = db
         .prepare(
           "SELECT 1 FROM sqlite_master WHERE name='sprinthub_mapping_versions'",
@@ -227,10 +241,7 @@ async function main() {
           )
           .get();
       console.log(JSON.stringify(result ?? { version: null, mode: 'manual' }));
-    } finally {
-      db.close();
-    }
-    return;
+    });
   }
   if (values.review !== undefined) {
     if (!values.sprinthub || !values.mapping || !values.db)
@@ -256,11 +267,7 @@ async function main() {
   }
   if (values.show !== undefined) return showPassing(values.show);
   if (values.pending || values.exclude !== undefined) {
-    const db = new DatabaseSync(values.db, {
-      readOnly: values.pending === true,
-    });
-    try {
-      db.exec('PRAGMA busy_timeout = 3000');
+    return withLedger(values.pending === true, (db) => {
       if (values.pending) {
         console.log(
           JSON.stringify(
@@ -281,17 +288,7 @@ async function main() {
             excludePassing(db, values.exclude, values.reviewer, values.reason),
           ),
         );
-    } catch (error) {
-      if (error.errcode === 5)
-        throw new Error(
-          'SQLite vẫn đang bận sau 3 giây. Kiểm tra sổ gửi và thử lại.',
-          { cause: error },
-        );
-      throw error;
-    } finally {
-      db.close();
-    }
-    return;
+    });
   }
   const { target, devices, mapping } = loadBridgeConfig(values);
   if (target && !mapping.tagRaces.has(target.raceId)) {

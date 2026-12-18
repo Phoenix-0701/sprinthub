@@ -64,10 +64,12 @@ export function rfidBridgeScenario(
   }
 
   // START uses a bridge, FINISH is a legacy station in the same distance.
-  async function mixedStations() {
+  async function mixedStations(withPeer = false) {
     const s = await timingFixture(setup)();
     const chip = 'BRIDGE-' + s.race.id;
     const registration = await s.register(s.other, chip);
+    const peerChip = 'PEER-' + s.race.id;
+    const peer = withPeer ? await s.register(s.auth, peerChip) : null;
     await s.prisma.checkpoint.update({
       where: { id: s.start.id },
       data: { bridgeReaderId: 'R' },
@@ -143,8 +145,145 @@ export function rfidBridgeScenario(
       seqNo,
       timestampGoc: new Date(gun + ms).toISOString(),
     });
-    return { s, chip, gun, beat, live, batch, read, registration };
+    return {
+      s,
+      chip,
+      gun,
+      beat,
+      live,
+      batch,
+      read,
+      registration,
+      peer,
+      peerChip,
+    };
   }
+
+  it('P0-08: an earlier offline START and its bounces cannot silently reverse the age podium', async () => {
+    const {
+      s,
+      registration,
+      chip,
+      gun,
+      live,
+      read,
+      batch,
+      beat,
+      peer,
+      peerChip,
+    } = await mixedStations(true);
+    const s1 = read(1, -4000);
+    await live(s1).expect(200);
+    await s.live(s.finish, 'end-' + chip, chip, gun + 60000).expect(200);
+    await s.adjust(gun - 30000).expect(200);
+    await live({
+      ...read(2, 1000),
+      maLuotDoc: peerChip + '-2',
+      maChip: peerChip,
+    }).expect(200);
+    await s
+      .live(s.finish, 'end-' + peerChip, peerChip, gun + 71000)
+      .expect(200);
+    expect(await s.result(registration)).toMatchObject({
+      chipTimeMs: 64000n,
+      ageGroupRank: 1,
+    });
+    expect(await s.result(peer!)).toMatchObject({
+      chipTimeMs: 70000n,
+      ageGroupRank: 2,
+    });
+    const s0 = read(3, -18000),
+      bounce = read(4, -17900);
+    expect(
+      (await batch([s0, bounce]).expect(200)).body.items.map(
+        (x: { code: string }) => x.code,
+      ),
+    ).toEqual(['MULTIPLE_PASSAGES', 'DEBOUNCED']);
+    expect((await batch([bounce]).expect(200)).body.items[0].code).toBe(
+      'ALREADY_RECORDED',
+    );
+    expect((await live(s1).expect(200)).body.evidenceOnly).toBe(true);
+    await s.http
+      .post(s.operator + '/distances/' + s.dist.id + '/recalculate')
+      .set('Authorization', s.auth)
+      .expect(200);
+    const { closedAt, maPhienBan } = (await s.close().expect(200)).body;
+    await s.ready(s.finish);
+    await beat(4, closedAt);
+    expect((await beat(4, closedAt)).allDataSynced).toBe(true);
+    expect(
+      await s.prisma.checkpointScan.findFirstOrThrow({
+        where: { chipId: chip, checkpointId: s.start.id },
+      }),
+    ).toMatchObject({
+      scanCode: s0.maLuotDoc,
+      passageStatus: 'NEEDS_VERIFICATION',
+      isAbnormal: true,
+    });
+    expect(await s.result(registration)).toMatchObject({
+      competitionStatus: 'NEEDS_VERIFICATION',
+      genderRank: null,
+      ageGroupRank: null,
+    });
+    expect(
+      (
+        await s.http
+          .post(s.operator + '/result-boards/' + maPhienBan + '/verify')
+          .set('Authorization', s.auth)
+          .expect(409)
+      ).body.code,
+    ).toBe('UNRESOLVED_ANOMALIES_REMAIN');
+    await s.http
+      .post(s.base + '/organizer/result-boards/' + maPhienBan + '/finalize')
+      .set('Authorization', s.auth)
+      .send({})
+      .expect(409);
+    expect(
+      await s.prisma.rawChipRead.count({
+        where: { chipId: chip, checkpointId: s.start.id },
+      }),
+    ).toBe(3);
+  }, 40000);
+
+  it('P0-08: moving the gun later excludes a previously recovered START', async () => {
+    const { s, registration, chip, gun, live, read, batch } =
+      await mixedStations();
+    await live(read(1, -4000)).expect(200);
+    await s.live(s.finish, 'end-' + chip, chip, gun + 60000).expect(200);
+    await s.adjust(gun - 30000).expect(200);
+    await batch([read(2, -18000), read(3, -17900)]).expect(200);
+    await s.adjust(gun).expect(200);
+    const onCourse = read(4, 15000);
+    await live(onCourse).expect(200);
+    expect(
+      await s.prisma.checkpointScan.findFirstOrThrow({
+        where: { checkpointId: s.start.id },
+      }),
+    ).toMatchObject({
+      scanCode: onCourse.maLuotDoc,
+      passageStatus: 'VALID',
+      isAbnormal: false,
+    });
+    expect(await s.result(registration)).toMatchObject({
+      competitionStatus: 'FINISHED',
+      chipTimeMs: 45000n,
+    });
+    // Moving back again must not undo the operator's explicit choice.
+    await s.http
+      .put(s.operator + '/waves/' + s.wave.id + '/adjust-gun-start')
+      .set('Authorization', s.auth)
+      .send({
+        gunStartTimeMoi: new Date(gun - 5000).toISOString(),
+        lyDoHieuChinh: 'Giữ lượt đã đối chiếu camera',
+        maLuotDocStartDaChon: [onCourse.maLuotDoc],
+      })
+      .expect(200);
+    await live(read(5, 15100)).expect(200);
+    expect(await s.result(registration)).toMatchObject({
+      competitionStatus: 'FINISHED',
+      chipTimeMs: 45000n,
+    });
+  }, 40000);
 
   it('P0+06: a bounce on a second passage cannot erase an audited START or clear review', async () => {
     const { s, registration, chip, gun, live, read } = await mixedStations();

@@ -45,7 +45,9 @@ export async function completeResults(tx: Tx, boardId: string) {
     WHERE e.leaderboard_version_id=${boardId} AND a.competition_status='WAVE_CANCELED'
       AND (w.id IS NULL OR w.distance_id<>${version.distanceId} OR w.status<>'CANCELED'
         OR w.gun_start_time IS NOT NULL OR a.wave_id_snapshot IS DISTINCT FROM o.wave_id
-        OR a.gun_start_time_snapshot IS NOT NULL) LIMIT 1`;
+        OR a.gun_start_time_snapshot IS NOT NULL OR a.gender_rank IS NOT NULL OR a.age_group_rank IS NOT NULL
+          OR a.chip_time_ms IS NOT NULL OR a.gun_time_ms IS NOT NULL
+          OR a.chip_time_seconds IS NOT NULL OR a.gun_time_seconds IS NOT NULL) LIMIT 1`;
   if (badWave)
     conflict(
       'CANCELED_WAVE_SNAPSHOT_MISMATCH',
@@ -318,10 +320,26 @@ export class BoardsService {
           },
         },
       });
+      // New logs pin the order. For old replacements require the exact saved
+      // scan and an assignment already in effect at that time, never just a chip.
+      const replacements = await tx.$queryRaw<{ id: string }[]>`
+        SELECT l.id FROM audit_logs l
+        JOIN checkpoints p ON p.id=l.after_data->>'checkpointId'
+        WHERE l.entity_type='CHECKPOINT_SCAN' AND l.action='REPLACE_INVALID_PASSAGE'
+          AND p.distance_id=${entry.distanceId}
+          AND (l.after_data->>'registrationId'=${id} OR
+            (l.after_data->>'registrationId' IS NULL AND EXISTS (
+              SELECT 1 FROM checkpoint_scans s JOIN chip_assignments c ON c.chip_id=s.chip_id
+              WHERE c.registration_id=${id} AND c.assigned_at<=l.created_at
+                AND (c.unassigned_at IS NULL OR c.unassigned_at>=l.created_at)
+                AND s.checkpoint_id=p.id AND s.scan_code=l.after_data->>'scanCode'
+                AND s.chip_id=l.after_data->>'chipId'
+            )))`;
       const history = await tx.auditLog.findMany({
         where: {
           OR: [
             { entityType: 'REGISTRATION_ORDER', entityId: id },
+            { id: { in: replacements.map((r) => r.id) } },
             {
               entityType: 'ATHLETE_RESULT',
               entityId: {

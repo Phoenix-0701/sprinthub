@@ -1,3 +1,4 @@
+import { timingFixture } from './timing.scenarios.js';
 import { randomUUID } from 'node:crypto';
 import type { registrationFixture } from './registration.scenarios.js';
 
@@ -9,7 +10,11 @@ export function operationsScenarios(
     'base64',
   );
   type Fixture = Awaited<ReturnType<typeof setup>>;
-  const manual = async (s: Fixture, id: string, token = s.auth) =>
+  const manual = async (
+    s: Pick<Fixture, 'auth' | 'base' | 'http'>,
+    id: string,
+    token = s.auth,
+  ) =>
     (
       await s.http
         .post(s.base + '/payments/manual-transfer')
@@ -19,6 +24,166 @@ export function operationsScenarios(
         .attach('fileAnhBienLai', png, 'receipt.png')
         .expect(201)
     ).body.maGiaoDich as string;
+  it.each(['ipn-first', 'manual-first'])(
+    'P1-05: late signed payment and invalid receipt after gun converge %s',
+    async (mode) => {
+      const s = await timingFixture(setup)(100000);
+      const id = (await s.newOrder(s.auth).expect(201)).body.maDangKy;
+      const ref = (await s.online(id).expect(201)).body.maGiaoDich;
+      const receipt = await manual(s, id);
+      const payDate = new Date(Date.now() + 7 * 3600000)
+        .toISOString()
+        .slice(0, 19)
+        .replace(/\D/g, '');
+      await s.ready(s.start);
+      await s.ready(s.finish);
+      await s.gun().expect(200);
+      const ipn = async () =>
+        s.http
+          .get(s.hook)
+          .query(s.callback(ref, '876', '00', '10000000', payDate))
+          .expect(200);
+      const bad = async () =>
+        s.http
+          .patch(s.base + '/organizer/payments/' + receipt + '/reconcile')
+          .set('Authorization', s.auth)
+          .send({ isValid: false, lyDo: 'Không khớp chứng từ' })
+          .expect(200);
+      if (mode === 'ipn-first') {
+        await ipn();
+        await bad();
+      } else {
+        await bad();
+        await ipn();
+      }
+      const order = await s.prisma.registrationOrder.findUniqueOrThrow({
+        where: { id },
+      });
+      const queue = await s.http
+        .get(
+          s.base +
+            '/organizer/races/' +
+            s.race.id +
+            '/payments/pending-reconciliation',
+        )
+        .set('Authorization', s.auth)
+        .query({ type: 'REFUND_PENDING' })
+        .expect(200);
+      const tx = await s.prisma.paymentTransaction.findUniqueOrThrow({
+        where: { id: ref },
+      });
+      expect(tx.status).toBe('PAID_AFTER_CUTOFF');
+      expect(order).toMatchObject({
+        paymentStatus: 'PAID_WAITLIST_OR_REFUND',
+        approvalStatus: 'REJECTED',
+        reservationStatus: 'RELEASED',
+        manualHoldTransactionId: null,
+        paymentExpiresAt: null,
+      });
+      expect(queue.body.total).toBe(1);
+      expect(Number(queue.body.items[0].conLai)).toBe(100000);
+      expect(await s.prisma.paymentRefund.count()).toBe(1);
+    },
+    35000,
+  );
+  it('P1-05: no new 30 minute hold if a captured payment is awaiting refund', async () => {
+    const s = await setup(100000, 2);
+    const id = (await s.register().expect(201)).body.maDangKy;
+    const ref = (await s.online(id).expect(201)).body.maGiaoDich;
+    const bill = await manual(s, id);
+    await s.register(s.other).expect(201);
+    await s.prisma.raceDistance.update({
+      where: { id: s.dist.id },
+      data: { capacity: 1 },
+    });
+    const ipn = await s.http
+      .get(s.hook)
+      .query(s.callback(ref, '895'))
+      .expect(200);
+    const tx = await s.prisma.paymentTransaction.findUniqueOrThrow({
+      where: { id: ref },
+    });
+    const reply = await s.http
+      .patch(s.base + '/organizer/payments/' + bill + '/reconcile')
+      .set('Authorization', s.auth)
+      .send({ isValid: false, lyDo: 'Không khớp chứng từ' });
+    const order = await s.prisma.registrationOrder.findUniqueOrThrow({
+      where: { id },
+    });
+    expect(ipn.body.RspCode).toBe('00');
+    expect(reply.status).toBe(200);
+    expect(tx.status).toBe('PAID_OVER_CAPACITY');
+    expect(order).toMatchObject({
+      paymentStatus: 'PAID_WAITLIST_OR_REFUND',
+      approvalStatus: 'PENDING',
+      reservationStatus: 'WAITLIST',
+      paymentExpiresAt: null,
+    });
+    expect(await s.prisma.paymentRefund.count()).toBe(1);
+  }, 30000);
+
+  it('P2-11: API-47 describes the outstanding balance separately from a successful partial refund', async () => {
+    const s = await setup(),
+      id = (await s.register().expect(201)).body.maDangKy;
+    const ref = (await s.online(id).expect(201)).body.maGiaoDich;
+    await s.http.get(s.hook).query(s.callback(ref, '892')).expect(200);
+    const paid = await s.prisma.paymentRefund.create({
+      data: {
+        transactionId: ref,
+        deduplicationKey: 'partial',
+        amount: 10000,
+        reason: 'OTHER',
+        status: 'SUCCEEDED',
+        completedAt: new Date(),
+        processedByUserId: s.a.user.id,
+        externalReference: 'txn-1',
+      },
+    });
+    await s.prisma.registrationOrder.update({
+      where: { id },
+      data: { paymentStatus: 'PARTIALLY_REFUNDED' },
+    });
+    await s.prisma.race.update({
+      where: { id: s.race.id },
+      data: { status: 'COMPLETED' },
+    });
+    const queue = async () =>
+      (
+        await s.http
+          .get(
+            s.base +
+              '/organizer/races/' +
+              s.race.id +
+              '/payments/pending-reconciliation',
+          )
+          .set('Authorization', s.auth)
+          .query({ type: 'REFUND_PENDING' })
+          .expect(200)
+      ).body.items;
+    const rows = await queue();
+    expect(rows).toMatchObject([
+      { maGiaoDich: ref, lyDoHoan: 'LATE_PAYMENT_REGISTRATION_LOCKED' },
+    ]);
+    expect(Number(rows[0].daHoan)).toBe(10000);
+    expect(Number(rows[0].conLai)).toBe(90000);
+    await s.prisma.paymentRefund.create({
+      data: {
+        transactionId: ref,
+        amount: 90000,
+        deduplicationKey: 'pending',
+        reason: 'DISTANCE_CANCELED',
+        requestedByUserId: s.a.user.id,
+      },
+    });
+    expect(await queue()).toMatchObject([{ lyDoHoan: 'DISTANCE_CANCELED' }]);
+    expect(
+      (
+        await s.prisma.paymentRefund.findUniqueOrThrow({
+          where: { id: paid.id },
+        })
+      ).reason,
+    ).toBe('OTHER');
+  }, 30000);
   it('P0+02: API-47 also exposes a legacy paid order still pending after the race', async () => {
     const s = await setup(),
       id = (await s.register().expect(201)).body.maDangKy;

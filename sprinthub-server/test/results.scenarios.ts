@@ -124,6 +124,76 @@ export function resultScenarios(
 ) {
   const fixture = resultFixture(setup);
   reportingScenarios(fixture, env, active);
+  it('P1-01: a former organizer cannot replay a cached correction', async () => {
+    const s = await fixture();
+    await s.verify().expect(200);
+    await s.ready(s.start);
+    await s.ready(s.finish);
+    await s.finalize().expect(200);
+    const key = randomUUID();
+    const change = {
+      action: 'UPDATE_STATION_TIME',
+      maDangKy: s.reg,
+      maTram: s.finish.id,
+      timestampMoi: new Date(s.gunTime + 65000).toISOString(),
+    };
+    const first = await s.correct(1, change, key).expect(201);
+    expect((await s.correct(1, change, key).expect(201)).body).toEqual(
+      first.body,
+    );
+    await s.prisma.organizer.create({ data: { id: s.b.user.id } });
+    await s.prisma.race.update({
+      where: { id: s.race.id },
+      data: { organizerId: s.b.user.id },
+    });
+    await s.correct(1, change, key).expect(404);
+  }, 30000);
+  it('P1-03: an API read only expires NEED_INFO after its UTC deadline, including audit and outbox', async () => {
+    const s = await fixture();
+    await s.verify().expect(200);
+    await s.ready(s.start);
+    await s.ready(s.finish);
+    await s.finalize().expect(200);
+    const id = (await s.create().expect(201)).body.maKhieuNai;
+    await s.decide(id, 'NEED_INFO').expect(200);
+    await s.prisma.complaintOrder.update({
+      where: { id },
+      data: { needInfoDeadline: new Date(Date.now() + 3600000) },
+    });
+    try {
+      await s.prisma.$executeRawUnsafe("SET TIME ZONE 'Asia/Ho_Chi_Minh'");
+      expect((await s.detail(id).expect(200)).body.ttXuLy).toBe('NEED_INFO');
+      await s.prisma.complaintOrder.update({
+        where: { id },
+        data: { needInfoDeadline: new Date(Date.now() - 1000) },
+      });
+      const start = Date.now() - 1000;
+      expect((await s.detail(id).expect(200)).body.ttXuLy).toBe(
+        'EXPIRED_CLOSED',
+      );
+      await s.detail(id).expect(200);
+      const order = await s.prisma.complaintOrder.findUniqueOrThrow({
+        where: { id },
+      });
+      const log = await s.prisma.auditLog.findMany({
+        where: { entityId: id, action: 'EXPIRE_NEED_INFO' },
+      });
+      const notice = await s.prisma.outboxJob.findUniqueOrThrow({
+        where: { deduplicationKey: 'dispute-expired:' + id },
+      });
+      expect(log).toHaveLength(1);
+      for (const at of [
+        order.resolvedAt!,
+        log[0].createdAt,
+        notice.updatedAt,
+      ]) {
+        expect(+at).toBeGreaterThanOrEqual(start);
+        expect(+at).toBeLessThanOrEqual(Date.now() + 1000);
+      }
+    } finally {
+      await s.prisma.$executeRawUnsafe("SET TIME ZONE 'UTC'");
+    }
+  }, 30000);
   it('P1+K05: reject a provisional board with a missing approved runner', async () => {
     const s = await fixture(false, active);
     const row = await s.prisma.leaderboardEntry.findFirstOrThrow({
@@ -141,8 +211,8 @@ export function resultScenarios(
     expect(await s.prisma.leaderboardVersion.count()).toBe(1);
   }, 30000);
   it('P1+K05: manually supplementing an invalid read keeps the original evidence only in history', async () => {
-    const s = await fixture();
-    const where = { checkpointId: s.start.id };
+    const s = await fixture(false, active);
+    const where = { checkpointId: s.start.id, chipId: { not: 'other-chip' } };
     const original = await s.prisma.checkpointScan.findFirstOrThrow({ where });
     expect(original.selectedRawReadId).toBeTruthy();
     await s.prisma.checkpointScan.updateMany({
@@ -177,6 +247,40 @@ export function resultScenarios(
         where: { id: original.selectedRawReadId! },
       }),
     ).toBe(1);
+    const readLog = async (id: string) => {
+      const res = await s.http
+        .get(s.operator + '/registrations/' + id + '/read-logs')
+        .set('Authorization', s.auth)
+        .expect(200);
+      return res.body.auditLog.filter(
+        (item: { action: string }) => item.action === 'REPLACE_INVALID_PASSAGE',
+      );
+    };
+    const saved = await s.prisma.checkpointScan.findFirstOrThrow({ where });
+    expect(await readLog(s.reg)).toMatchObject([
+      {
+        entityId: original.scanCode,
+        beforeData: { selectedRawReadId: original.selectedRawReadId },
+        afterData: { registrationId: s.reg, scanCode: saved.scanCode },
+      },
+    ]);
+    // A historical entry lacks registrationId. An unrelated code must not match.
+    for (const code of [saved.scanCode, randomUUID()]) {
+      await s.prisma.auditLog.create({
+        data: {
+          entityType: 'CHECKPOINT_SCAN',
+          action: 'REPLACE_INVALID_PASSAGE',
+          entityId: original.scanCode,
+          afterData: {
+            scanCode: code,
+            chipId: saved.chipId,
+            checkpointId: s.start.id,
+          },
+        },
+      });
+    }
+    expect(await readLog(s.reg)).toHaveLength(2);
+    expect(await readLog(s.peer!.id)).toHaveLength(0);
   }, 30000);
   it('P0-01: rounded rankings skip the position after two tied finishers', async () => {
     const s = await timingFixture(setup)();

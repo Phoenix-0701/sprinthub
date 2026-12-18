@@ -288,7 +288,7 @@ export class RegistrationService {
       const emails = rows.map((r) => r.email.trim().toLowerCase());
       const users = await tx.$queryRaw<
         { id: string; email: string }[]
-      >`SELECT id,lower(btrim(email)) AS email FROM users WHERE id=${user} OR lower(btrim(email))=ANY(${emails}::text[]) ORDER BY id FOR UPDATE`;
+      >`SELECT id,lower(btrim(email)) AS email FROM users WHERE id=${user} OR lower(btrim(email))=ANY(${emails}::text[]) ORDER BY id FOR NO KEY UPDATE`;
       const members = new Map(users.map((u) => [u.email, u]));
       const distance = await lockDistance(tx, d.maCuLy),
         now = new Date();

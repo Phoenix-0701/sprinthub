@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { BridgeStore } from '../src/bridge/store.mjs';
 import {
+  rememberMapping,
   versionedMapping,
   fingerprint,
 } from '../src/bridge/mapping-version.mjs';
@@ -33,6 +34,33 @@ const config = (tags, i) =>
   );
 const v1 = config([old], 1),
   v2 = config([next], 2);
+test('P2-12 replay preserves known and unknown holders and refuses either tag collision', (t) => {
+  const store = new BridgeStore(':memory:');
+  t.after(() => store.close());
+  const db = store.outbox.db;
+  const pin = (tag) => rememberMapping(db, { tags: [tag] }, race);
+  const unknown = { ...old, holder: null };
+  pin(unknown);
+  pin(unknown);
+  assert.throws(() => pin(old), /đổi chủ/);
+  assert.throws(() => pin({ ...unknown, chip: 'new' }), /đổi chủ/);
+  assert.throws(() => pin({ ...unknown, code: '005' }), /đổi chủ/);
+  pin(next);
+  pin(next);
+  pin({ ...next, holder: null });
+  assert.throws(
+    () => pin({ ...next, holder: fingerprint(race, 'another') }),
+    /đổi chủ/,
+  );
+  assert.deepEqual(
+    db
+      .prepare('SELECT holder FROM sprinthub_tag_history ORDER BY code')
+      .all()
+      .map((t) => t.holder),
+    [null, next.holder],
+  );
+});
+
 test('P1-09 refuses a changed snapshot or duplicate chip even for an offline file', () => {
   assert.throws(() => compileMapping({ ...v1, tags: [next] }), /Phiên bản/);
   assert.throws(

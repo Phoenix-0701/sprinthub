@@ -104,7 +104,11 @@ export class ResultsController {
       'Phiên bản hiện hành, số VĐV theo trạng thái và hai bảng hạng giới tính, nhóm tuổi.',
     schema: resultResponses.calculation,
   })
-  @ApiOperation({ summary: 'API-65 · Tính lại thành tích' })
+  @ApiOperation({
+    summary: 'API-65 · Tính lại thành tích',
+    description:
+      'Wave đã hủy không có thành tích hoặc thứ hạng. Nếu dữ liệu đã xác nhận hủy mâu thuẫn với wave hoặc còn thời gian thi đấu, hệ thống mở lại yêu cầu xác minh và giữ bằng chứng gốc.',
+  })
   @HttpCode(200)
   calculate(@Req() r: AuthRequest, @Param('maCuLy') id: string) {
     return this.boards.calculate(r.auth.userId, id);
@@ -138,7 +142,7 @@ export class ResultsController {
   @ApiOperation({
     summary: 'API-67 · Lượt đọc và lịch sử trạm',
     description:
-      'mocQuaTram[].rfidReview cho biết lý do mốc cần xác minh. auditLog lưu sự kiện phát hiện và phép đo đồng hồ liên quan nếu có.',
+      'mocQuaTram[].rfidReview cho biết lý do mốc cần xác minh. auditLog lưu sự kiện phát hiện và phép đo đồng hồ liên quan nếu có. REPLACE_INVALID_PASSAGE ghi chi tiết trước và sau khi thay mốc không hợp lệ, gắn với đúng đăng ký và trạm.',
   })
   logs(@Req() r: AuthRequest, @Param('maDangKy') id: string) {
     return this.boards.logs(r.auth.userId, id);
@@ -168,7 +172,11 @@ export class ResultsController {
     description: 'Mã phiên bản và trạng thái VERIFIED sau xác minh.',
     schema: resultResponses.verified,
   })
-  @ApiOperation({ summary: 'API-69 · Xác minh bảng' })
+  @ApiOperation({
+    summary: 'API-69 · Xác minh bảng',
+    description:
+      'Trả 409 khi còn kết quả chờ xác minh. CANCELED_WAVE_SNAPSHOT_MISMATCH chỉ ra đơn của wave đã hủy còn thứ hạng, thời gian hoặc thông tin wave không khớp.',
+  })
   @HttpCode(200)
   verify(@Req() r: AuthRequest, @Param('maPhienBan') id: string) {
     return this.boards.verify(r.auth.userId, id);

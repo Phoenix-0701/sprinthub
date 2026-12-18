@@ -8,7 +8,7 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import type { Tx } from '../auth/auth.database.js';
+import { lockUserRow, type Tx } from '../auth/auth.database.js';
 import { owner } from '../configuration/scope.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -175,7 +175,7 @@ export class OperatorService {
   }
   gun(user: string, id: string, key: string | undefined, body: GunInput) {
     return transact(this.db, async (tx) => {
-      await tx.$queryRaw`SELECT id FROM users WHERE id=${user} FOR UPDATE`;
+      await lockUserRow(tx, user);
       const { wave, distance } = await ownedWave(tx, user, id);
       let executed = false;
       const response = await once(

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
-import type { Tx } from '../auth/auth.database.js';
+import { lockUserRow, type Tx } from '../auth/auth.database.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 export function conflict(code: string, message: string): never {
   throw new ConflictException({ code, message });
@@ -97,7 +97,7 @@ export async function once(
     )
   )
     throw new BadRequestException('Idempotency-Key phải là UUID v4.');
-  await tx.$queryRaw`SELECT id FROM users WHERE id=${userId} FOR UPDATE`;
+  await lockUserRow(tx, userId);
   const scope = { userId, method: 'POST', path, key },
     where = { userId_method_path_key: scope },
     now = new Date();

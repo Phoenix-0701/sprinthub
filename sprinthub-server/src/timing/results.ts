@@ -128,7 +128,7 @@ export function classify(
   }
   const elapsed = (a: Date | undefined | null) =>
     finish && a && finish >= a ? +finish - +a : null;
-  const chip = elapsed(start ?? gun),
+  const chip = waveCanceled && !gun ? null : elapsed(start ?? gun),
     gunMs = elapsed(gun);
   return {
     competitionStatus: status,
@@ -246,9 +246,26 @@ export async function recalculate(tx: Tx, distanceId: string, ids?: string[]) {
       manual &&
       old.competitionStatus === 'FINISHED' &&
       calc.competitionStatus !== 'FINISHED';
+    // A manual cancellation cannot carry a timing result from a stale wave.
+    const reopenCanceled =
+      manual &&
+      old.competitionStatus === 'WAVE_CANCELED' &&
+      (o.wave?.status !== 'CANCELED' ||
+        gun !== null ||
+        old.waveIdSnapshot !== o.waveId ||
+        old.gunStartTimeSnapshot !== null ||
+        [
+          old.chipTimeMs,
+          old.gunTimeMs,
+          old.chipTimeSeconds,
+          old.gunTimeSeconds,
+          old.genderRank,
+          old.ageGroupRank,
+        ].some((v) => v !== null));
+    const reopen = reopenFinish || reopenCanceled;
+    if (reopenCanceled) flags.push('CANCELED_WAVE_SNAPSHOT_MISMATCH');
     let state: CompetitionStatus = calc.competitionStatus;
-    if (manual)
-      state = reopenFinish ? 'NEEDS_VERIFICATION' : old.competitionStatus;
+    if (manual) state = reopen ? 'NEEDS_VERIFICATION' : old.competitionStatus;
     const label =
       state === 'DNS_PROPOSED'
         ? 'PROPOSED_DNS'
@@ -258,16 +275,19 @@ export async function recalculate(tx: Tx, distanceId: string, ids?: string[]) {
     counts[label] = (counts[label] ?? 0) + 1;
     if (
       manual &&
+      !reopen &&
       old.gunStartTimeSnapshot?.getTime() === gun?.getTime() &&
       old.competitionStatus !== 'FINISHED'
     )
       continue;
-    if (reopenFinish) {
+    if (reopen && old) {
       await tx.auditLog.create({
         data: {
           entityType: 'ATHLETE_RESULT',
           entityId: old.id,
-          action: 'REOPEN_FINISH_REVIEW',
+          action: reopenCanceled
+            ? 'REOPEN_CANCELED_WAVE_REVIEW'
+            : 'REOPEN_FINISH_REVIEW',
           beforeData: {
             status: old.competitionStatus,
             confirmedBy: old.statusConfirmedById,
@@ -286,8 +306,8 @@ export async function recalculate(tx: Tx, distanceId: string, ids?: string[]) {
     const data = {
       ...calc,
       competitionStatus: state,
-      statusConfirmedById: reopenFinish ? null : undefined,
-      statusReason: reopenFinish ? null : undefined,
+      statusConfirmedById: reopen ? null : undefined,
+      statusReason: reopen ? null : undefined,
       genderRank: null,
       ageGroupRank: null,
       waveIdSnapshot: o.waveId,
@@ -303,7 +323,7 @@ export async function recalculate(tx: Tx, distanceId: string, ids?: string[]) {
       distanceKmSnapshot: distance.distanceKm,
       timingEvidence: {
         ...(manual ? (evidence as Prisma.InputJsonObject) : {}),
-        ...(reopenFinish ? { isManualDecisionLocked: false } : {}),
+        ...(reopen ? { isManualDecisionLocked: false } : {}),
         chipId: chip ?? null,
         flags,
         passages,
@@ -339,7 +359,7 @@ export async function rankBoard(tx: Tx, boardId: string) {
       WHERE e.leaderboard_version_id = ${boardId} AND a.competition_status = 'FINISHED'
     )
     UPDATE athlete_results a
-    SET gender_rank = r.gender_place, age_group_rank = r.age_place, updated_at = CURRENT_TIMESTAMP
+    SET gender_rank = r.gender_place, age_group_rank = r.age_place, updated_at = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
     FROM ranks r
     WHERE a.id = r.id AND (a.gender_rank, a.age_group_rank) IS DISTINCT FROM (r.gender_place, r.age_place)
   `;

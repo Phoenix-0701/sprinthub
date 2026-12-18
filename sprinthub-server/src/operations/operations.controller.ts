@@ -86,7 +86,7 @@ export class OperationsController {
   @ApiOperation({
     summary: 'API-47 · Giao dịch cần xử lý',
     description:
-      'Giữ ba nhóm cũ. AMOUNT_MISMATCH lọc sai số tiền/tiền tệ. REFUND_PENDING gồm các khoản cần hoàn, cả thu dư, trả trễ và đơn đã thu tiền còn chờ duyệt khi wave đầu tiên của giải xuất phát. Áp dụng toàn giải, không tự chuyển tiền. Mỗi giao dịch chỉ hiện một lần với loại gốc. conLai là số tiền giao dịch trừ các khoản hoàn thành công. soTienCongBao và tienTeCongBao là số tiền và tiền tệ từ IPN sai số tiền gần nhất, có thể null.',
+      'Giữ ba nhóm cũ. AMOUNT_MISMATCH lọc sai số tiền/tiền tệ. REFUND_PENDING gồm các khoản cần hoàn, cả thu dư, trả trễ và đơn đã thu tiền còn chờ duyệt khi wave đầu tiên của giải xuất phát. Áp dụng toàn giải, không tự chuyển tiền. Mỗi giao dịch chỉ hiện một lần với loại gốc. conLai là số tiền giao dịch trừ các khoản hoàn thành công. lyDoHoan ưu tiên khoản đang yêu cầu hoặc xử lý, sau đó đến khoản thất bại. Khi đơn bị khóa duyệt và chỉ còn lịch sử hoàn thành công, lý do của số dư là LATE_PAYMENT_REGISTRATION_LOCKED. soTienCongBao và tienTeCongBao là số tiền và tiền tệ từ IPN sai số tiền gần nhất, có thể null.',
   })
   queue(
     @Req() r: AuthRequest,
@@ -102,7 +102,11 @@ export class OperationsController {
       'Trạng thái giao dịch và thanh toán của đơn sau đối soát thủ công.',
     schema: operationResponses.reconciled,
   })
-  @ApiOperation({ summary: 'API-48 · Đối soát biên lai' })
+  @ApiOperation({
+    summary: 'API-48 · Đối soát biên lai',
+    description:
+      'Khi từ chối biên lai giữ suất, nếu còn khoản đã thu chờ hoàn qua giao dịch khác, đơn chuyển sang PAID_WAITLIST_OR_REFUND và không được gia hạn giữ chỗ. Sau khi giải xuất phát, đơn chờ duyệt bị từ chối và giải phóng suất.',
+  })
   reconcile(
     @Req() r: AuthRequest,
     @Param('maGiaoDich') id: string,

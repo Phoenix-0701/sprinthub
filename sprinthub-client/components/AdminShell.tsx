@@ -10,6 +10,7 @@ import { useMyRaces } from "@/lib/organizer";
 import type { RaceDetail } from "@/lib/races";
 import { useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
+import { LangSwitch, Logo } from "./Brand";
 import NotifBell from "./NotifBell";
 import RefreshAssignments from "./RefreshAssignments";
 
@@ -82,10 +83,10 @@ export default function AdminShell({ maGiai, active, children }: { maGiai?: stri
     <div className="admin" style={sx("display:flex;flex-wrap:wrap;min-height:100vh;background:#F8FAFC;color:#0F1A36;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums")}>
       <div style={sx("flex:1 1 264px;background:#0F1A36")}>
         <nav aria-label="Trang quản lý" style={sx("box-sizing:border-box;min-height:100%;background:#0F1A36;color:#fff;font-size:15px;line-height:1.4;padding:16px 12px 24px")}>
-          <Link href="/" style={sx("display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;text-decoration:none")}>
-            <span aria-hidden="true" style={sx("width:16px;height:26px;background:repeating-linear-gradient(-45deg,#FF5A1F 0 4px,transparent 4px 8px)")} />
-            <span style={sx("font-family:var(--font-display),'Barlow Condensed',system-ui,sans-serif;font-style:italic;font-weight:900;font-size:24px;line-height:1.1;text-transform:uppercase")}>Sprinthub</span>
-          </Link>
+          <div style={sx("display:flex;align-items:center;justify-content:space-between;gap:8px")}>
+            <Logo />
+            <LangSwitch />
+          </div>
           <div style={sx("display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 0 10px;border-bottom:1px solid #2A3A63")}>
             <span aria-hidden="true" style={sx("flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:#2F3F6B;border:2px solid #FF5A1F;border-radius:50%;font-weight:700;box-sizing:border-box")}>{initial}</span>
             <span style={sx("flex:1 1 auto;min-width:0;font-size:14px;line-height:1.3")}>
@@ -116,7 +117,7 @@ export default function AdminShell({ maGiai, active, children }: { maGiai?: stri
             {isOrg && <option value="__new">+ Tạo giải mới</option>}
           </select>
 
-          <button className="show-sm" type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={sx("display:none;box-sizing:border-box;width:100%;min-height:44px;margin-top:8px;padding:0 12px;align-items:center;justify-content:space-between;background:#FF5A1F;color:#0F1A36;border:none;border-radius:0;font-weight:800;cursor:pointer;font-family:var(--font-display),'Barlow Condensed',system-ui,sans-serif;font-size:16px;text-transform:uppercase;letter-spacing:.04em")}>
+          <button className="show-sm" type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={sx("display:none;box-sizing:border-box;width:100%;min-height:44px;margin-top:8px;padding:0 12px;align-items:center;justify-content:space-between;background:#FF5A1F;color:#0F1A36;border:none;border-radius:0;font-weight:800;cursor:pointer;font-family:var(--font-display),sans-serif;font-size:16px;text-transform:uppercase;letter-spacing:.04em")}>
             {cur}
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 6l5 5 5-5" /></svg>
           </button>

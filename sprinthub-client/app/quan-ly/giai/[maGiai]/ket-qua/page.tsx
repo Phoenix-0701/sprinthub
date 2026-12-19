@@ -199,7 +199,7 @@ function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc:
               <li key={code} aria-current={now ? "step" : undefined} style={sx(`display:flex;gap:10px;align-items:flex-start;padding:10px;border-top:4px solid ${done || now ? "#FF5A1F" : "#DCE3EC"};background:${now ? "#FFF4EE" : "transparent"}`)}>
                 <span aria-hidden="true" style={sx(`flex:none;display:grid;place-items:center;width:28px;height:28px;background:${done ? "#0F1A36" : now ? "#FF5A1F" : "#EEF2F7"};color:${done ? "#fff" : "#0F1A36"};font-weight:800`)}>{done ? "✓" : i + 1}</span>
                 <span>
-                  <span style={sx("display:block;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:17px;text-transform:uppercase")}>{code === "FINAL" && cur ? `FINAL v${cur.versionNumber}` : code}</span>
+                  <span style={sx("display:block;font-family:var(--font-display),sans-serif;font-weight:800;font-size:17px;text-transform:uppercase")}>{code === "FINAL" && cur ? `FINAL v${cur.versionNumber}` : code}</span>
                   <span style={sx("display:block;font-size:13px;color:#56617A")}>{note}</span>
                 </span>
               </li>

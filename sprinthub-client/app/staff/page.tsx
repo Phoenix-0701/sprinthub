@@ -10,9 +10,10 @@ import type { RaceDetail } from "@/lib/races";
 import { useSession, type AssignedRace } from "@/lib/session";
 import { sx } from "@/lib/sx";
 import RefreshAssignments from "@/components/RefreshAssignments";
+import { LangSwitch, Logo } from "@/components/Brand";
 
 /* ---------- kiểu dáng chung cho màn điện thoại ---------- */
-const big = sx("display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 18px;background:#FF5A1F;color:#0F1A36;border:none;border-radius:0;font-family:'Barlow Condensed',system-ui,sans-serif;font-size:20px;font-weight:800;text-transform:uppercase;cursor:pointer");
+const big = sx("display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:0 18px;background:#FF5A1F;color:#0F1A36;border:none;border-radius:0;font-family:var(--font-display),sans-serif;font-size:20px;font-weight:800;text-transform:uppercase;cursor:pointer");
 const line = sx("display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:0 18px;background:#fff;color:#0F1A36;border:1.5px solid #0F1A36;border-radius:0;font:inherit;font-weight:700;cursor:pointer");
 const field = sx("width:100%;height:52px;padding:0 14px;background:#fff;border:1.5px solid #8391A8;border-radius:0;font:inherit;font-size:18px");
 const label = sx("display:block;font-weight:700;margin-bottom:6px");
@@ -42,12 +43,13 @@ export default function Page() {
       <header style={sx("background:#0F1A36;color:#fff;padding:14px 16px 16px;border-bottom:5px solid #FF5A1F")}>
         <div style={sx("max-width:560px;margin:0 auto")}>
           <div style={sx("display:flex;justify-content:space-between;align-items:center;gap:8px")}>
-            <Link href="/" style={sx("font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:900;font-style:italic;font-size:20px;color:#fff;text-decoration:none")}>SPRINTHUB</Link>
-            <button type="button" onClick={async () => { await logout(); router.push("/"); }} style={sx("min-height:40px;padding:0 8px;background:none;border:none;color:#C3CDE0;font:inherit;font-size:14px;cursor:pointer")}>Đăng xuất</button>
+            <Logo size={22} />
+            <span style={sx("display:flex;align-items:center;gap:8px")}><LangSwitch />
+            <button type="button" onClick={async () => { await logout(); router.push("/"); }} style={sx("min-height:40px;padding:0 8px;background:none;border:none;color:#C3CDE0;font:inherit;font-size:14px;cursor:pointer")}>Đăng xuất</button></span>
           </div>
           {t ? (
             <>
-              <div style={sx("margin-top:8px;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:28px;text-transform:uppercase;line-height:1.05")}>{TASK[t.loaiNhiemVu ?? ""] ?? "Nhiệm vụ"}</div>
+              <div style={sx("margin-top:8px;font-family:var(--font-display),sans-serif;font-weight:800;font-size:28px;text-transform:uppercase;line-height:1.05")}>{TASK[t.loaiNhiemVu ?? ""] ?? "Nhiệm vụ"}</div>
               <div style={sx("color:#C3CDE0;font-size:14px;margin-top:2px")}>{race?.tenGiai ?? "Đang tải…"}</div>
               {tasks.length > 1 && (
                 <select aria-label="Đổi nhiệm vụ" value={pick} onChange={(e) => setPick(Number(e.target.value))} style={sx("margin-top:10px;width:100%;height:44px;padding:0 10px;background:#1B2A50;color:#fff;border:1px solid #3A4A73;border-radius:0;font:inherit")}>
@@ -192,7 +194,7 @@ function KitCounter({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
       {view === "verify" && x && (
         <>
           <div style={sx("background:#fff;border:1px solid #DCE3EC;padding:16px")}>
-            <div style={sx("font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:900;font-size:56px;line-height:1")}>{x.soBib ?? "–"}</div>
+            <div style={sx("font-family:var(--font-display),sans-serif;font-weight:900;font-size:56px;line-height:1")}>{x.soBib ?? "–"}</div>
             <div style={sx("font-size:22px;font-weight:800;margin-top:6px")}>{x.hoTen ?? "VĐV"}</div>
             <div style={sx("color:#3A4663;margin-top:2px")}>{[dist?.tenCuLy, x.coAo ? `Áo cỡ ${x.coAo}` : null].filter(Boolean).join(" · ")}</div>
             {x.chip && <div style={sx("margin-top:6px;font-size:14px;color:#3A4663")}>Chip hiện tại: <strong>{x.chip.maChip}</strong></div>}
@@ -248,7 +250,7 @@ function KitCounter({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
       {view === "done" && x && (
         <>
           <div role="status" style={sx("padding:20px;background:#D6F5F0;color:#00695E")}>
-            <div style={sx("font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:900;font-size:30px;text-transform:uppercase")}>Đã phát xong</div>
+            <div style={sx("font-family:var(--font-display),sans-serif;font-weight:900;font-size:30px;text-transform:uppercase")}>Đã phát xong</div>
             <p style={sx("margin:6px 0 0;color:#0F1A36")}>BIB {x.soBib} {chip ? `đã gán chip ${chip}` : `giữ chip ${x.chip?.maChip ?? ""}`}. VĐV sẽ nhận thông báo trong hộp thư.</p>
           </div>
           <button type="button" onClick={reset} style={{ ...big, marginTop: 14 }}>Người tiếp theo</button>
@@ -359,7 +361,7 @@ function StationSummary({ maTram, online }: { maTram: string; online: boolean })
   return (
     <section aria-label="Tình hình trạm" style={sx("margin-top:16px;background:#0F1A36;color:#fff;padding:16px")}>
       <div style={sx("display:flex;align-items:baseline;gap:8px")}>
-        <span style={sx("font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:900;font-size:44px;line-height:1;font-variant-numeric:tabular-nums")}>{s.soDaQua}</span>
+        <span style={sx("font-family:var(--font-display),sans-serif;font-weight:900;font-size:44px;line-height:1;font-variant-numeric:tabular-nums")}>{s.soDaQua}</span>
         <span style={sx("color:#C3CDE0")}>/ {s.tongVDV} VĐV đã qua trạm</span>
       </div>
       {s.luotDocChipLa > 0 && <p style={sx("margin:8px 0 0;padding:8px 10px;background:#FFE9E1;color:#A8340A;font-weight:700")}>{s.luotDocChipLa} lượt đọc từ chip chưa gán cho VĐV nào. Ghi phiếu nếu thấy VĐV đeo chip lạ.</p>}
@@ -477,7 +479,7 @@ function Station({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
       <StationSummary key={tram.id} maTram={tram.id} online={online} />
 
       <section aria-label="Ghi dự phòng" style={sx("margin-top:16px;background:#fff;border:1px solid #DCE3EC;padding:16px")}>
-        <h2 style={sx("margin:0 0 4px;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:22px;text-transform:uppercase")}>Ghi dự phòng</h2>
+        <h2 style={sx("margin:0 0 4px;font-family:var(--font-display),sans-serif;font-weight:800;font-size:22px;text-transform:uppercase")}>Ghi dự phòng</h2>
         <p style={sx("margin:0 0 12px;font-size:14px;color:#3A4663")}>Khi thấy VĐV qua trạm mà đầu đọc không ghi nhận, hoặc có sự cố. Phiếu chuyển cho người xác minh kết quả.</p>
         <div role="group" aria-label="Loại phiếu" style={sx("display:grid;grid-template-columns:1fr 1fr;gap:6px")}>
           {([["CHIP_FAILURE", "Chip không đọc"], ["INCIDENT", "Sự cố khác"]] as const).map(([k, l]) => (
@@ -511,7 +513,7 @@ function Station({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
       </section>
 
       <section aria-label="Phiếu đã gửi" style={sx("margin-top:16px")}>
-        <h2 style={sx("margin:0 0 6px;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:22px;text-transform:uppercase")}>Đã gửi từ máy này ({sent.length})</h2>
+        <h2 style={sx("margin:0 0 6px;font-family:var(--font-display),sans-serif;font-weight:800;font-size:22px;text-transform:uppercase")}>Đã gửi từ máy này ({sent.length})</h2>
         {sent.length === 0 ? <p style={sx("margin:0;color:#56617A")}>Chưa có phiếu nào.</p> : (
           <ul style={sx("list-style:none;margin:0;padding:0")}>
             {sent.slice(0, 30).map((n) => (

@@ -39,7 +39,7 @@ export default function AcceptInvitationPage() {
         <>
           <p style={sx("margin:4px 0 20px;color:#3A4663")}>{done.message || "Bạn đã nhận lời mời."} Vai trò: {done.chucDanh === "PTCM" ? "Phụ trách chuyên môn" : "Staff"}.</p>
           <p style={sx("margin:0 0 16px;color:#3A4663")}>Quyền mới đã được cập nhật vào phiên đăng nhập của bạn.</p>
-          <Link href={done.chucDanh === "PTCM" ? `/quan-ly/giai/${done.maGiai}` : "/staff"} style={sx("display:inline-flex;align-items:center;min-height:48px;padding:0 28px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;text-transform:uppercase;font-family:'Barlow Condensed',system-ui,sans-serif")}>{done.chucDanh === "PTCM" ? "Vào khu quản lý giải" : "Vào màn nhân viên"}</Link>
+          <Link href={done.chucDanh === "PTCM" ? `/quan-ly/giai/${done.maGiai}` : "/staff"} style={sx("display:inline-flex;align-items:center;min-height:48px;padding:0 28px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;text-transform:uppercase;font-family:var(--font-display),sans-serif")}>{done.chucDanh === "PTCM" ? "Vào khu quản lý giải" : "Vào màn nhân viên"}</Link>
         </>
       ) : (
         <>

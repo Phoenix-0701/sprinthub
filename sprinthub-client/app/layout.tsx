@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
+import { cookies } from "next/headers";
+import type { Lang } from "@/lib/i18n";
 import Providers from "./providers";
 import "./globals.css";
 
@@ -19,18 +21,26 @@ const display = Barlow_Condensed({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: { default: "Sprinthub", template: "%s · Sprinthub" },
-  description: "Sprinthub: tìm giải chạy, đăng ký, theo dõi VĐV và xem kết quả.",
-};
+const langOf = async (): Promise<Lang> => ((await cookies()).get("lang")?.value === "en" ? "en" : "vi");
+
+export async function generateMetadata(): Promise<Metadata> {
+  const en = (await langOf()) === "en";
+  return {
+    title: { default: "Sprinthub", template: "%s · Sprinthub" },
+    description: en
+      ? "Sprinthub: find races, register, track runners and see results."
+      : "Sprinthub: tìm giải chạy, đăng ký, theo dõi VĐV và xem kết quả.",
+  };
+}
 
 export const viewport: Viewport = { themeColor: "#0F1A36" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await langOf();
   return (
-    <html lang="vi" className={`${body.variable} ${display.variable}`}>
+    <html lang={lang} className={`${body.variable} ${display.variable}`}>
       <body>
-        <Providers>{children}</Providers>
+        <Providers lang={lang}>{children}</Providers>
       </body>
     </html>
   );

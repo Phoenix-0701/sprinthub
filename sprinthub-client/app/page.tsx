@@ -220,7 +220,7 @@ function Course({ races, loading }: { races: RaceListItem[]; loading: boolean })
                 style={{ ...onRoad(HERO_ROAD, x), transform: "translate(-50%,-100%)", display: "flex", flexDirection: "column", alignItems: "center", textDecoration: "none", animationDelay: `${(0.15 + i * 0.07).toFixed(2)}s` }}
               >
                 <span className="flag-name" style={sx("padding:1px 6px;margin-bottom:4px;background:#0F1A36;color:#fff;font-size:11px;font-weight:700;white-space:nowrap")}>{short}</span>
-                <span style={sx(`padding:1px 8px;background:${open ? "#fff" : "#FFD23F"};color:#0F1A36;border:2px solid #0F1A36;box-shadow:0 3px 0 #0F1A36;font-family:var(--font-display),'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;line-height:1.2`)}>{String(d.day).padStart(2, "0")}.{String(d.month).padStart(2, "0")}</span>
+                <span style={sx(`padding:1px 8px;background:${open ? "#fff" : "#FFD23F"};color:#0F1A36;border:2px solid #0F1A36;box-shadow:0 3px 0 #0F1A36;font-family:var(--font-display),sans-serif;font-weight:800;font-size:18px;line-height:1.2`)}>{String(d.day).padStart(2, "0")}.{String(d.month).padStart(2, "0")}</span>
                 <span aria-hidden="true" style={{ width: 2, height: pole, background: "#0F1A36" }} />
               </Link>
             );

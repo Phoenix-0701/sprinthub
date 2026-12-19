@@ -150,7 +150,7 @@ function Body({ r }: { r: OrgRaceDetail }) {
           )}
           {live && r.cuLy.some((d) => d.soDaDuyet !== undefined) && (
             <div style={sx("margin-top:18px")}>
-              <h3 style={sx("margin:0 0 6px;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:17px;text-transform:uppercase")}>Suất theo cự ly</h3>
+              <h3 style={sx("margin:0 0 6px;font-family:var(--font-display),sans-serif;font-weight:800;font-size:17px;text-transform:uppercase")}>Suất theo cự ly</h3>
               {r.cuLy.filter((d) => !d.huyLuc).map((d) => {
                 const n = d.soDaDuyet ?? 0, cap = d.sucChua ?? 0;
                 return (

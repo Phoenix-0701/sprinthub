@@ -26,7 +26,7 @@ export default function RefreshAssignments({ dark = false }: { dark?: boolean })
             setBusy(false);
           }
         }}
-        style={sx(`min-height:44px;padding:0 20px;background:${dark ? "#0F1A36" : "#FF5A1F"};color:${dark ? "#fff" : "#0F1A36"};border:none;border-radius:0;font-family:'Barlow Condensed',system-ui,sans-serif;font-size:17px;font-weight:800;text-transform:uppercase;cursor:pointer`)}
+        style={sx(`min-height:44px;padding:0 20px;background:${dark ? "#0F1A36" : "#FF5A1F"};color:${dark ? "#fff" : "#0F1A36"};border:none;border-radius:0;font-family:var(--font-display),sans-serif;font-size:17px;font-weight:800;text-transform:uppercase;cursor:pointer`)}
       >
         {busy ? "Đang cập nhật…" : "Cập nhật phân công"}
       </button>

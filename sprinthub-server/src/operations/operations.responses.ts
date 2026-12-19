@@ -266,4 +266,35 @@ export const operationResponses = {
     nguoiBanGiao: textValue,
     banGiaoLuc: timestamp,
   }),
+  handovers: paginated(
+    objectSchema({
+      maDangKy: textValue,
+      soBib: nullable(textValue),
+      hoTen: nullable(textValue),
+      maCuLy: nullable(textValue),
+      tenCuLy: nullable(textValue),
+      coAo: nullable(textValue),
+      maChip: nullable(textValue),
+      banGiaoLuc: timestamp,
+      cuaToi: booleanValue,
+      nguoiBanGiao: nullable(textValue),
+    }),
+    {
+      tongHop: objectSchema({
+        tong: integer,
+        daPhat: integer,
+        conLai: integer,
+        homNay: integer,
+        cuaToi: integer,
+        theoCuLy: arrayOf(
+          objectSchema({
+            maCuLy: textValue,
+            tenCuLy: textValue,
+            tong: integer,
+            daPhat: integer,
+          }),
+        ),
+      }),
+    },
+  ),
 };

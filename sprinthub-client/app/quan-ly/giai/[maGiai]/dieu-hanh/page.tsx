@@ -9,6 +9,7 @@ import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { fmtNumber } from "@/lib/format";
 import { clock, isoToLocal, localToIso, useAccess, useDashboard, useOpsRace, type DashDistance, type Station } from "@/lib/ops";
+import { useT } from "@/lib/i18n";
 import { sx } from "@/lib/sx";
 
 const WAVE_LOOK: Record<string, [string, string, string]> = {
@@ -37,13 +38,14 @@ function useServerClock(serverTime?: string) {
     }
   }, [serverTime]);
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now() + off.current), 1000);
-    return () => clearInterval(t);
+    const id = setInterval(() => setNow(Date.now() + off.current), 1000);
+    return () => clearInterval(id);
   }, []);
   return now;
 }
 
 function Ops({ maGiai, org }: { maGiai: string; org: boolean }) {
+  const { t } = useT();
   const dash = useDashboard(maGiai);
   const race = useOpsRace(maGiai, org ? "org" : "ptcm");
   const now = useServerClock(dash.data?.serverTime);
@@ -52,36 +54,36 @@ function Ops({ maGiai, org }: { maGiai: string; org: boolean }) {
   if (dash.isError) return <ErrorState error={dash.error} onRetry={() => dash.refetch()} />;
   const list = dash.data.cuLy.filter((d) => !d.canceledAt || true);
   const d = list[Math.min(tab, list.length - 1)];
-  const down = list.flatMap((x) => x.closedAt || x.canceledAt ? [] : x.tram.filter((t) => !t.isReady).map((t) => `${t.tenTram ?? "Trạm"} cự ly ${x.tenCuLy}`));
+  const down = list.flatMap((x) => x.closedAt || x.canceledAt ? [] : x.tram.filter((s) => !s.isReady).map((s) => t("{tram} cự ly {culy}", { tram: s.tenTram ?? t("Trạm"), culy: x.tenCuLy })));
   return (
     <>
       <div style={sx("display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px")}>
         <div>
-          <h1 style={H1}>Điều hành ngày chạy</h1>
-          <p style={sx("margin:4px 0 0;color:#56617A")}>{race.data?.tenGiai} · tự cập nhật mỗi 5 giây</p>
+          <h1 style={H1}>{t("Điều hành ngày chạy")}</h1>
+          <p style={sx("margin:4px 0 0;color:#56617A")}>{race.data?.tenGiai} · {t("tự cập nhật mỗi 5 giây")}</p>
         </div>
         <div style={sx("text-align:right")}>
-          <div style={sx("font-size:13px;color:#56617A")}>Giờ máy chủ</div>
+          <div style={sx("font-size:13px;color:#56617A")}>{t("Giờ máy chủ")}</div>
           <div aria-live="off" style={sx("font-size:32px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1")}>{clock(new Date(now).toISOString())}</div>
         </div>
       </div>
       {down.length > 0 && (
         <div style={sx("margin-top:14px")}>
-          <Notice tone="warn">{down.length} trạm chưa sẵn sàng: {down.slice(0, 4).join(", ")}{down.length > 4 ? "…" : ""}. Bắn súng sẽ bị chặn tới khi trạm gửi nhịp tim và đồng hồ khớp.</Notice>
+          <Notice tone="warn">{t("{n} trạm chưa sẵn sàng: {ds}. Bắn súng sẽ bị chặn tới khi trạm gửi nhịp tim và đồng hồ khớp.", { n: down.length, ds: down.slice(0, 4).join(", ") + (down.length > 4 ? "…" : "") })}</Notice>
         </div>
       )}
-      {!org && <p style={sx("margin:12px 0 0;color:#56617A;font-size:14px")}>Bạn đang xem với quyền Phụ trách chuyên môn. Bắn súng, chỉnh giờ súng và đóng cự ly do Organizer thực hiện.</p>}
-      {list.length === 0 && <p style={sx("margin:20px 0;color:#56617A")}>Giải chưa có cự ly.</p>}
+      {!org && <p style={sx("margin:12px 0 0;color:#56617A;font-size:14px")}>{t("Bạn đang xem với quyền Phụ trách chuyên môn. Bắn súng, chỉnh giờ súng và đóng cự ly do Ban tổ chức thực hiện.")}</p>}
+      {list.length === 0 && <p style={sx("margin:20px 0;color:#56617A")}>{t("Giải chưa có cự ly.")}</p>}
       {list.length > 0 && (
         <>
-          <div role="tablist" aria-label="Cự ly" style={sx("display:flex;flex-wrap:wrap;gap:6px;margin-top:20px")}>
+          <div role="tablist" aria-label={t("Cự ly")} style={sx("display:flex;flex-wrap:wrap;gap:6px;margin-top:20px")}>
             {list.map((x, i) => {
               const on = x === d;
               const st = x.canceledAt ? "HỦY" : x.closedAt ? "ĐÃ ĐÓNG" : x.waves.some((w) => w.status === "RUNNING") ? "ĐANG CHẠY" : "CHỜ";
               return (
                 <button key={x.maCuLy} role="tab" type="button" aria-selected={on} onClick={() => setTab(i)}
                   style={sx(`display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;background:${on ? "#0F1A36" : "#fff"};color:${on ? "#fff" : "#0F1A36"};border:1.5px solid #0F1A36;border-radius:0;font:inherit;font-weight:700;cursor:pointer`)}>
-                  {x.tenCuLy}<span style={sx("font-size:12px;font-weight:600;opacity:.8")}>{st}</span>
+                  {x.tenCuLy}<span style={sx("font-size:12px;font-weight:600;opacity:.8")}>{t(st)}</span>
                 </button>
               );
             })}
@@ -127,6 +129,7 @@ const since = (iso: string | null, now: number) => {
 };
 
 function Distance({ maGiai, d, org, now }: { maGiai: string; d: DashDistance; org: boolean; now: number }) {
+  const { t } = useT();
   const b = useBusy(maGiai);
   const [mode, setMode] = useState<"" | "close" | "cancel">("");
   const [why, setWhy] = useState("");
@@ -135,55 +138,55 @@ function Distance({ maGiai, d, org, now }: { maGiai: string; d: DashDistance; or
   const done = !!d.closedAt || !!d.canceledAt;
   return (
     <div style={sx("margin-top:16px")}>
-      {d.canceledAt && <Notice tone="warn">Cự ly đã hủy lúc {clock(d.canceledAt)}.</Notice>}
+      {d.canceledAt && <Notice tone="warn">{t("Cự ly đã hủy lúc {gio}.", { gio: clock(d.canceledAt) })}</Notice>}
       {d.closedAt && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px 16px;background:#D6F5F0;color:#00695E;font-weight:600")}>
-          Đã đóng cự ly lúc {clock(d.closedAt)}. Hệ thống đề xuất DNS, DNF để xác nhận.
-          <Link href={`/quan-ly/giai/${maGiai}/ket-qua?culy=${d.maCuLy}`} style={{ ...btnN, minHeight: 40 }}>Sang xác minh kết quả →</Link>
+          {t("Đã đóng cự ly lúc {gio}. Hệ thống đề xuất DNS, DNF để xác nhận.", { gio: clock(d.closedAt) })}
+          <Link href={`/quan-ly/giai/${maGiai}/ket-qua?culy=${d.maCuLy}`} style={{ ...btnN, minHeight: 40 }}>{t("Sang xác minh kết quả")} →</Link>
         </div>
       )}
-      <h2 style={{ ...H2, marginTop: 18 }}>Xuất phát</h2>
+      <h2 style={{ ...H2, marginTop: 18 }}>{t("Xuất phát")}</h2>
       <div style={sx("display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px")}>
         {d.waves.map((w) => <WaveCard key={w.maWave} maGiai={maGiai} d={d} w={w} org={org} now={now} />)}
       </div>
-      {d.waves.length === 0 && <p style={sx("color:#56617A")}>Cự ly chưa có wave.</p>}
+      {d.waves.length === 0 && <p style={sx("color:#56617A")}>{t("Cự ly chưa có wave.")}</p>}
 
-      <h2 style={{ ...H2, marginTop: 28 }}>Các trạm</h2>
+      <h2 style={{ ...H2, marginTop: 28 }}>{t("Các trạm")}</h2>
       <Stations maGiai={maGiai} d={d} org={org} now={now} />
 
       {org && !done && (
         <div style={sx("margin-top:28px;padding:16px 18px;background:#fff;border:1px solid #CBD5E1")}>
-          <h2 style={{ ...H2, fontSize: 18 }}>Kết thúc cự ly</h2>
+          <h2 style={{ ...H2, fontSize: 18 }}>{t("Kết thúc cự ly")}</h2>
           {mode === "" && (
             <>
               <p style={sx("margin:0 0 12px;color:#3A4663")}>
-                {started ? "Khi VĐV cuối cùng về đích hoặc hết COT, đóng cự ly để hệ thống tính kết quả tạm thời và đề xuất DNS, DNF." : "Cự ly chưa xuất phát. Nếu không tổ chức được, có thể hủy cả cự ly; VĐV được thông báo và hoàn tiền."}
-                {waiting.length > 0 && started ? ` Còn ${waiting.length} wave chờ: bắn súng hoặc hủy wave đó trước.` : ""}
+                {t(started ? "Khi VĐV cuối cùng về đích hoặc hết COT, đóng cự ly để hệ thống tính kết quả tạm thời và đề xuất DNS, DNF." : "Cự ly chưa xuất phát. Nếu không tổ chức được, có thể hủy cả cự ly; VĐV được thông báo và hoàn tiền.")}
+                {waiting.length > 0 && started ? ` ${t("Còn {n} wave chờ: bắn súng hoặc hủy wave đó trước.", { n: waiting.length })}` : ""}
               </p>
               <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
-                {started && <button type="button" onClick={() => setMode("close")} style={btnO}>Đóng cự ly {d.tenCuLy}</button>}
-                {!started && <button type="button" onClick={() => setMode("cancel")} style={btnD}>Hủy cự ly chưa xuất phát</button>}
+                {started && <button type="button" onClick={() => setMode("close")} style={btnO}>{t("Đóng cự ly {ten}", { ten: d.tenCuLy })}</button>}
+                {!started && <button type="button" onClick={() => setMode("cancel")} style={btnD}>{t("Hủy cự ly chưa xuất phát")}</button>}
               </div>
             </>
           )}
           {mode === "close" && (
             <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:center")}>
-              <span style={sx("font-weight:600")}>Đóng cự ly {d.tenCuLy}? Lượt đọc đến sau vẫn được nhận nhưng cần đối soát lại.</span>
-              <button type="button" disabled={b.busy} onClick={async () => { if (await b.run(() => api(`/operator/distances/${d.maCuLy}/close`, { method: "POST", body: { action: "CLOSE" } }), "Đã đóng cự ly.")) setMode(""); }} style={btnO}>{b.busy ? "Đang đóng…" : "Xác nhận đóng"}</button>
-              <button type="button" onClick={() => setMode("")} style={btnL}>Thôi</button>
+              <span style={sx("font-weight:600")}>{t("Đóng cự ly {ten}? Lượt đọc đến sau vẫn được nhận nhưng cần đối soát lại.", { ten: d.tenCuLy })}</span>
+              <button type="button" disabled={b.busy} onClick={async () => { if (await b.run(() => api(`/operator/distances/${d.maCuLy}/close`, { method: "POST", body: { action: "CLOSE" } }), t("Đã đóng cự ly."))) setMode(""); }} style={btnO}>{t(b.busy ? "Đang đóng…" : "Xác nhận đóng")}</button>
+              <button type="button" onClick={() => setMode("")} style={btnL}>{t("Thôi")}</button>
             </div>
           )}
           {mode === "cancel" && (
             <div>
-              <label htmlFor="ly-do-huy-cl" style={lbl}>Lý do hủy cự ly (gửi kèm thông báo cho VĐV)</label>
+              <label htmlFor="ly-do-huy-cl" style={lbl}>{t("Lý do hủy cự ly (gửi kèm thông báo cho VĐV)")}</label>
               <textarea id="ly-do-huy-cl" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} style={area()} />
               <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
-                <button type="button" disabled={b.busy || !why.trim()} onClick={async () => { if (await b.run(() => api(`/operator/distances/${d.maCuLy}/close`, { method: "POST", body: { action: "CANCEL", lyDoHuy: why.trim() } }), "Đã hủy cự ly.")) setMode(""); }} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: why.trim() ? 1 : 0.45 }}>Xác nhận hủy cự ly</button>
-                <button type="button" onClick={() => setMode("")} style={btnL}>Thôi</button>
+                <button type="button" disabled={b.busy || !why.trim()} onClick={async () => { if (await b.run(() => api(`/operator/distances/${d.maCuLy}/close`, { method: "POST", body: { action: "CANCEL", lyDoHuy: why.trim() } }), t("Đã hủy cự ly."))) setMode(""); }} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: why.trim() ? 1 : 0.45 }}>{t("Xác nhận hủy cự ly")}</button>
+                <button type="button" onClick={() => setMode("")} style={btnL}>{t("Thôi")}</button>
               </div>
             </div>
           )}
-          {b.err && <div style={sx("margin-top:10px")}><Notice>{b.err}</Notice></div>}
+          {b.err && <div style={sx("margin-top:10px")}><Notice>{t(b.err)}</Notice></div>}
           {b.ok && <p role="status" style={sx("margin:10px 0 0;color:#00695E;font-weight:700")}>{b.ok}</p>}
         </div>
       )}
@@ -202,6 +205,7 @@ const READY_REASON: Record<string, string> = {
 };
 
 function WaveCard({ maGiai, d, w, org, now }: { maGiai: string; d: DashDistance; w: DashDistance["waves"][number]; org: boolean; now: number }) {
+  const { t } = useT();
   const b = useBusy(maGiai);
   const [mode, setMode] = useState<"" | "fire" | "fix" | "cancel">("");
   const [time, setTime] = useState(isoToLocal(w.gunStartTime));
@@ -213,9 +217,9 @@ function WaveCard({ maGiai, d, w, org, now }: { maGiai: string; d: DashDistance;
       <div style={sx("display:flex;justify-content:space-between;gap:8px;align-items:flex-start")}>
         <div>
           <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>{w.tenWave}</h3>
-          <p style={sx("margin:2px 0 0;font-size:14px;color:#56617A")}>Dự kiến {clock(w.gioDuKien).slice(0, 5)}</p>
+          <p style={sx("margin:2px 0 0;font-size:14px;color:#56617A")}>{t("Dự kiến {gio}", { gio: clock(w.gioDuKien).slice(0, 5) })}</p>
         </div>
-        <span style={tag(look[1], look[2])}>{look[0]}</span>
+        <span style={tag(look[1], look[2])}>{t(look[0])}</span>
       </div>
       {w.gunStartTime ? (
         <div style={sx("margin-top:10px")}>
@@ -223,60 +227,60 @@ function WaveCard({ maGiai, d, w, org, now }: { maGiai: string; d: DashDistance;
           {w.status === "RUNNING" && <div style={sx("font-size:28px;font-weight:900;font-variant-numeric:tabular-nums")}>{since(w.gunStartTime, now)}</div>}
         </div>
       ) : (
-        <p style={sx("margin:10px 0 0;font-weight:600")}>Chưa bắn súng</p>
+        <p style={sx("margin:10px 0 0;font-weight:600")}>{t("Chưa bắn súng")}</p>
       )}
       {org && mode === "" && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:12px")}>
-          {w.status === "WAITING" && !closed && <button type="button" onClick={() => setMode("fire")} style={btnO}>Bắn súng lệnh</button>}
-          {w.status === "WAITING" && <button type="button" onClick={() => setMode("cancel")} style={btnD}>Hủy wave</button>}
-          {w.gunStartTime && !d.closedAt && !d.canceledAt && <button type="button" onClick={() => { setTime(isoToLocal(w.gunStartTime)); setMode("fix"); }} style={btnL}>Chỉnh Gun Start</button>}
+          {w.status === "WAITING" && !closed && <button type="button" onClick={() => setMode("fire")} style={btnO}>{t("Bắn súng lệnh")}</button>}
+          {w.status === "WAITING" && <button type="button" onClick={() => setMode("cancel")} style={btnD}>{t("Hủy wave")}</button>}
+          {w.gunStartTime && !d.closedAt && !d.canceledAt && <button type="button" onClick={() => { setTime(isoToLocal(w.gunStartTime)); setMode("fix"); }} style={btnL}>{t("Chỉnh Gun Start")}</button>}
         </div>
       )}
       {mode === "fire" && (
         <div style={sx("margin-top:12px;padding:12px;background:#FFF4EE")}>
-          <p style={sx("margin:0 0 10px;font-weight:600")}>Giờ Gun Start sẽ được ghi và COT bắt đầu tính. Phát súng đầu tiên khóa duyệt đơn toàn giải.</p>
+          <p style={sx("margin:0 0 10px;font-weight:600")}>{t("Giờ Gun Start sẽ được ghi và COT bắt đầu tính. Phát súng đầu tiên khóa duyệt đơn toàn giải.")}</p>
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
             <button type="button" disabled={b.busy} onClick={async () => {
-              if (await b.run(() => api(`/operator/waves/${w.maWave}/gun-start`, { method: "POST", body: { expectedWaveStatus: "WAITING" }, headers: { "Idempotency-Key": crypto.randomUUID() } }), "Đã bắn súng.")) setMode("");
-            }} style={btnO}>{b.busy ? "Đang ghi…" : "Xác nhận bắn súng"}</button>
-            <button type="button" onClick={() => setMode("")} style={btnL}>Thôi</button>
+              if (await b.run(() => api(`/operator/waves/${w.maWave}/gun-start`, { method: "POST", body: { expectedWaveStatus: "WAITING" }, headers: { "Idempotency-Key": crypto.randomUUID() } }), t("Đã bắn súng."))) setMode("");
+            }} style={btnO}>{t(b.busy ? "Đang ghi…" : "Xác nhận bắn súng")}</button>
+            <button type="button" onClick={() => setMode("")} style={btnL}>{t("Thôi")}</button>
           </div>
         </div>
       )}
       {mode === "fix" && (
         <div style={sx("margin-top:12px;display:grid;gap:8px")}>
           <div>
-            <label htmlFor={`gun-${w.maWave}`} style={lbl}>Gun Start đúng (giờ VN)</label>
+            <label htmlFor={`gun-${w.maWave}`} style={lbl}>{t("Gun Start đúng (giờ VN)")}</label>
             <input id={`gun-${w.maWave}`} type="datetime-local" step={1} value={time} onChange={(e) => setTime(e.target.value)} style={inp()} />
           </div>
           <div>
-            <label htmlFor={`gunwhy-${w.maWave}`} style={lbl}>Lý do (ghi vào nhật ký)</label>
-            <input id={`gunwhy-${w.maWave}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Ví dụ: bấm muộn 20 giây so với súng thật" style={inp()} />
+            <label htmlFor={`gunwhy-${w.maWave}`} style={lbl}>{t("Lý do (ghi vào nhật ký)")}</label>
+            <input id={`gunwhy-${w.maWave}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t("Ví dụ: bấm muộn 20 giây so với súng thật")} style={inp()} />
           </div>
-          <p style={sx("margin:0;font-size:13px;color:#56617A")}>Chip Time không đổi. Gun Time, COT và hạng chung cuộc của wave được tính lại.</p>
+          <p style={sx("margin:0;font-size:13px;color:#56617A")}>{t("Chip Time không đổi. Gun Time, COT và hạng chung cuộc của wave được tính lại.")}</p>
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
             <button type="button" disabled={b.busy || !why.trim() || !time} onClick={async () => {
               if (await b.run(() => api<{ doiChieuStart?: { canXacMinh: string[] } }>(`/operator/waves/${w.maWave}/adjust-gun-start`, { method: "PUT", body: { gunStartTimeMoi: localToIso(time), lyDoHieuChinh: why.trim() } }),
-                (r) => { const n = (r as { doiChieuStart?: { canXacMinh: string[] } }).doiChieuStart?.canXacMinh.length ?? 0; return `Đã chỉnh Gun Start.${n ? ` ${n} lượt START cần xác minh lại.` : ""}`; })) { setMode(""); setWhy(""); }
-            }} style={{ ...btnN, opacity: why.trim() ? 1 : 0.45 }}>Lưu</button>
-            <button type="button" onClick={() => setMode("")} style={btnL}>Đóng</button>
+                (r) => { const n = (r as { doiChieuStart?: { canXacMinh: string[] } }).doiChieuStart?.canXacMinh.length ?? 0; return t("Đã chỉnh Gun Start.") + (n ? ` ${t("{n} lượt START cần xác minh lại.", { n })}` : ""); })) { setMode(""); setWhy(""); }
+            }} style={{ ...btnN, opacity: why.trim() ? 1 : 0.45 }}>{t("Lưu")}</button>
+            <button type="button" onClick={() => setMode("")} style={btnL}>{t("Đóng")}</button>
           </div>
         </div>
       )}
       {mode === "cancel" && (
         <div style={sx("margin-top:12px")}>
-          <label htmlFor={`wcancel-${w.maWave}`} style={lbl}>Lý do hủy wave</label>
+          <label htmlFor={`wcancel-${w.maWave}`} style={lbl}>{t("Lý do hủy wave")}</label>
           <input id={`wcancel-${w.maWave}`} value={why} onChange={(e) => setWhy(e.target.value)} style={inp()} />
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
             <button type="button" disabled={b.busy || !why.trim()} onClick={async () => {
               if (await b.run(() => api<{ soDonAnhHuong?: number }>(`/operator/distances/${d.maCuLy}/close`, { method: "POST", body: { action: "CANCEL_WAVE", maWave: w.maWave, lyDoHuy: why.trim() } }),
-                (r) => `Đã hủy wave. ${(r as { soDonAnhHuong?: number }).soDonAnhHuong ?? 0} đơn bị ảnh hưởng.`)) setMode("");
-            }} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: why.trim() ? 1 : 0.45 }}>Xác nhận hủy</button>
-            <button type="button" onClick={() => setMode("")} style={btnL}>Thôi</button>
+                (r) => t("Đã hủy wave. {n} đơn bị ảnh hưởng.", { n: (r as { soDonAnhHuong?: number }).soDonAnhHuong ?? 0 }))) setMode("");
+            }} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: why.trim() ? 1 : 0.45 }}>{t("Xác nhận hủy")}</button>
+            <button type="button" onClick={() => setMode("")} style={btnL}>{t("Thôi")}</button>
           </div>
         </div>
       )}
-      {b.err && <div style={sx("margin-top:10px")}><Notice>{b.err}</Notice></div>}
+      {b.err && <div style={sx("margin-top:10px")}><Notice>{t(b.err)}</Notice></div>}
       {b.ok && <p role="status" style={sx("margin:10px 0 0;color:#00695E;font-weight:700")}>{b.ok}</p>}
     </section>
   );
@@ -285,21 +289,22 @@ function WaveCard({ maGiai, d, w, org, now }: { maGiai: string; d: DashDistance;
 const SYNC: Record<string, string> = { SYNC_OK: "Đồng hồ khớp", CLOCK_DRIFT_WARNING: "Đồng hồ hơi lệch", CLOCK_OUT_OF_SYNC: "Đồng hồ lệch" };
 
 function Stations({ maGiai, d, org, now }: { maGiai: string; d: DashDistance; org: boolean; now: number }) {
+  const { t } = useT();
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div style={sx("overflow-x:auto;border-top:1px solid #CBD5E1")}>
       <table style={sx("width:100%;min-width:640px;border-collapse:collapse;font-size:14px")}>
         <thead>
           <tr style={sx("text-align:left;color:#56617A")}>
-            <th style={sx("padding:10px 8px;font-weight:600")}>Trạm</th>
-            <th style={sx("padding:10px 8px;font-weight:600")}>Tình trạng</th>
-            <th style={sx("padding:10px 8px;font-weight:600;text-align:right")}>VĐV đã qua</th>
-            <th style={sx("padding:10px 8px;font-weight:600")}>Đầu đọc</th>
+            <th style={sx("padding:10px 8px;font-weight:600")}>{t("Trạm")}</th>
+            <th style={sx("padding:10px 8px;font-weight:600")}>{t("Tình trạng")}</th>
+            <th style={sx("padding:10px 8px;font-weight:600;text-align:right")}>{t("VĐV đã qua")}</th>
+            <th style={sx("padding:10px 8px;font-weight:600")}>{t("Đầu đọc")}</th>
             {org && <th />}
           </tr>
         </thead>
         <tbody>
-          {d.tram.map((t) => <StationRow key={t.maTram} maGiai={maGiai} t={t} org={org} now={now} open={open?.startsWith(t.maTram + ":") ? (open.split(":")[1] as Panel) : null} toggle={(k) => setOpen(open === `${t.maTram}:${k}` ? null : `${t.maTram}:${k}`)} />)}
+          {d.tram.map((s) => <StationRow key={s.maTram} maGiai={maGiai} t={s} org={org} now={now} open={open?.startsWith(s.maTram + ":") ? (open.split(":")[1] as Panel) : null} toggle={(k) => setOpen(open === `${s.maTram}:${k}` ? null : `${s.maTram}:${k}`)} />)}
         </tbody>
       </table>
     </div>
@@ -307,30 +312,31 @@ function Stations({ maGiai, d, org, now }: { maGiai: string; d: DashDistance; or
 }
 
 type Panel = "import" | "key";
-function StationRow({ maGiai, t, org, now, open, toggle }: { maGiai: string; t: Station; org: boolean; now: number; open: Panel | null; toggle: (k: Panel) => void }) {
-  const r = t.dauDoc[0];
+function StationRow({ maGiai, t: tram, org, now, open, toggle }: { maGiai: string; t: Station; org: boolean; now: number; open: Panel | null; toggle: (k: Panel) => void }) {
+  const { t } = useT();
+  const r = tram.dauDoc[0];
   const alive = r && new Date(r.heartbeatExpiresAt).getTime() > now;
-  const state: [string, string, string] = !r ? ["CHƯA KẾT NỐI", "#FFE9E1", "#A8340A"] : !alive ? ["MẤT NHỊP TIM", "#FFE9E1", "#A8340A"] : t.isReady ? ["SẴN SÀNG", "#D6F5F0", "#00695E"] : ["CHƯA SẴN SÀNG", "#FCEFC9", "#7A4E00"];
+  const state: [string, string, string] = !r ? ["CHƯA KẾT NỐI", "#FFE9E1", "#A8340A"] : !alive ? ["MẤT NHỊP TIM", "#FFE9E1", "#A8340A"] : tram.isReady ? ["SẴN SÀNG", "#D6F5F0", "#00695E"] : ["CHƯA SẴN SÀNG", "#FCEFC9", "#7A4E00"];
   return (
     <>
       <tr style={sx("border-top:1px solid #EEF2F7")}>
-        <td style={sx("padding:10px 8px;font-weight:700")}>{t.tenTram ?? "Trạm"}{t.batBuoc ? "" : <span style={sx("font-weight:400;color:#56617A")}> (không bắt buộc)</span>}</td>
+        <td style={sx("padding:10px 8px;font-weight:700")}>{tram.tenTram ?? t("Trạm")}{tram.batBuoc ? "" : <span style={sx("font-weight:400;color:#56617A")}> ({t("không bắt buộc")})</span>}</td>
         <td style={sx("padding:10px 8px")}>
-          <span style={tag(state[1], state[2])}>{state[0]}</span>
-          {!t.allDataSynced && r && <span style={sx("display:block;margin-top:4px;font-size:13px;color:#7A4E00")}>Còn dữ liệu chưa đồng bộ</span>}
-          {r?.readinessReason && <span style={sx("display:block;margin-top:4px;font-size:13px;color:#56617A")}>{READY_REASON[r.readinessReason] ?? r.readinessReason}</span>}
+          <span style={tag(state[1], state[2])}>{t(state[0])}</span>
+          {!tram.allDataSynced && r && <span style={sx("display:block;margin-top:4px;font-size:13px;color:#7A4E00")}>{t("Còn dữ liệu chưa đồng bộ")}</span>}
+          {r?.readinessReason && <span style={sx("display:block;margin-top:4px;font-size:13px;color:#56617A")}>{READY_REASON[r.readinessReason] ? t(READY_REASON[r.readinessReason]) : r.readinessReason}</span>}
         </td>
-        <td style={sx("padding:10px 8px;text-align:right;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums")}>{fmtNumber(t.soVDVQuaTram)}</td>
+        <td style={sx("padding:10px 8px;text-align:right;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums")}>{fmtNumber(tram.soVDVQuaTram)}</td>
         <td style={sx("padding:10px 8px;color:#3A4663")}>
-          {t.dauDoc.length === 0 ? "–" : t.dauDoc.map((x) => (
-            <span key={x.maDauDoc} style={sx("display:block")}>{x.maDauDoc}: {SYNC[x.syncStatus] ?? x.syncStatus}{x.clockOffsetMs != null ? ` (${x.clockOffsetMs} ms)` : ""}{x.pendingBufferCount ? `, ${x.pendingBufferCount} lượt đang chờ` : ""}</span>
+          {tram.dauDoc.length === 0 ? "–" : tram.dauDoc.map((x) => (
+            <span key={x.maDauDoc} style={sx("display:block")}>{x.maDauDoc}: {SYNC[x.syncStatus] ? t(SYNC[x.syncStatus]) : x.syncStatus}{x.clockOffsetMs != null ? ` (${x.clockOffsetMs} ms)` : ""}{x.pendingBufferCount ? `, ${t("{n} lượt đang chờ", { n: x.pendingBufferCount })}` : ""}</span>
           ))}
         </td>
         {org && (
           <td style={sx("padding:6px 8px;text-align:right")}>
             <span style={sx("display:inline-flex;flex-wrap:wrap;gap:6px;justify-content:flex-end")}>
-              <button type="button" aria-expanded={open === "key"} onClick={() => toggle("key")} style={{ ...btnL, minHeight: 40, padding: "0 12px", fontSize: 14 }}>Khóa trạm</button>
-              <button type="button" aria-expanded={open === "import"} onClick={() => toggle("import")} style={{ ...btnL, minHeight: 40, padding: "0 12px", fontSize: 14 }}>Nhập tệp dự phòng</button>
+              <button type="button" aria-expanded={open === "key"} onClick={() => toggle("key")} style={{ ...btnL, minHeight: 40, padding: "0 12px", fontSize: 14 }}>{t("Khóa trạm")}</button>
+              <button type="button" aria-expanded={open === "import"} onClick={() => toggle("import")} style={{ ...btnL, minHeight: 40, padding: "0 12px", fontSize: 14 }}>{t("Nhập tệp dự phòng")}</button>
             </span>
           </td>
         )}
@@ -338,7 +344,7 @@ function StationRow({ maGiai, t, org, now, open, toggle }: { maGiai: string; t: 
       {open && (
         <tr>
           <td colSpan={5} style={sx("padding:0 8px 14px")}>
-            {open === "import" ? <ImportForm maGiai={maGiai} t={t} /> : <StationKey maGiai={maGiai} t={t} />}
+            {open === "import" ? <ImportForm maGiai={maGiai} t={tram} /> : <StationKey maGiai={maGiai} t={tram} />}
           </td>
         </tr>
       )}
@@ -349,72 +355,74 @@ function StationRow({ maGiai, t, org, now, open, toggle }: { maGiai: string; t: 
 type KeyState = { coKhoa: boolean; daThuHoi: boolean; capNhatLuc: string | null; maBridge: string | null };
 
 /** API-92/93/94: cấp, thay, thu hồi khóa X-Station-Api-Key của hộp đọc RFID. */
-function StationKey({ maGiai, t }: { maGiai: string; t: Station }) {
+function StationKey({ maGiai, t: tram }: { maGiai: string; t: Station }) {
+  const { t } = useT();
   const b = useBusy(maGiai);
   const st = useQuery({
-    queryKey: ["station-key", t.maTram],
-    queryFn: ({ signal }) => api<KeyState>(`/organizer/stations/${t.maTram}/credential`, { signal }),
+    queryKey: ["station-key", tram.maTram],
+    queryFn: ({ signal }) => api<KeyState>(`/organizer/stations/${tram.maTram}/credential`, { signal }),
   });
   const [why, setWhy] = useState("");
   const [key, setKey] = useState("");
   const [copied, setCopied] = useState(false);
   const active = st.data?.coKhoa;
   async function issue() {
-    if (active && !why.trim()) return b.setErr("Trạm đang có khóa. Ghi lý do để thay khóa.");
+    if (active && !why.trim()) return b.setErr(t("Trạm đang có khóa. Ghi lý do để thay khóa."));
     setKey("");
     setCopied(false);
     await b.run(async () => {
-      const r = await api<{ khoaTram: string; thayKhoaCu: boolean }>(`/organizer/stations/${t.maTram}/credential`, { method: "POST", body: why.trim() ? { lyDo: why.trim() } : {} });
+      const r = await api<{ khoaTram: string; thayKhoaCu: boolean }>(`/organizer/stations/${tram.maTram}/credential`, { method: "POST", body: why.trim() ? { lyDo: why.trim() } : {} });
       setKey(r.khoaTram);
       setWhy("");
       st.refetch();
       return r;
-    }, (r) => ((r as { thayKhoaCu: boolean }).thayKhoaCu ? "Đã thay khóa. Khóa cũ hết hiệu lực ngay." : "Đã cấp khóa cho trạm."));
+    }, (r) => t((r as { thayKhoaCu: boolean }).thayKhoaCu ? "Đã thay khóa. Khóa cũ hết hiệu lực ngay." : "Đã cấp khóa cho trạm."));
   }
   async function revoke() {
-    if (!why.trim()) return b.setErr("Ghi lý do thu hồi khóa.");
+    if (!why.trim()) return b.setErr(t("Ghi lý do thu hồi khóa."));
     setKey("");
     await b.run(async () => {
-      await api(`/organizer/stations/${t.maTram}/credential`, { method: "DELETE", body: { lyDo: why.trim() } });
+      await api(`/organizer/stations/${tram.maTram}/credential`, { method: "DELETE", body: { lyDo: why.trim() } });
       setWhy("");
       st.refetch();
-    }, "Đã thu hồi khóa. Hộp đọc của trạm sẽ không gửi được dữ liệu.");
+    }, t("Đã thu hồi khóa. Hộp đọc của trạm sẽ không gửi được dữ liệu."));
   }
   return (
     <div style={sx("padding:12px;background:#F4F6FA;display:grid;gap:10px")}>
       {st.isPending ? <RowSkeleton n={1} /> : st.isError ? <ErrorState error={st.error} onRetry={() => st.refetch()} /> : (
         <p style={sx("margin:0;font-size:14px;color:#3A4663")}>
-          {active ? <><strong>Đang có khóa.</strong> Cập nhật lần cuối {st.data.capNhatLuc ? clock(st.data.capNhatLuc) : "–"}.</> : st.data.daThuHoi ? <strong>Khóa đã bị thu hồi.</strong> : <strong>Trạm chưa có khóa.</strong>}
-          {" "}Hộp đọc gửi khóa này trong header X-Station-Api-Key. Khóa chỉ hiện một lần khi cấp.
+          {active ? <><strong>{t("Đang có khóa.")}</strong> {t("Cập nhật lần cuối {gio}.", { gio: st.data.capNhatLuc ? clock(st.data.capNhatLuc) : "–" })}</> : st.data.daThuHoi ? <strong>{t("Khóa đã bị thu hồi.")}</strong> : <strong>{t("Trạm chưa có khóa.")}</strong>}
+          {" "}{t("Hộp đọc gửi khóa này trong header X-Station-Api-Key. Khóa chỉ hiện một lần khi cấp.")}
         </p>
       )}
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
-        <div style={sx("flex:1 1 240px")}><label htmlFor={`kw-${t.maTram}`} style={lbl}>Lý do {active ? "(bắt buộc khi thay hoặc thu hồi)" : ""}</label><input id={`kw-${t.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Đổi hộp đọc dự phòng" style={inp()} /></div>
-        <button type="button" disabled={b.busy || st.isPending} onClick={issue} style={btnN}>{active ? "Thay khóa" : "Cấp khóa"}</button>
-        {active && <button type="button" disabled={b.busy} onClick={revoke} style={btnD}>Thu hồi</button>}
+        <div style={sx("flex:1 1 240px")}><label htmlFor={`kw-${tram.maTram}`} style={lbl}>{t(active ? "Lý do (bắt buộc khi thay hoặc thu hồi)" : "Lý do")}</label><input id={`kw-${tram.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t("Đổi hộp đọc dự phòng")} style={inp()} /></div>
+        <button type="button" disabled={b.busy || st.isPending} onClick={issue} style={btnN}>{t(active ? "Thay khóa" : "Cấp khóa")}</button>
+        {active && <button type="button" disabled={b.busy} onClick={revoke} style={btnD}>{t("Thu hồi")}</button>}
       </div>
       {key && (
         <div role="status" style={sx("padding:12px;background:#fff;border:2px solid #0F1A36")}>
-          <div style={sx("font-weight:700;margin-bottom:6px")}>Khóa mới, chép ngay vào cấu hình bridge của trạm. Đóng bảng này là không xem lại được.</div>
+          <div style={sx("font-weight:700;margin-bottom:6px")}>{t("Khóa mới, chép ngay vào cấu hình bridge của trạm. Đóng bảng này là không xem lại được.")}</div>
           <code style={sx("display:block;word-break:break-all;font-size:15px;padding:8px;background:#F4F6FA")}>{key}</code>
-          <button type="button" onClick={() => navigator.clipboard?.writeText(key).then(() => setCopied(true))} style={{ ...btnL, marginTop: 8, minHeight: 40 }}>{copied ? "Đã chép" : "Chép khóa"}</button>
+          <button type="button" onClick={() => navigator.clipboard?.writeText(key).then(() => setCopied(true))} style={{ ...btnL, marginTop: 8, minHeight: 40 }}>{t(copied ? "Đã chép" : "Chép khóa")}</button>
         </div>
       )}
-      {b.err && <Notice>{b.err}</Notice>}
+      {b.err && <Notice>{t(b.err)}</Notice>}
       {b.ok && <p role="status" style={sx("margin:0;color:#00695E;font-weight:700")}>{b.ok}</p>}
     </div>
   );
 }
 
-function ImportForm({ maGiai, t }: { maGiai: string; t: Station }) {
+function ImportForm({ maGiai, t: tram }: { maGiai: string; t: Station }) {
+  const { t } = useT();
   const b = useBusy(maGiai);
   const [file, setFile] = useState<File | null>(null);
-  const [reader, setReader] = useState(t.dauDoc[0]?.maDauDoc ?? "R1");
+  const [reader, setReader] = useState(tram.dauDoc[0]?.maDauDoc ?? "R1");
   const [why, setWhy] = useState("");
   async function send() {
-    if (!file || !why.trim() || !reader.trim()) return b.setErr("Chọn tệp, mã đầu đọc và ghi lý do.");
+    if (!file || !why.trim() || !reader.trim()) return b.setErr(t("Chọn tệp, mã đầu đọc và ghi lý do."));
     const fd = new FormData();
-    fd.append("maTram", t.maTram);
+    fd.append("maTram", tram.maTram);
     fd.append("maDauDoc", reader.trim());
     fd.append("lyDoImport", why.trim());
     fd.append("fileLuotDoc", file);
@@ -422,22 +430,22 @@ function ImportForm({ maGiai, t }: { maGiai: string; t: Station }) {
       const items = (r as { items: { status: string; code?: string }[] }).items;
       const n = (s: string) => items.filter((x) => x.status === s).length;
       const codes = [...new Set(items.filter((x) => x.code && x.status !== "ACCEPTED").map((x) => x.code))];
-      return `Đã nhập ${items.length} lượt: ${n("ACCEPTED")} nhận, ${n("DUPLICATE")} trùng, ${n("REJECTED") + n("CONFLICT_PAYLOAD")} bị từ chối${codes.length ? ` (mã lỗi: ${codes.join(", ")})` : ""}.`;
+      return t("Đã nhập {n} lượt: {nhan} nhận, {trung} trùng, {loai} bị từ chối", { n: items.length, nhan: n("ACCEPTED"), trung: n("DUPLICATE"), loai: n("REJECTED") + n("CONFLICT_PAYLOAD") }) + (codes.length ? ` (${t("mã lỗi: {ds}", { ds: codes.join(", ") })})` : "") + ".";
     });
   }
   return (
     <div style={sx("padding:12px;background:#F4F6FA;display:grid;gap:10px")}>
-      <p style={sx("margin:0;font-size:14px;color:#3A4663")}>Tệp CSV hoặc JSON xuất từ hộp đọc khi trạm mất mạng, mỗi dòng có maLuotDoc, maChip, timestampGoc, seqNo (tối đa 500 dòng).</p>
+      <p style={sx("margin:0;font-size:14px;color:#3A4663")}>{t("Tệp CSV hoặc JSON xuất từ hộp đọc khi trạm mất mạng, mỗi dòng có maLuotDoc, maChip, timestampGoc, seqNo (tối đa 500 dòng).")}</p>
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
         <label style={{ ...btnL, position: "relative" }}>
-          {file ? file.name : "Chọn tệp"}
+          {file ? file.name : t("Chọn tệp")}
           <input type="file" accept=".csv,.json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
         </label>
-        <div style={sx("flex:0 1 120px")}><label htmlFor={`rd-${t.maTram}`} style={lbl}>Mã đầu đọc</label><input id={`rd-${t.maTram}`} value={reader} onChange={(e) => setReader(e.target.value)} style={inp()} /></div>
-        <div style={sx("flex:1 1 220px")}><label htmlFor={`why-${t.maTram}`} style={lbl}>Lý do nhập</label><input id={`why-${t.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Trạm mất mạng 06:10 đến 06:25" style={inp()} /></div>
-        <button type="button" disabled={b.busy} onClick={send} style={btnN}>{b.busy ? "Đang nhập…" : "Nhập"}</button>
+        <div style={sx("flex:0 1 120px")}><label htmlFor={`rd-${tram.maTram}`} style={lbl}>{t("Mã đầu đọc")}</label><input id={`rd-${tram.maTram}`} value={reader} onChange={(e) => setReader(e.target.value)} style={inp()} /></div>
+        <div style={sx("flex:1 1 220px")}><label htmlFor={`why-${tram.maTram}`} style={lbl}>{t("Lý do nhập")}</label><input id={`why-${tram.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t("Trạm mất mạng 06:10 đến 06:25")} style={inp()} /></div>
+        <button type="button" disabled={b.busy} onClick={send} style={btnN}>{t(b.busy ? "Đang nhập…" : "Nhập")}</button>
       </div>
-      {b.err && <Notice>{b.err}</Notice>}
+      {b.err && <Notice>{t(b.err)}</Notice>}
       {b.ok && <p role="status" style={sx("margin:0;color:#00695E;font-weight:700")}>{b.ok}</p>}
     </div>
   );

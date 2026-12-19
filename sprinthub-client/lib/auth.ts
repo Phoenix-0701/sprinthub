@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 
 import { api } from "./api";
+import { tr } from "./i18n";
 import { session, type AssignedRace, type Profile } from "./session";
 
 type LoginResponse = {
@@ -96,8 +97,8 @@ export function tokenFromHash(): string {
 /** Luật mật khẩu của back-end: 12 đến 128 ký tự. Thêm gợi ý có chữ và số theo thiết kế. */
 export function passwordRules(pw: string) {
   return [
-    { label: "Ít nhất 12 ký tự", ok: pw.length >= 12 && pw.length <= 128 },
-    { label: "Có chữ và số", ok: /[A-Za-zÀ-ỹ]/.test(pw) && /\d/.test(pw) },
+    { label: tr("Ít nhất 12 ký tự"), ok: pw.length >= 12 && pw.length <= 128 },
+    { label: tr("Có chữ và số"), ok: /[A-Za-zÀ-ỹ]/.test(pw) && /\d/.test(pw) },
   ];
 }
 

@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, errorText } from "./api";
+import { tr } from "./i18n";
 import type { OrgRaceDetail } from "./organizer";
 import type { RaceDetail } from "./races";
 import { useSession } from "./session";
@@ -105,7 +106,7 @@ export const FLAG_LABEL: Record<string, string> = {
   UNRESOLVED_READS: "Còn lượt đọc chưa xử lý",
   INCOMPLETE_STATION_SYNC: "Trạm chưa đồng bộ đủ",
 };
-export const flagText = (f: string) => FLAG_LABEL[f] ?? f.replaceAll("_", " ").toLowerCase();
+export const flagText = (f: string) => (FLAG_LABEL[f] ? tr(FLAG_LABEL[f]) : f.replaceAll("_", " ").toLowerCase());
 
 export const COMPETITION_LABEL: Record<string, [string, string, string]> = {
   REGISTERED: ["ĐÃ ĐĂNG KÝ", "#EEF2F7", "#3A4663"], STARTED: ["ĐANG CHẠY", "#E2EAFB", "#123F8C"], FINISHED: ["VỀ ĐÍCH", "#D6F5F0", "#00695E"],

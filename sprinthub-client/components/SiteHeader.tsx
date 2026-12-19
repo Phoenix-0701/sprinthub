@@ -7,6 +7,7 @@ import { logout } from "@/lib/auth";
 import { canManage, homeFor, useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
 import { LangSwitch, Logo } from "./Brand";
+import { useT } from "@/lib/i18n";
 import NotifBell from "./NotifBell";
 
 export type NavKey = "races" | "ranking" | "lookup" | "org";
@@ -20,6 +21,7 @@ const NAV: [NavKey, string, string][] = [
 
 export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hideSearch?: boolean }) {
   const s = useSession();
+  const { t } = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -56,7 +58,7 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
         aria-current={on ? "page" : undefined}
         style={sx(`display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:#fff;font-weight:${on ? 700 : 500};text-decoration:none;white-space:nowrap;border-bottom:2px solid ${on ? "#FF5A1F" : "transparent"};transition:border-color .2s`)}
       >
-        {n[1]}
+        {t(n[1])}
       </Link>
     );
   };
@@ -76,17 +78,17 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
             style={sx("flex:0 1 300px;display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;background:#fff;color:#0F1A36;border-radius:6px")}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#56617A" strokeWidth="1.8" aria-hidden="true"><path d="M7 2a5 5 0 110 10A5 5 0 017 2zM11 11l3.5 3.5" /></svg>
-            <label htmlFor="hdr-q" className="sr-only">Tìm giải chạy</label>
-            <input id="hdr-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm giải chạy, địa điểm" style={sx("flex:1 1 auto;min-width:0;border:none;background:transparent;color:#0F1A36;outline:none")} />
+            <label htmlFor="hdr-q" className="sr-only">{t("Tìm giải chạy")}</label>
+            <input id="hdr-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Tìm giải chạy, địa điểm")} style={sx("flex:1 1 auto;min-width:0;border:none;background:transparent;color:#0F1A36;outline:none")} />
           </form>
         )}
-        <nav className="hide-sm" aria-label="Điều hướng chính" style={sx("display:flex;gap:2px;flex:1 1 auto")}>
+        <nav className="hide-sm" aria-label={t("Điều hướng chính")} style={sx("display:flex;gap:2px;flex:1 1 auto")}>
           {nav.map(navLink)}
         </nav>
         {s === null && (
           <div className="hide-sm" style={sx("display:flex;align-items:center;gap:6px;margin-left:auto;flex:none")}>
-            <Link href="/dang-nhap" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:#fff;font-weight:600;text-decoration:none")}>Đăng nhập</Link>
-            <Link href="/dang-ky" style={sx("display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #fff;color:#fff;font-weight:600;text-decoration:none;border-radius:6px")}>Tạo tài khoản</Link>
+            <Link href="/dang-nhap" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 10px;color:#fff;font-weight:600;text-decoration:none")}>{t("Đăng nhập")}</Link>
+            <Link href="/dang-ky" style={sx("display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid #fff;color:#fff;font-weight:600;text-decoration:none;border-radius:6px")}>{t("Tạo tài khoản")}</Link>
           </div>
         )}
         {user && (
@@ -106,9 +108,9 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
               {menu && (
                 <div role="menu" className="fade-up" style={sx("position:absolute;right:0;top:50px;z-index:50;min-width:200px;background:#fff;color:#0F1A36;border:1px solid #E2E8F0;border-radius:8px;box-shadow:0 12px 32px rgba(15,26,54,.18);overflow:hidden")}>
                   <Link role="menuitem" href={homeFor(user)} onClick={() => setMenu(false)} style={sx("display:flex;align-items:center;min-height:44px;padding:0 14px;font-weight:600;text-decoration:none;border-bottom:1px solid #EEF2F7")}>
-                    {user.roles.includes("ORGANIZER") || user.roles.includes("TECHNICAL_SPECIALIST") ? "Trang quản lý" : user.roles.includes("FIELD_STAFF") ? "Công việc của tôi" : "Trang của tôi"}
+                    {user.roles.includes("ORGANIZER") || user.roles.includes("TECHNICAL_SPECIALIST") ? t("Trang quản lý") : user.roles.includes("FIELD_STAFF") ? t("Công việc của tôi") : t("Trang của tôi")}
                   </Link>
-                  <button role="menuitem" type="button" onClick={doLogout} style={sx("display:flex;align-items:center;width:100%;min-height:44px;padding:0 14px;background:none;border:none;color:#A8340A;font-weight:700;cursor:pointer;text-align:left")}>Đăng xuất</button>
+                  <button role="menuitem" type="button" onClick={doLogout} style={sx("display:flex;align-items:center;width:100%;min-height:44px;padding:0 14px;background:none;border:none;color:#A8340A;font-weight:700;cursor:pointer;text-align:left")}>{t("Đăng xuất")}</button>
                 </div>
               )}
             </div>
@@ -118,7 +120,7 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
         <button
           className="show-sm"
           type="button"
-          aria-label="Mở menu"
+          aria-label={t("Mở menu")}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
           style={sx(`margin-left:${user ? "0" : "auto"};align-items:center;justify-content:center;width:44px;height:44px;background:transparent;border:1px solid #fff;border-radius:6px;color:#fff;cursor:pointer`)}
@@ -129,18 +131,18 @@ export default function SiteHeader({ active, hideSearch }: { active?: NavKey; hi
       {open && (
         <div className="show-sm fade-up" style={sx("flex-direction:column;padding:0 12px 10px")}>
           {nav.map((n) => (
-            <Link key={n[0]} href={n[2]} style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>{n[1]}</Link>
+            <Link key={n[0]} href={n[2]} style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>{t(n[1])}</Link>
           ))}
           {s === null && (
             <>
-              <Link href="/dang-nhap" style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>Đăng nhập</Link>
-              <Link href="/dang-ky" style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>Tạo tài khoản</Link>
+              <Link href="/dang-nhap" style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>{t("Đăng nhập")}</Link>
+              <Link href="/dang-ky" style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>{t("Tạo tài khoản")}</Link>
             </>
           )}
           {user && (
             <>
-              <Link href={homeFor(user)} style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>Trang của tôi</Link>
-              <button type="button" onClick={doLogout} style={sx("display:flex;align-items:center;min-height:44px;padding:0;background:none;border:none;border-top:1px solid #2A3A63;color:#FF8A66;font-weight:700;cursor:pointer;text-align:left")}>Đăng xuất</button>
+              <Link href={homeFor(user)} style={sx("display:flex;align-items:center;min-height:44px;color:#fff;font-weight:600;text-decoration:none;border-top:1px solid #2A3A63")}>{t("Trang của tôi")}</Link>
+              <button type="button" onClick={doLogout} style={sx("display:flex;align-items:center;min-height:44px;padding:0;background:none;border:none;border-top:1px solid #2A3A63;color:#FF8A66;font-weight:700;cursor:pointer;text-align:left")}>{t("Đăng xuất")}</button>
             </>
           )}
         </div>

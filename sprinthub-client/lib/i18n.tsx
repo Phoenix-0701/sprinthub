@@ -13,9 +13,13 @@ type Vars = Record<string, string | number>;
 const Ctx = createContext<Lang>("vi");
 // shortcut: module-level copy for tr() in non-React helpers; on the server it is shared across requests, move to context-only if mixed-language SSR flashes show up.
 let current: Lang = "vi";
+// Gọi trong render có chủ đích: tr() ở các hàm lib phải cho cùng kết quả với t() ngay lần render đầu (kể cả SSR), tránh lệch hydrate.
+const syncCurrent = (lang: Lang) => {
+  current = lang;
+};
 
 export function LangProvider({ lang, children }: { lang: Lang; children: React.ReactNode }) {
-  current = lang;
+  syncCurrent(lang);
   return <Ctx.Provider value={lang}>{children}</Ctx.Provider>;
 }
 

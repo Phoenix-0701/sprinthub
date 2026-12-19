@@ -190,3 +190,17 @@ export class HandoverInput extends KitOrder {
   @MaxLength(1000)
   ghiChuBanGiao?: string;
 }
+const ranges = ['today', 'all'] as const;
+export class HandoverQuery extends PageQuery {
+  @ApiPropertyOptional({ enum: ranges, description: 'Mặc định today.' })
+  @optional()
+  @IsIn(ranges)
+  phamVi?: (typeof ranges)[number];
+  @ApiPropertyOptional({ type: String, description: 'Tên hoặc số BIB.' })
+  @optional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Matches(/\S/)
+  @MaxLength(200)
+  q?: string;
+}

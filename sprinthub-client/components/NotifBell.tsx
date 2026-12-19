@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { fmtDate, fmtTime } from "@/lib/format";
 import { sx } from "@/lib/sx";
+import { useT } from "@/lib/i18n";
 
 type Notice = { id: string; raceId: string | null; title: string; message: string; createdAt: string; readAt: string | null };
 type Inbox = { items: Notice[]; total: number; unreadCount: number; page: number; limit: number };
@@ -13,6 +14,7 @@ type Inbox = { items: Notice[]; total: number; unreadCount: number; page: number
 /** Chuông thông báo trên header: API-79, API-80, API-81. */
 export default function NotifBell({ dark, align = "right" }: { dark?: boolean; align?: "left" | "right" }) {
   const qc = useQueryClient();
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const inbox = useQuery({
@@ -56,7 +58,7 @@ export default function NotifBell({ dark, align = "right" }: { dark?: boolean; a
     <div ref={ref} style={sx("position:relative;display:inline-flex;font-size:14px;line-height:1.45")}>
       <button
         type="button"
-        aria-label={unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo"}
+        aria-label={unread ? t("Thông báo, {n} chưa đọc", { n: unread }) : t("Thông báo")}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         style={sx(`position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;background:transparent;border:none;border-radius:50%;color:${fg};cursor:pointer`)}
@@ -69,16 +71,16 @@ export default function NotifBell({ dark, align = "right" }: { dark?: boolean; a
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label="Thông báo" className="fade-up" style={sx(`position:absolute;top:50px;${align}:0;z-index:50;width:min(360px,calc(100vw - 24px));background:#fff;color:#0F1A36;border:1px solid #E2E8F0;border-radius:8px;box-shadow:0 12px 32px rgba(15,26,54,.18);overflow:hidden`)}>
+        <div role="dialog" aria-label={t("Thông báo")} className="fade-up" style={sx(`position:absolute;top:50px;${align}:0;z-index:50;width:min(360px,calc(100vw - 24px));background:#fff;color:#0F1A36;border:1px solid #E2E8F0;border-radius:8px;box-shadow:0 12px 32px rgba(15,26,54,.18);overflow:hidden`)}>
           <div style={sx("display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:1px solid #E2E8F0")}>
-            <span style={sx("font-weight:700")}>Thông báo</span>
+            <span style={sx("font-weight:700")}>{t("Thông báo")}</span>
             <button type="button" disabled={!unread} onClick={() => readAll.mutate()} style={sx("min-height:36px;padding:0;background:none;border:none;font-size:13px;font-weight:600;color:#0F1A36;text-decoration:underline;cursor:pointer")}>
-              Đánh dấu đã đọc tất cả
+              {t("Đánh dấu đã đọc tất cả")}
             </button>
           </div>
-          {inbox.isLoading && <p style={sx("margin:0;padding:24px 14px;text-align:center;color:#56617A")}>Đang tải...</p>}
-          {inbox.isError && <p style={sx("margin:0;padding:24px 14px;text-align:center;color:#A8340A")}>Không tải được thông báo.</p>}
-          {inbox.isSuccess && items.length === 0 && <p style={sx("margin:0;padding:24px 14px;text-align:center;color:#56617A")}>Chưa có thông báo nào.</p>}
+          {inbox.isLoading && <p style={sx("margin:0;padding:24px 14px;text-align:center;color:#56617A")}>{t("Đang tải...")}</p>}
+          {inbox.isError && <p style={sx("margin:0;padding:24px 14px;text-align:center;color:#A8340A")}>{t("Không tải được thông báo.")}</p>}
+          {inbox.isSuccess && items.length === 0 && <p style={sx("margin:0;padding:24px 14px;text-align:center;color:#56617A")}>{t("Chưa có thông báo nào.")}</p>}
           <div style={sx("max-height:360px;overflow-y:auto")}>
             {items.map((m) => {
               const isUnread = !m.readAt;

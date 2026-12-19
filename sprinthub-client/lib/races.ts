@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "./i18n";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { daysUntil, fmtDate, fmtMoney } from "./format";
@@ -127,9 +128,9 @@ export function minFee(r: RaceListItem | RaceDetail) {
 
 export function feeText(r: RaceListItem | RaceDetail) {
   const f = minFee(r);
-  if (f === null) return "Chưa có cự ly";
-  if (f === 0) return "Miễn phí";
-  return `Từ ${fmtMoney(f)}`;
+  if (f === null) return tr("Chưa có cự ly");
+  if (f === 0) return tr("Miễn phí");
+  return tr("Từ {fee}", { fee: fmtMoney(f) });
 }
 
 /** Tỉnh, thành: phần cuối của địa điểm sau dấu phẩy, bỏ ghi chú trong ngoặc. */
@@ -172,21 +173,21 @@ export function regPhase(r: RaceBase, now = Date.now()): "before" | "open" | "cl
 export function lookOf(r: RaceBase): Look {
   const d = r.thoiGianToChuc ? daysUntil(r.thoiGianToChuc) : null;
   const phase = regPhase(r);
-  const left = d === null ? "" : d > 0 ? `còn ${d} ngày` : d === 0 ? "hôm nay" : "";
+  const left = d === null ? "" : d > 0 ? tr("còn {d} ngày", { d }) : d === 0 ? tr("hôm nay") : "";
   const base = { cBg: "#fff", cFg: "#0F1A36", cLine: "#0F1A36", off: false, canReg: false, href: "" };
   const key = phase === "open" ? "OPEN_REGISTRATION" : phase === "before" ? "APPROVED" : phase === "closed" ? "CLOSED_REGISTRATION" : r.status;
   switch (key) {
     case "OPEN_REGISTRATION":
-      return { ...base, status: "Mở đăng ký", sBg: "#D6F5F0", sFg: "#00695E", cta: "Đăng ký", href: `/giai/${r.maGiai}/dang-ky`, cBg: "#FF5A1F", cFg: "#0F1A36", cLine: "#FF5A1F", note: left, canReg: true };
+      return { ...base, status: tr("Mở đăng ký"), sBg: "#D6F5F0", sFg: "#00695E", cta: tr("Đăng ký"), href: `/giai/${r.maGiai}/dang-ky`, cBg: "#FF5A1F", cFg: "#0F1A36", cLine: "#FF5A1F", note: left, canReg: true };
     case "APPROVED":
-      return { ...base, status: "Sắp mở đăng ký", sBg: "#E2EAFB", sFg: "#123F8C", cta: "Chưa mở", off: true, note: r.hanMoDangKy ? `mở ngày ${fmtDate(r.hanMoDangKy).slice(0, 5)}` : left };
+      return { ...base, status: tr("Sắp mở đăng ký"), sBg: "#E2EAFB", sFg: "#123F8C", cta: tr("Chưa mở"), off: true, note: r.hanMoDangKy ? tr("mở ngày {date}", { date: fmtDate(r.hanMoDangKy).slice(0, 5) }) : left };
     case "CLOSED_REGISTRATION":
-      return { ...base, status: "Đã đóng đăng ký", sBg: "#EEF2F7", sFg: "#3A4663", cta: "Đã đóng", off: true, note: left };
+      return { ...base, status: tr("Đã đóng đăng ký"), sBg: "#EEF2F7", sFg: "#3A4663", cta: tr("Đã đóng"), off: true, note: left };
     case "RUNNING":
-      return { ...base, status: "Đang diễn ra", sBg: "#0F1A36", sFg: "#fff", cta: "Theo dõi", href: `/tra-cuu?giai=${r.maGiai}`, cBg: "#0F1A36", cFg: "#fff", cLine: "#0F1A36", note: "đang chạy" };
+      return { ...base, status: tr("Đang diễn ra"), sBg: "#0F1A36", sFg: "#fff", cta: tr("Theo dõi"), href: `/tra-cuu?giai=${r.maGiai}`, cBg: "#0F1A36", cFg: "#fff", cLine: "#0F1A36", note: tr("đang chạy") };
     case "FINISHED":
-      return { ...base, status: "Đã kết thúc", sBg: "#EEF2F7", sFg: "#3A4663", cta: "Kết quả", href: `/ket-qua?giai=${r.maGiai}`, note: "đã kết thúc" };
+      return { ...base, status: tr("Đã kết thúc"), sBg: "#EEF2F7", sFg: "#3A4663", cta: tr("Kết quả"), href: `/ket-qua?giai=${r.maGiai}`, note: tr("đã kết thúc") };
     default:
-      return { ...base, status: "Đã hủy", sBg: "#FFE9E1", sFg: "#A8340A", cta: "Đã hủy", off: true, note: "đã hủy" };
+      return { ...base, status: tr("Đã hủy"), sBg: "#FFE9E1", sFg: "#A8340A", cta: tr("Đã hủy"), off: true, note: tr("đã hủy") };
   }
 }

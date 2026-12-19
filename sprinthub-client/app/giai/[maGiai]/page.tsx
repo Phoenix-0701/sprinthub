@@ -7,6 +7,7 @@ import { ErrorState, Shell } from "@/components/ui";
 import { daysUntil, fmtDate, fmtDayMonth, fmtKm, fmtLongDate, fmtMinutes, fmtMoney, fmtNumber, fmtTime } from "@/lib/format";
 import { activeDistances, feeText, regPhase, sortDistances, usePublicRace, type Distance, type RaceDetail } from "@/lib/races";
 import { sx } from "@/lib/sx";
+import { tr, useT } from "@/lib/i18n";
 import { PageBand, RoadSvg, VW, makeRoad, onRoad } from "@/components/Scenery";
 
 /** Đường của trang tuyến: thoải, uốn nhẹ, đi lên về phía Finish. */
@@ -21,11 +22,12 @@ const small = sx("display:block;font-size:12px;color:#56617A");
 export default function RacePage() {
   const { maGiai } = useParams<{ maGiai: string }>();
   const race = usePublicRace(maGiai);
+  const { t } = useT();
   return (
     <Shell active="races">
       <PageBand>
-        <nav aria-label="Đường dẫn" style={sx("display:flex;gap:6px;align-items:center;min-height:32px;color:#0F1A36;font-weight:600")}>
-          <Link href="/giai">Giải chạy</Link>
+        <nav aria-label={t("Đường dẫn")} style={sx("display:flex;gap:6px;align-items:center;min-height:32px;color:#0F1A36;font-weight:600")}>
+          <Link href="/giai">{t("Giải chạy")}</Link>
           <span aria-hidden="true">/</span>
           <span>{race.data?.tenGiai ?? "..."}</span>
         </nav>
@@ -56,17 +58,17 @@ function boxFor(r: RaceDetail) {
   const key = phase === "open" ? "OPEN_REGISTRATION" : phase === "before" ? "APPROVED" : phase === "closed" ? "CLOSED_REGISTRATION" : r.status;
   switch (key) {
     case "OPEN_REGISTRATION":
-      return { chip: `Mở đăng ký${d && d > 0 ? `, còn ${d} ngày` : ""}`, chipBg: "#D6F5F0", chipFg: "#00695E", title: feeText(r), body: r.hanDongDangKy ? `Đóng đăng ký ngày ${fmtDate(r.hanDongDangKy)} hoặc khi hết suất.` : "Đăng ký đến khi hết suất.", cta: "Đăng ký tham gia", href: `/giai/${r.maGiai}/dang-ky` };
+      return { chip: d && d > 0 ? tr("Mở đăng ký, còn {d} ngày", { d }) : tr("Mở đăng ký"), chipBg: "#D6F5F0", chipFg: "#00695E", title: feeText(r), body: r.hanDongDangKy ? tr("Đóng đăng ký ngày {date} hoặc khi hết suất.", { date: fmtDate(r.hanDongDangKy) }) : tr("Đăng ký đến khi hết suất."), cta: tr("Đăng ký tham gia"), href: `/giai/${r.maGiai}/dang-ky` };
     case "APPROVED":
-      return { chip: "Sắp mở đăng ký", chipBg: "#E2EAFB", chipFg: "#123F8C", title: feeText(r), body: r.hanMoDangKy ? `Mở đăng ký ngày ${fmtDate(r.hanMoDangKy)}.` : "Ban tổ chức sẽ sớm mở đăng ký.", cta: "", href: "" };
+      return { chip: tr("Sắp mở đăng ký"), chipBg: "#E2EAFB", chipFg: "#123F8C", title: feeText(r), body: r.hanMoDangKy ? tr("Mở đăng ký ngày {date}.", { date: fmtDate(r.hanMoDangKy) }) : tr("Ban tổ chức sẽ sớm mở đăng ký."), cta: "", href: "" };
     case "CLOSED_REGISTRATION":
-      return { chip: "Đã đóng đăng ký", chipBg: "#EEF2F7", chipFg: "#3A4663", title: "Hết thời gian đăng ký", body: "Nếu đã đăng ký, hãy xem BIB và QR nhận race-kit trong trang của bạn.", cta: "Trang của tôi", href: "/cua-toi" };
+      return { chip: tr("Đã đóng đăng ký"), chipBg: "#EEF2F7", chipFg: "#3A4663", title: tr("Hết thời gian đăng ký"), body: tr("Nếu đã đăng ký, hãy xem BIB và QR nhận race-kit trong trang của bạn."), cta: tr("Trang của tôi"), href: "/cua-toi" };
     case "RUNNING":
-      return { chip: "Đang diễn ra", chipBg: "#0F1A36", chipFg: "#fff", title: "Giải đang chạy", body: "Gõ số BIB để biết người bạn cổ vũ đã qua trạm nào.", cta: "Theo dõi trực tiếp", href: `/tra-cuu?giai=${r.maGiai}` };
+      return { chip: tr("Đang diễn ra"), chipBg: "#0F1A36", chipFg: "#fff", title: tr("Giải đang chạy"), body: tr("Gõ số BIB để biết người bạn cổ vũ đã qua trạm nào."), cta: tr("Theo dõi trực tiếp"), href: `/tra-cuu?giai=${r.maGiai}` };
     case "FINISHED":
-      return { chip: "Đã kết thúc", chipBg: "#EEF2F7", chipFg: "#3A4663", title: "Giải đã kết thúc", body: "Xem thứ hạng theo cự ly, giới tính và nhóm tuổi.", cta: "Xem bảng xếp hạng", href: `/ket-qua?giai=${r.maGiai}` };
+      return { chip: tr("Đã kết thúc"), chipBg: "#EEF2F7", chipFg: "#3A4663", title: tr("Giải đã kết thúc"), body: tr("Xem thứ hạng theo cự ly, giới tính và nhóm tuổi."), cta: tr("Xem bảng xếp hạng"), href: `/ket-qua?giai=${r.maGiai}` };
     default:
-      return { chip: "Đã hủy", chipBg: "#FFE9E1", chipFg: "#A8340A", title: "Giải đã bị hủy", body: "Ban tổ chức đã hủy giải. VĐV đã đăng ký được thông báo qua email.", cta: "", href: "" };
+      return { chip: tr("Đã hủy"), chipBg: "#FFE9E1", chipFg: "#A8340A", title: tr("Giải đã bị hủy"), body: tr("Ban tổ chức đã hủy giải. VĐV đã đăng ký được thông báo qua email."), cta: "", href: "" };
   }
 }
 
@@ -80,14 +82,15 @@ const finishCot = (d: Distance) => {
 /** Tên giải và bốn thông tin chính, đặt trong dải tiêu đề màu trời. */
 function RaceHead({ r }: { r: RaceDetail }) {
   const dists = sortDistances(activeDistances(r.cuLy));
+  const { t } = useT();
   return (
     <div className="fade-up">
       <h1 id="ten-giai" style={sx("margin:4px 0 0")}>{r.tenGiai}</h1>
       <dl style={sx("margin:16px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px 32px;padding-top:14px;border-top:2px solid #0F1A36")}>
-        <div><dt style={dt}>Ngày chạy</dt><dd style={dd}>{r.thoiGianToChuc ? fmtLongDate(r.thoiGianToChuc) : "Chưa công bố"}</dd></div>
-        <div><dt style={dt}>Địa điểm</dt><dd style={dd}>{r.diaDiem ?? "Chưa công bố"}</dd></div>
-        <div><dt style={dt}>Cự ly</dt><dd style={dd}>{dists.map((d) => d.tenCuLy).join(", ") || "Chưa có"}</dd></div>
-        <div><dt style={dt}>Tổ chức</dt><dd style={dd}>{r.donViToChuc ?? "Ban tổ chức"}</dd></div>
+        <div><dt style={dt}>{t("Ngày chạy")}</dt><dd style={dd}>{r.thoiGianToChuc ? fmtLongDate(r.thoiGianToChuc) : t("Chưa công bố")}</dd></div>
+        <div><dt style={dt}>{t("Địa điểm")}</dt><dd style={dd}>{r.diaDiem ?? t("Chưa công bố")}</dd></div>
+        <div><dt style={dt}>{t("Cự ly")}</dt><dd style={dd}>{dists.map((d) => d.tenCuLy).join(", ") || t("Chưa có")}</dd></div>
+        <div><dt style={dt}>{t("Tổ chức")}</dt><dd style={dd}>{r.donViToChuc ?? t("Ban tổ chức")}</dd></div>
       </dl>
     </div>
   );
@@ -97,14 +100,15 @@ function Detail({ r }: { r: RaceDetail }) {
   const dists = sortDistances(activeDistances(r.cuLy));
   const [route, setRoute] = useState(dists[0]?.maCuLy ?? "");
   const st = boxFor(r);
+  const { t } = useT();
   const canReg = regPhase(r) === "open";
   const routeDist = dists.find((d) => d.maCuLy === route) ?? dists[0];
 
   // Lịch trình theo tỉ lệ thời gian
   const milestones = [
-    r.hanMoDangKy && { iso: r.hanMoDangKy, what: "Mở đăng ký", note: "" },
-    r.hanDongDangKy && { iso: r.hanDongDangKy, what: "Đóng đăng ký", note: "hoặc sớm hơn nếu hết suất" },
-    r.thoiGianToChuc && { iso: r.thoiGianToChuc, what: "Ngày chạy", note: r.diaDiem ?? "" },
+    r.hanMoDangKy && { iso: r.hanMoDangKy, what: t("Mở đăng ký"), note: "" },
+    r.hanDongDangKy && { iso: r.hanDongDangKy, what: t("Đóng đăng ký"), note: t("hoặc sớm hơn nếu hết suất") },
+    r.thoiGianToChuc && { iso: r.thoiGianToChuc, what: t("Ngày chạy"), note: r.diaDiem ?? "" },
   ].filter(Boolean) as { iso: string; what: string; note: string }[];
   const tA = milestones.length ? new Date(milestones[0].iso).getTime() : 0;
   const tB = milestones.length ? new Date(milestones[milestones.length - 1].iso).getTime() : 1;
@@ -125,17 +129,17 @@ function Detail({ r }: { r: RaceDetail }) {
   const L = Number(routeDist?.chieuDaiKm) || Number(cps[cps.length - 1]?.cumulativeDistanceKm) || 1;
 
   const journey = [
-    { title: "Đăng ký, thanh toán", body: "Chọn cự ly, điền thông tin, trả phí trực tuyến hoặc chuyển khoản." },
-    { title: "Nhận số BIB", body: "Ban tổ chức duyệt đơn. BIB và QR hiện trong trang cá nhân." },
-    { title: "Nhận race-kit", body: "Đưa QR ở quầy, Staff gán chip cho bạn." },
-    { title: "Chạy", body: "Chip tự ghi thời gian khi bạn qua các thảm." },
-    { title: "Xem kết quả", body: `Xem thứ hạng, tải chứng nhận, khiếu nại trong ${r.hanKhieuNai} giờ nếu có sai sót.` },
+    { title: t("Đăng ký, thanh toán"), body: t("Chọn cự ly, điền thông tin, trả phí trực tuyến hoặc chuyển khoản.") },
+    { title: t("Nhận số BIB"), body: t("Ban tổ chức duyệt đơn. BIB và QR hiện trong trang cá nhân.") },
+    { title: t("Nhận race-kit"), body: t("Đưa QR ở quầy, nhân viên gán chip cho bạn.") },
+    { title: t("Chạy"), body: t("Chip tự ghi thời gian khi bạn qua các thảm.") },
+    { title: t("Xem kết quả"), body: t("Xem thứ hạng, tải chứng nhận, khiếu nại trong {h} giờ nếu có sai sót.", { h: r.hanKhieuNai }) },
   ];
   const rules = [
-    "Xếp hạng chung cuộc và trao giải top đầu dùng Gun Time; xếp hạng nhóm tuổi dùng Chip Time.",
-    "Người chưa đủ 18 tuổi cần người giám hộ xác nhận khi đăng ký.",
-    "Không đổi BIB cho người khác. Vi phạm có thể bị DSQ.",
-    `Khiếu nại kết quả được gửi đến hết ${r.hanKhieuNai} giờ sau khi công bố.`,
+    t("Xếp hạng chung cuộc và trao giải top đầu dùng Gun Time; xếp hạng nhóm tuổi dùng Chip Time."),
+    t("Người chưa đủ 18 tuổi cần người giám hộ xác nhận khi đăng ký."),
+    t("Không đổi BIB cho người khác. Vi phạm có thể bị DSQ."),
+    t("Khiếu nại kết quả được gửi đến hết {h} giờ sau khi công bố.", { h: r.hanKhieuNai }),
   ];
 
   return (
@@ -143,32 +147,32 @@ function Detail({ r }: { r: RaceDetail }) {
       <div style={sx("display:flex;flex-wrap:wrap;gap:40px 48px;align-items:flex-start;margin-top:16px")}>
         <div style={sx("flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:40px")}>
 
-          <nav aria-label="Các phần của trang giải" style={sx("margin-top:-16px;overflow-x:auto")}>
+          <nav aria-label={t("Các phần của trang giải")} style={sx("margin-top:-16px;overflow-x:auto")}>
             <div style={sx("display:flex;gap:28px;white-space:nowrap")}>
               {[["#culy", "Cự ly, lệ phí"], ["#lich", "Lịch trình"], ["#tuyen", "Tuyến đường"], ["#buoc", "Cách tham gia"], ["#dieule", "Điều lệ"], ["#tin", "Giới thiệu"]].map(([h, l]) => (
-                <a key={h} href={h} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none")}>{l}</a>
+                <a key={h} href={h} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none")}>{t(l)}</a>
               ))}
-              <Link href={`/ket-qua?giai=${r.maGiai}`} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none")}>Kết quả</Link>
+              <Link href={`/ket-qua?giai=${r.maGiai}`} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none")}>{t("Kết quả")}</Link>
             </div>
           </nav>
 
           <section id="culy" style={sectionStyle}>
-            <h2 style={h2}>Cự ly và lệ phí</h2>
-            {!dists.length && <p style={sx("margin:0;color:#3A4663")}>Ban tổ chức chưa công bố cự ly.</p>}
+            <h2 style={h2}>{t("Cự ly và lệ phí")}</h2>
+            {!dists.length && <p style={sx("margin:0;color:#3A4663")}>{t("Ban tổ chức chưa công bố cự ly.")}</p>}
             {dists.map((d) => {
               const start = firstStart(d);
               return (
                 <div key={d.maCuLy} style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:14px 0;border-top:1px solid #E2E8F0")}>
                   <span style={sx("flex:0 0 64px;font-weight:900;font-size:22px")}>{d.tenCuLy}</span>
-                  <span style={sx("flex:1 1 70px")}><span style={small}>Xuất phát</span><span style={sx("font-weight:600")}>{start ? fmtTime(start) : "–"}</span></span>
+                  <span style={sx("flex:1 1 70px")}><span style={small}>{t("Xuất phát")}</span><span style={sx("font-weight:600")}>{start ? fmtTime(start) : "–"}</span></span>
                   <span style={sx("flex:1 1 70px")}><span style={small}>COT</span><span style={sx("font-weight:600")}>{fmtMinutes(finishCot(d))}</span></span>
-                  <span style={sx("flex:1 1 70px")}><span style={small}>Từ tuổi</span><span style={sx("font-weight:600")}>{d.tuoiToiThieu ?? "–"}</span></span>
-                  <span style={sx("flex:1 1 90px")}><span style={small}>Sức chứa</span><span style={sx("font-weight:600")}>{d.sucChua ? `${fmtNumber(d.sucChua)} suất` : "Không giới hạn"}</span></span>
-                  <span style={sx("flex:1 1 90px")}><span style={small}>Lệ phí</span><span style={sx("font-weight:700")}>{fmtMoney(d.lePhi)}</span></span>
+                  <span style={sx("flex:1 1 70px")}><span style={small}>{t("Từ tuổi")}</span><span style={sx("font-weight:600")}>{d.tuoiToiThieu ?? "–"}</span></span>
+                  <span style={sx("flex:1 1 90px")}><span style={small}>{t("Sức chứa")}</span><span style={sx("font-weight:600")}>{d.sucChua ? t("{n} suất", { n: fmtNumber(d.sucChua) }) : t("Không giới hạn")}</span></span>
+                  <span style={sx("flex:1 1 90px")}><span style={small}>{t("Lệ phí")}</span><span style={sx("font-weight:700")}>{fmtMoney(d.lePhi)}</span></span>
                   {canReg ? (
-                    <Link href={`/giai/${r.maGiai}/dang-ky?culy=${d.maCuLy}`} aria-label={`Đăng ký cự ly ${d.tenCuLy}`} style={sx("flex:0 0 auto;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;border-radius:6px")}>Đăng ký</Link>
+                    <Link href={`/giai/${r.maGiai}/dang-ky?culy=${d.maCuLy}`} aria-label={t("Đăng ký cự ly {d}", { d: d.tenCuLy })} style={sx("flex:0 0 auto;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;border-radius:6px")}>{t("Đăng ký")}</Link>
                   ) : (
-                    <span style={sx("flex:0 0 auto;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;background:#EEF2F7;color:#3A4663;font-weight:700;border-radius:6px")}>{regPhase(r) === "before" ? "Chưa mở" : "Đã đóng"}</span>
+                    <span style={sx("flex:0 0 auto;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;background:#EEF2F7;color:#3A4663;font-weight:700;border-radius:6px")}>{regPhase(r) === "before" ? t("Chưa mở") : t("Đã đóng")}</span>
                   )}
                 </div>
               );
@@ -176,8 +180,8 @@ function Detail({ r }: { r: RaceDetail }) {
           </section>
 
           <section id="lich" style={sectionStyle}>
-            <h2 style={sx("margin:0;font-size:17px;font-weight:800")}>Lịch trình</h2>
-            <p style={sx("margin:2px 0 0;font-size:14px;color:#3A4663")}>Các mốc đặt đúng tỉ lệ thời gian.</p>
+            <h2 style={sx("margin:0;font-size:17px;font-weight:800")}>{t("Lịch trình")}</h2>
+            <p style={sx("margin:2px 0 0;font-size:14px;color:#3A4663")}>{t("Các mốc đặt đúng tỉ lệ thời gian.")}</p>
             {milestones.length > 0 && (
               <div style={sx("overflow-x:auto")}>
                 <ol style={sx("list-style:none;margin:8px 0 0;padding:0;position:relative;height:190px;min-width:560px")}>
@@ -200,7 +204,7 @@ function Detail({ r }: { r: RaceDetail }) {
             )}
             {waves.length > 0 && (
               <>
-                <h3 style={sx("margin:40px 0 0;font-size:15px;font-weight:800")}>Sáng ngày chạy, {fmtDayMonth(waves[0].at)}</h3>
+                <h3 style={sx("margin:40px 0 0;font-size:15px;font-weight:800")}>{t("Sáng ngày chạy, {date}", { date: fmtDayMonth(waves[0].at) })}</h3>
                 <div style={sx("overflow-x:auto")}>
                   <ol style={sx("list-style:none;margin:8px 0 0;padding:0;position:relative;height:118px;min-width:560px")}>
                     <span aria-hidden="true" style={sx("position:absolute;left:0;right:0;top:64px;height:4px;background:#E2E8F0;border-radius:2px")} />
@@ -222,8 +226,8 @@ function Detail({ r }: { r: RaceDetail }) {
 
           <section id="tuyen" style={sectionStyle}>
             <div style={sx("display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;margin-bottom:8px")}>
-              <h2 style={sx("margin:0;font-size:17px;font-weight:800")}>Tuyến đường</h2>
-              <div role="group" aria-label="Chọn cự ly để xem tuyến" style={sx("display:flex;gap:6px")}>
+              <h2 style={sx("margin:0;font-size:17px;font-weight:800")}>{t("Tuyến đường")}</h2>
+              <div role="group" aria-label={t("Chọn cự ly để xem tuyến")} style={sx("display:flex;gap:6px")}>
                 {dists.map((d) => {
                   const on = routeDist?.maCuLy === d.maCuLy;
                   return (
@@ -232,9 +236,9 @@ function Detail({ r }: { r: RaceDetail }) {
                 })}
               </div>
             </div>
-            <p style={sx("margin:0;font-size:14px;color:#3A4663")}>Các trạm đặt đúng tỉ lệ khoảng cách. COT tính từ giờ xuất phát của wave.{routeDist?.tepGPX ? "" : " Bản đồ chi tiết hiện khi ban tổ chức tải tệp GPX."}</p>
+            <p style={sx("margin:0;font-size:14px;color:#3A4663")}>{t("Các trạm đặt đúng tỉ lệ khoảng cách. COT tính từ giờ xuất phát của wave.")}{routeDist?.tepGPX ? "" : " " + t("Bản đồ chi tiết hiện khi ban tổ chức tải tệp GPX.")}</p>
             {cps.length === 0 ? (
-              <p style={sx("margin:12px 0 0;color:#56617A")}>Chưa có trạm nào cho cự ly này.</p>
+              <p style={sx("margin:12px 0 0;color:#56617A")}>{t("Chưa có trạm nào cho cự ly này.")}</p>
             ) : (
               <div style={sx("overflow-x:auto")}>
                 <ol key={routeDist?.maCuLy} style={sx("list-style:none;margin:12px 0 0;padding:0;position:relative;height:170px;min-width:600px")}>
@@ -249,7 +253,7 @@ function Detail({ r }: { r: RaceDetail }) {
                       <li key={c.id} className="flag" style={{ ...onRoad(ROUTE_ROAD, x), transform: "translate(-50%,-100%)", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", width: 120, animationDelay: `${i * 0.06}s` }}>
                         <span style={sx("font-size:12px;line-height:1.3;margin-bottom:4px")}>
                           <strong style={sx("display:block")}>{c.name ?? c.checkpointType}</strong>
-                          <span style={sx("color:#3A4663")}>{c.gioiHanCotPhut ? `COT ${fmtMinutes(c.gioiHanCotPhut)}` : c.checkpointType === "START" ? "Xuất phát" : "Không có COT"}</span>
+                          <span style={sx("color:#3A4663")}>{c.gioiHanCotPhut ? `COT ${fmtMinutes(c.gioiHanCotPhut)}` : c.checkpointType === "START" ? t("Xuất phát") : t("Không có COT")}</span>
                         </span>
                         <span style={sx(`padding:1px 8px;background:${end ? "#0F1A36" : "#fff"};color:${end ? "#fff" : "#0F1A36"};border:2px solid #0F1A36;box-shadow:0 3px 0 ${end ? "#FF5A1F" : "#0F1A36"};font-family:var(--font-display),sans-serif;font-weight:800;font-size:17px;line-height:1.2`)}>{fmtKm(c.cumulativeDistanceKm)}</span>
                         <span aria-hidden="true" style={{ width: 2, height: 12, background: "#0F1A36" }} />
@@ -262,7 +266,7 @@ function Detail({ r }: { r: RaceDetail }) {
           </section>
 
           <section id="buoc" style={sectionStyle}>
-            <h2 style={sx("margin:0 0 36px;font-size:17px;font-weight:800")}>Cách tham gia</h2>
+            <h2 style={sx("margin:0 0 36px;font-size:17px;font-weight:800")}>{t("Cách tham gia")}</h2>
             <ol style={sx("list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:48px 24px;position:relative")}>
               {journey.map((j, i) => (
                 <li key={j.title} style={sx("border-top:4px solid #0F1A36;padding-top:14px")}>
@@ -279,26 +283,26 @@ function Detail({ r }: { r: RaceDetail }) {
 
           <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:24px 48px")}>
             <section id="dieule" style={sectionStyle}>
-              <h2 style={h2}>Điều lệ tóm tắt</h2>
+              <h2 style={h2}>{t("Điều lệ tóm tắt")}</h2>
               <ul style={sx("margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px")}>
                 {rules.map((x) => <li key={x} style={sx("text-wrap:pretty")}>{x}</li>)}
               </ul>
               {r.dieuLeUrl && (
                 <a href={r.dieuLeUrl} target="_blank" rel="noreferrer" style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600")}>
-                  Tải điều lệ đầy đủ{r.phienBanDieuLe ? ` (phiên bản ${r.phienBanDieuLe})` : ""}
+                  {t("Tải điều lệ đầy đủ")}{r.phienBanDieuLe ? ` (${t("phiên bản {v}", { v: r.phienBanDieuLe })})` : ""}
                 </a>
               )}
             </section>
             <section id="tin" style={sectionStyle}>
-              <h2 style={h2}>Giới thiệu giải</h2>
-              <p style={sx("margin:0;white-space:pre-line;text-wrap:pretty")}>{r.moTa ?? "Ban tổ chức chưa thêm mô tả."}</p>
-              {r.thongTinLienHe && <p style={sx("margin:6px 0 0;color:#3A4663")}>Liên hệ: {r.thongTinLienHe}</p>}
-              {r.quyMoDuKien ? <p style={sx("margin:6px 0 0;color:#3A4663")}>Quy mô dự kiến: {fmtNumber(r.quyMoDuKien)} VĐV</p> : null}
+              <h2 style={h2}>{t("Giới thiệu giải")}</h2>
+              <p style={sx("margin:0;white-space:pre-line;text-wrap:pretty")}>{r.moTa ?? t("Ban tổ chức chưa thêm mô tả.")}</p>
+              {r.thongTinLienHe && <p style={sx("margin:6px 0 0;color:#3A4663")}>{t("Liên hệ:")} {r.thongTinLienHe}</p>}
+              {r.quyMoDuKien ? <p style={sx("margin:6px 0 0;color:#3A4663")}>{t("Quy mô dự kiến: {n} VĐV", { n: fmtNumber(r.quyMoDuKien) })}</p> : null}
             </section>
           </div>
         </div>
 
-        <aside aria-label="Đăng ký" className="fade-up" style={sx("flex:1 1 300px;position:sticky;top:16px;background:#fff;border-radius:6px;box-shadow:inset 0 4px 0 #FF5A1F,inset 0 0 0 1px #E2E8F0;padding:24px")}>
+        <aside aria-label={t("Đăng ký")} className="fade-up" style={sx("flex:1 1 300px;position:sticky;top:16px;background:#fff;border-radius:6px;box-shadow:inset 0 4px 0 #FF5A1F,inset 0 0 0 1px #E2E8F0;padding:24px")}>
           <span style={sx(`display:inline-block;padding:2px 8px;background:${st.chipBg};color:${st.chipFg};font-size:12px;font-weight:600;border-radius:3px`)}>{st.chip}</span>
           <div style={sx("margin-top:10px;font-size:22px;font-weight:800;line-height:1.3")}>{st.title}</div>
           <p style={sx("margin:4px 0 16px;color:#3A4663;text-wrap:pretty")}>{st.body}</p>

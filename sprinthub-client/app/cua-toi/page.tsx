@@ -18,6 +18,7 @@ import {
 } from "@/lib/registrations";
 import { useSession, type Profile } from "@/lib/session";
 import { sx } from "@/lib/sx";
+import { useT } from "@/lib/i18n";
 import { PageBand } from "@/components/Scenery";
 
 type TabKey = "races" | "results" | "profile";
@@ -41,10 +42,11 @@ type Item = { o: Registration; d?: RegistrationDetail; race?: RaceDetail };
 
 function MyPage() {
   const s = useSession();
+  const { t } = useT();
   const router = useRouter();
   const params = useSearchParams();
-  const tab = (TABS.find((t) => t[0] === params.get("tab"))?.[0] ?? "races") as TabKey;
-  const setTab = (t: TabKey) => router.replace(t === "races" ? "/cua-toi" : `/cua-toi?tab=${t}`, { scroll: false });
+  const tab = (TABS.find((x) => x[0] === params.get("tab"))?.[0] ?? "races") as TabKey;
+  const setTab = (k: TabKey) => router.replace(k === "races" ? "/cua-toi" : `/cua-toi?tab=${k}`, { scroll: false });
 
   useEffect(() => {
     if (s === null) router.replace("/dang-nhap?next=/cua-toi");
@@ -73,19 +75,19 @@ function MyPage() {
   return (
     <Shell>
       <PageBand>
-        <h1 style={sx("margin:0")}>{s ? <>Chào <span style={sx("color:#fff;text-shadow:0 3px 0 #0F1A36")}>{first}</span></> : " "}</h1>
+        <h1 style={sx("margin:0")}>{s ? <>{t("Chào")} <span style={sx("color:#fff;text-shadow:0 3px 0 #0F1A36")}>{first}</span></> : " "}</h1>
       </PageBand>
       <main style={sx("max-width:1320px;margin:0 auto;padding:8px clamp(16px,3vw,48px) 56px")}>
-        <div role="tablist" className="tabs" aria-label="Các mục trang cá nhân" style={sx("display:flex;gap:12px;margin-top:12px;border-bottom:1px solid #E2E8F0;overflow-x:auto;white-space:nowrap")}>
+        <div role="tablist" className="tabs" aria-label={t("Các mục trang cá nhân")} style={sx("display:flex;gap:12px;margin-top:12px;border-bottom:1px solid #E2E8F0;overflow-x:auto;white-space:nowrap")}>
           {TABS.map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={sx(`min-height:48px;padding:0;background:none;border:none;border-bottom:3px solid ${tab === k ? "#FF5A1F" : "transparent"};color:#0F1A36;font:inherit;font-weight:${tab === k ? 700 : 500};cursor:pointer;transition:border-color .2s`)}>
-              {l}
+              {t(l)}
             </button>
           ))}
         </div>
 
         {s && tab !== "profile" && !isRunner && (
-          <div style={sx("margin-top:16px;max-width:640px")}><Notice tone="info">Tài khoản này không có vai trò vận động viên nên không có đơn đăng ký giải.</Notice></div>
+          <div style={sx("margin-top:16px;max-width:640px")}><Notice tone="info">{t("Tài khoản này không có vai trò vận động viên nên không có đơn đăng ký giải.")}</Notice></div>
         )}
         {s && isRunner && tab === "races" && (list.isError ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : list.isPending ? <RowSkeleton n={3} /> : <Races items={items} />)}
         {s && isRunner && tab === "results" && (list.isPending ? <RowSkeleton n={2} /> : <Results items={items} />)}
@@ -111,12 +113,13 @@ function pickFeatured(items: Item[]) {
 }
 
 function Races({ items }: { items: Item[] }) {
+  const { t } = useT();
   if (!items.length)
     return (
       <div className="fade-up" style={sx("margin-top:24px;max-width:560px")}>
-        <h2 style={sx("margin:0;font-size:17px;font-weight:800")}>Bạn chưa đăng ký giải nào</h2>
-        <p style={sx("margin:4px 0 16px;color:#3A4663")}>Tìm một giải hợp với bạn, đăng ký và thanh toán trong vài phút.</p>
-        <Link href="/giai" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 24px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;border-radius:6px")}>Tìm giải chạy</Link>
+        <h2 style={sx("margin:0;font-size:17px;font-weight:800")}>{t("Bạn chưa đăng ký giải nào")}</h2>
+        <p style={sx("margin:4px 0 16px;color:#3A4663")}>{t("Tìm một giải hợp với bạn, đăng ký và thanh toán trong vài phút.")}</p>
+        <Link href="/giai" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 24px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;border-radius:6px")}>{t("Tìm giải chạy")}</Link>
       </div>
     );
   const featured = pickFeatured(items);
@@ -139,26 +142,27 @@ function Ticket({ it }: { it: Item }) {
   const { o, d, race } = it;
   const done = race?.status === "FINISHED";
   const qr = o.ttDuyet === "APPROVED" && !done ? d?.maQR : null;
+  const { t } = useT();
   return (
     <article style={sx("flex:1 1 360px;min-width:0;max-width:560px;align-self:flex-start;position:relative;background:#fff;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden")}>
       <div style={sx("display:flex;justify-content:space-between;gap:12px;padding:14px 28px;background:#FF5A1F;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;text-transform:uppercase")}>
-        <Link href={`/giai/${o.maGiai}`} style={sx("text-decoration:none")}>{race?.tenGiai ?? "Giải chạy"}</Link>
+        <Link href={`/giai/${o.maGiai}`} style={sx("text-decoration:none")}>{race?.tenGiai ?? t("Giải chạy")}</Link>
         <span>{distName(it)}</span>
       </div>
       <div style={sx(`padding:8px 24px 16px;font-weight:800;font-size:88px;line-height:1.05;text-align:center;color:${o.soBib ? "#0F1A36" : "#8391A8"}`)}>{o.soBib ?? "BIB ?"}</div>
       <div style={sx("border-top:2px dashed #CBD5E1;margin:0 16px")} />
       <div style={sx("display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:18px 28px 24px")}>
         {qr ? (
-          <div role="img" aria-label="Mã QR để nhận race-kit" style={sx("padding:8px;background:#fff;border:1px solid #E2E8F0;flex:none")}>
+          <div role="img" aria-label={t("Mã QR để nhận race-kit")} style={sx("padding:8px;background:#fff;border:1px solid #E2E8F0;flex:none")}>
             <QRCodeSVG value={qr} size={126} fgColor="#0F1A36" level="M" />
           </div>
         ) : (
-          <div aria-hidden="true" style={sx("width:144px;height:144px;flex:none;display:grid;place-items:center;border:1px dashed #CBD5E1;color:#8391A8;font-weight:700;font-size:13px;text-align:center")}>{done ? "Giải đã kết thúc" : <>QR hiện sau<br />khi duyệt</>}</div>
+          <div aria-hidden="true" style={sx("width:144px;height:144px;flex:none;display:grid;place-items:center;border:1px dashed #CBD5E1;color:#8391A8;font-weight:700;font-size:13px;text-align:center")}>{done ? t("Giải đã kết thúc") : <>{t("QR hiện sau")}<br />{t("khi duyệt")}</>}</div>
         )}
         <div style={sx("flex:1 1 180px")}>
-          <div style={sx("font-weight:700")}>QR nhận race-kit</div>
+          <div style={sx("font-weight:700")}>{t("QR nhận race-kit")}</div>
           <div style={sx("color:#3A4663;font-size:15px;text-wrap:pretty")}>
-            {qr ? "Đưa mã này cho Staff tại quầy, kèm giấy tờ tùy thân. Không chia sẻ mã cho người lạ." : done ? DONE_NOTE : orderState(o)[3]}
+            {qr ? t("Đưa mã này cho nhân viên tại quầy, kèm giấy tờ tùy thân. Không chia sẻ mã cho người lạ.") : done ? t(DONE_NOTE) : orderState(o)[3]}
           </div>
         </div>
       </div>
@@ -174,41 +178,42 @@ function NextSteps({ it }: { it: Item }) {
   const started = race ? ["RUNNING", "FINISHED"].includes(race.status) : false;
   const finished = race?.status === "FINISHED";
   const waveTime = d?.wave?.scheduledStartTime;
+  const { t } = useT();
   // 1 = xong, 2 = đang làm, 0 = chưa tới
   const steps: { title: string; body: string; ok: 0 | 1 | 2 }[] = [
-    { title: "Đăng ký và thanh toán", body: paid ? "Đã thanh toán" : orderState(o)[3], ok: paid ? 1 : 2 },
-    { title: "Được duyệt, cấp BIB", body: approved ? (o.soBib ? `BIB ${o.soBib}` : "Đã duyệt, chờ cấp số") : "Ban tổ chức duyệt sau khi nhận lệ phí", ok: approved && o.soBib ? 1 : paid ? 2 : 0 },
-    { title: "Nhận race-kit", body: kit ? "Đã nhận" : "Mang QR đến quầy trước ngày chạy", ok: kit ? 1 : approved ? 2 : 0 },
+    { title: t("Đăng ký và thanh toán"), body: paid ? t("Đã thanh toán") : orderState(o)[3], ok: paid ? 1 : 2 },
+    { title: t("Được duyệt, cấp BIB"), body: approved ? (o.soBib ? `BIB ${o.soBib}` : t("Đã duyệt, chờ cấp số")) : t("Ban tổ chức duyệt sau khi nhận lệ phí"), ok: approved && o.soBib ? 1 : paid ? 2 : 0 },
+    { title: t("Nhận race-kit"), body: kit ? t("Đã nhận") : t("Mang QR đến quầy trước ngày chạy"), ok: kit ? 1 : approved ? 2 : 0 },
     {
-      title: "Xuất phát",
-      body: [race?.thoiGianToChuc ? fmtLongDate(race.thoiGianToChuc) : "", waveTime ? fmtTime(waveTime) : "", d?.wave?.name ?? ""].filter(Boolean).join(", ") || "Chưa công bố",
+      title: t("Xuất phát"),
+      body: [race?.thoiGianToChuc ? fmtLongDate(race.thoiGianToChuc) : "", waveTime ? fmtTime(waveTime) : "", d?.wave?.name ?? ""].filter(Boolean).join(", ") || t("Chưa công bố"),
       ok: started ? 1 : kit ? 2 : 0,
     },
-    { title: "Xem kết quả, tải chứng nhận", body: finished ? "Kết quả đã có ở mục Kết quả và chứng nhận" : "Sau khi ban tổ chức công bố", ok: finished ? 2 : 0 },
+    { title: t("Xem kết quả, tải chứng nhận"), body: finished ? t("Kết quả đã có ở mục Kết quả và chứng nhận") : t("Sau khi ban tổ chức công bố"), ok: finished ? 2 : 0 },
   ];
   return (
     <>
-      <h2 style={sx("margin:0;font-size:17px;font-weight:800;line-height:1.3")}>Việc tiếp theo của bạn</h2>
+      <h2 style={sx("margin:0;font-size:17px;font-weight:800;line-height:1.3")}>{t("Việc tiếp theo của bạn")}</h2>
       <ol style={sx("list-style:none;margin:16px 0 0;padding:0;position:relative")}>
         <span aria-hidden="true" style={sx("position:absolute;left:21px;top:14px;bottom:28px;width:4px;background:#E2E8F0;border-radius:2px")} />
-        {steps.map((t, i) => {
-          const ink = t.ok ? "#0F1A36" : "#3A4663";
+        {steps.map((x, i) => {
+          const ink = x.ok ? "#0F1A36" : "#3A4663";
           return (
-            <li key={t.title} className="fade-up" aria-current={t.ok === 2 ? "step" : undefined} style={{ ...sx("position:relative;display:flex;gap:18px;align-items:flex-start;padding:0 0 22px"), animationDelay: `${i * 60}ms` }}>
-              <span aria-hidden="true" style={sx(`flex:none;display:inline-block;width:46px;background:#fff;border-radius:5px 5px 2px 2px;box-shadow:${t.ok ? "inset 0 0 0 1.5px #0F1A36" : "inset 0 0 0 1.5px #8391A8"};overflow:hidden;text-align:center`)}>
-                <span style={sx(`display:block;height:8px;background:${t.ok === 1 ? "#0F1A36" : t.ok === 2 ? "#FF5A1F" : "#fff"}`)} />
+            <li key={x.title} className="fade-up" aria-current={x.ok === 2 ? "step" : undefined} style={{ ...sx("position:relative;display:flex;gap:18px;align-items:flex-start;padding:0 0 22px"), animationDelay: `${i * 60}ms` }}>
+              <span aria-hidden="true" style={sx(`flex:none;display:inline-block;width:46px;background:#fff;border-radius:5px 5px 2px 2px;box-shadow:${x.ok ? "inset 0 0 0 1.5px #0F1A36" : "inset 0 0 0 1.5px #8391A8"};overflow:hidden;text-align:center`)}>
+                <span style={sx(`display:block;height:8px;background:${x.ok === 1 ? "#0F1A36" : x.ok === 2 ? "#FF5A1F" : "#fff"}`)} />
                 <span style={sx(`display:block;padding:1px 0 3px;font-weight:900;font-size:16px;line-height:1.3;color:${ink}`)}>{i + 1}</span>
               </span>
               <span style={sx("padding-top:2px")}>
-                <span style={sx(`display:block;font-weight:${t.ok === 2 ? 700 : 500};color:${ink}`)}>{t.title}</span>
-                <span style={sx("display:block;color:#3A4663;font-size:14px")}>{t.body}</span>
+                <span style={sx(`display:block;font-weight:${x.ok === 2 ? 700 : 500};color:${ink}`)}>{x.title}</span>
+                <span style={sx("display:block;color:#3A4663;font-size:14px")}>{x.body}</span>
               </span>
             </li>
           );
         })}
       </ol>
       {canPay(o) && (
-        <Link href={`/giai/${o.maGiai}/dang-ky?don=${o.maDangKy}`} style={sx("display:inline-flex;align-items:center;min-height:44px;margin-bottom:12px;padding:0 20px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;border-radius:6px")}>Thanh toán ngay</Link>
+        <Link href={`/giai/${o.maGiai}/dang-ky?don=${o.maDangKy}`} style={sx("display:inline-flex;align-items:center;min-height:44px;margin-bottom:12px;padding:0 20px;background:#FF5A1F;color:#0F1A36;font-weight:800;text-decoration:none;border-radius:6px")}>{t("Thanh toán ngay")}</Link>
       )}
     </>
   );
@@ -217,19 +222,20 @@ function NextSteps({ it }: { it: Item }) {
 function OrderRow({ it }: { it: Item }) {
   const { o, race } = it;
   const [code, bg, fg, body] = orderState(o);
+  const { t } = useT();
   return (
     <div style={sx("margin-top:4px;padding:14px 0;border-top:1px solid #E2E8F0")}>
       <div style={sx("display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:center")}>
-        <Link href={`/giai/${o.maGiai}`} style={sx("font-weight:700;text-decoration:none")}>{[race?.tenGiai ?? "Giải chạy", distName(it)].filter(Boolean).join(", ")}</Link>
+        <Link href={`/giai/${o.maGiai}`} style={sx("font-weight:700;text-decoration:none")}>{[race?.tenGiai ?? t("Giải chạy"), distName(it)].filter(Boolean).join(", ")}</Link>
         <span style={chip(bg, fg)}>{code}</span>
       </div>
       <p style={sx("margin:6px 0 0;color:#3A4663;font-size:15px")}>
-        {race?.status === "FINISHED" && o.ttDuyet === "APPROVED" ? DONE_NOTE : body}
-        {race?.thoiGianToChuc ? ` Ngày chạy ${fmtDate(race.thoiGianToChuc)}.` : ""}
+        {race?.status === "FINISHED" && o.ttDuyet === "APPROVED" ? t(DONE_NOTE) : body}
+        {race?.thoiGianToChuc ? " " + t("Ngày chạy {date}.", { date: fmtDate(race.thoiGianToChuc) }) : ""}
       </p>
       {canPay(o) && (
         <Link href={`/giai/${o.maGiai}/dang-ky?don=${o.maDangKy}`} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:700")}>
-          Thanh toán, giữ chỗ đến {fmtTime(o.paymentExpiresAt)}
+          {t("Thanh toán, giữ chỗ đến {time}", { time: fmtTime(o.paymentExpiresAt) })}
         </Link>
       )}
     </div>
@@ -243,8 +249,9 @@ function Results({ items }: { items: Item[] }) {
     .map((it) => ({ it, r: it.d?.ketQua.find((k) => k.leaderboardVersion.status === "PUBLISHED") ?? null }))
     .filter((x) => x.r);
   const loading = items.some((it) => !it.d);
+  const { t } = useT();
   if (!rows.length)
-    return loading ? <RowSkeleton n={2} /> : <p style={sx("margin:20px 0 0;color:#3A4663")}>Chưa có kết quả nào được công bố cho các giải bạn đăng ký.</p>;
+    return loading ? <RowSkeleton n={2} /> : <p style={sx("margin:20px 0 0;color:#3A4663")}>{t("Chưa có kết quả nào được công bố cho các giải bạn đăng ký.")}</p>;
   return (
     <div className="fade-up" style={sx("margin-top:4px")}>
       {rows.map(({ it, r }) => <ResultCard key={it.o.maDangKy} it={it} r={r!} />)}
@@ -253,7 +260,7 @@ function Results({ items }: { items: Item[] }) {
         return hit ? [hit.race?.tenGiai, distName(hit)].filter(Boolean).join(", ") : undefined;
       }} />
       <p style={sx("margin:12px 0 0;font-size:13px;color:#56617A;text-wrap:pretty")}>
-        Gun Time tính từ súng lệnh, dùng cho hạng chung cuộc. Chip Time tính từ lúc bạn qua thảm Start, dùng cho hạng nhóm tuổi và là thành tích cá nhân của bạn.
+        {t("Gun Time tính từ súng lệnh, dùng cho hạng chung cuộc. Chip Time tính từ lúc bạn qua thảm Start, dùng cho hạng nhóm tuổi và là thành tích cá nhân của bạn.")}
       </p>
     </div>
   );
@@ -266,6 +273,7 @@ function ResultCard({ it, r }: { it: Item; r: RegistrationDetail["ketQua"][numbe
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [disputing, setDisputing] = useState(false);
+  const { t } = useT();
   const st = STATUS_LABEL[a.competitionStatus];
   const finishedOk = a.competitionStatus === "FINISHED";
   const cert = a.eCertificate?.validityStatus === "VALID" ? a.eCertificate : null;
@@ -286,20 +294,20 @@ function ResultCard({ it, r }: { it: Item; r: RegistrationDetail["ketQua"][numbe
       <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px")}>
         <h2 style={sx("margin:0;font-size:17px;font-weight:800;line-height:1.3")}>{[it.race?.tenGiai, distName(it)].filter(Boolean).join(", ")}</h2>
         <span style={sx(`font-size:12px;font-weight:700;padding:3px 8px;border-radius:4px;background:${updated ? "#E2EAFB" : "#D6F5F0"};color:${updated ? "#123F8C" : "#00695E"}`)}>
-          {updated ? `CẬP NHẬT, PHIÊN BẢN ${r.leaderboardVersion.versionNumber}` : "CHÍNH THỨC"}
+          {updated ? t("CẬP NHẬT, PHIÊN BẢN {v}", { v: r.leaderboardVersion.versionNumber }) : t("CHÍNH THỨC")}
         </span>
-        {!finishedOk && st && <span style={sx(`font-size:12px;font-weight:700;color:${st[1]}`)}>{st[0]}</span>}
+        {!finishedOk && st && <span style={sx(`font-size:12px;font-weight:700;color:${st[1]}`)}>{t(st[0])}</span>}
       </div>
       <dl style={sx("display:flex;flex-wrap:wrap;gap:12px 40px;margin:12px 0 0;font-variant-numeric:tabular-nums")}>
-        <div><dt style={sx("font-size:13px;color:#56617A")}>Gun Time</dt><dd style={sx("margin:0;font-weight:700;font-size:20px;line-height:1.3")}>{fmtDuration(a.gunTimeSeconds)}</dd><dd style={sx("margin:0;font-size:13px;color:#3A4663")}>Hạng theo giới tính {a.genderRank ? `#${a.genderRank}` : "–"}</dd></div>
-        <div><dt style={sx("font-size:13px;color:#56617A")}>Chip Time</dt><dd style={sx("margin:0;font-weight:700;font-size:20px;line-height:1.3")}>{fmtDuration(a.chipTimeSeconds)}</dd><dd style={sx("margin:0;font-size:13px;color:#3A4663")}>Hạng nhóm tuổi {a.ageGroupRank ? `#${a.ageGroupRank}` : "–"}</dd></div>
-        <div><dt style={sx("font-size:13px;color:#56617A")}>Pace</dt><dd style={sx("margin:0;font-weight:700;font-size:20px;line-height:1.3")}>{a.chipTimeSeconds && km ? pace(a.chipTimeSeconds, km) : "–"}</dd><dd style={sx("margin:0;font-size:13px;color:#3A4663")}>phút/km</dd></div>
+        <div><dt style={sx("font-size:13px;color:#56617A")}>Gun Time</dt><dd style={sx("margin:0;font-weight:700;font-size:20px;line-height:1.3")}>{fmtDuration(a.gunTimeSeconds)}</dd><dd style={sx("margin:0;font-size:13px;color:#3A4663")}>{t("Hạng theo giới tính {r}", { r: a.genderRank ? `#${a.genderRank}` : "–" })}</dd></div>
+        <div><dt style={sx("font-size:13px;color:#56617A")}>Chip Time</dt><dd style={sx("margin:0;font-weight:700;font-size:20px;line-height:1.3")}>{fmtDuration(a.chipTimeSeconds)}</dd><dd style={sx("margin:0;font-size:13px;color:#3A4663")}>{t("Hạng nhóm tuổi {r}", { r: a.ageGroupRank ? `#${a.ageGroupRank}` : "–" })}</dd></div>
+        <div><dt style={sx("font-size:13px;color:#56617A")}>Pace</dt><dd style={sx("margin:0;font-weight:700;font-size:20px;line-height:1.3")}>{a.chipTimeSeconds && km ? pace(a.chipTimeSeconds, km) : "–"}</dd><dd style={sx("margin:0;font-size:13px;color:#3A4663")}>{t("phút/km")}</dd></div>
       </dl>
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:14px;align-items:center")}>
-        {cert && <button type="button" onClick={download} disabled={busy} style={btnNavy}>{busy ? "Đang tải..." : "Tải chứng nhận"}</button>}
-        <Link href={`/ket-qua?giai=${it.o.maGiai}`} style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid #0F1A36;border-radius:6px;font-weight:700;text-decoration:none")}>Xem bảng xếp hạng</Link>
-        {!disputing && <button type="button" onClick={() => setDisputing(true)} style={sx("min-height:44px;padding:0 6px;background:none;border:none;font:inherit;font-weight:600;color:#0F1A36;text-decoration:underline;cursor:pointer")}>Kết quả chưa đúng? Gửi khiếu nại</button>}
-        <span style={sx("color:#56617A;font-size:14px")}>{cert ? "" : "Chứng nhận sẽ có sau khi ban tổ chức tạo."}</span>
+        {cert && <button type="button" onClick={download} disabled={busy} style={btnNavy}>{busy ? t("Đang tải...") : t("Tải chứng nhận")}</button>}
+        <Link href={`/ket-qua?giai=${it.o.maGiai}`} style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid #0F1A36;border-radius:6px;font-weight:700;text-decoration:none")}>{t("Xem bảng xếp hạng")}</Link>
+        {!disputing && <button type="button" onClick={() => setDisputing(true)} style={sx("min-height:44px;padding:0 6px;background:none;border:none;font:inherit;font-weight:600;color:#0F1A36;text-decoration:underline;cursor:pointer")}>{t("Kết quả chưa đúng? Gửi khiếu nại")}</button>}
+        <span style={sx("color:#56617A;font-size:14px")}>{cert ? "" : t("Chứng nhận sẽ có sau khi ban tổ chức tạo.")}</span>
       </div>
       {err && <p role="alert" style={fieldErr}>{err}</p>}
       {disputing && <DisputeForm maKQ={a.id} onClose={() => setDisputing(false)} />}
@@ -322,6 +330,7 @@ function ProfileTab() {
 
 function ProfileForms({ p }: { p: Profile }) {
   const qc = useQueryClient();
+  const { t } = useT();
   const router = useRouter();
   const [f, setF] = useState({
     hoTen: p.hoTen ?? "", ngaySinh: p.ngaySinh ?? "", gioiTinh: p.gioiTinh ?? "", sdt: p.sdt ?? "",
@@ -343,9 +352,9 @@ function ProfileForms({ p }: { p: Profile }) {
   const save = async () => {
     const e: Record<string, string> = {};
     const phone = (v: string) => !v || /^\+?[0-9]{9,15}$/.test(v.replace(/\s/g, ""));
-    if (!f.hoTen.trim()) e.hoTen = "Hãy nhập họ tên.";
-    if (!phone(f.sdt)) e.sdt = "Số điện thoại gồm 9 đến 15 chữ số.";
-    if (!phone(f.sdtLHKC)) e.sdtLHKC = "Số điện thoại gồm 9 đến 15 chữ số.";
+    if (!f.hoTen.trim()) e.hoTen = t("Hãy nhập họ tên.");
+    if (!phone(f.sdt)) e.sdt = t("Số điện thoại gồm 9 đến 15 chữ số.");
+    if (!phone(f.sdtLHKC)) e.sdtLHKC = t("Số điện thoại gồm 9 đến 15 chữ số.");
     setErrs(e);
     if (Object.keys(e).length) return;
     const norm = (v: string) => (v.trim() ? v.trim() : null);
@@ -391,7 +400,7 @@ function ProfileForms({ p }: { p: Profile }) {
 
   const field = (k: keyof typeof f, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}, wide = false) => (
     <div style={wide ? { gridColumn: "1/-1" } : undefined}>
-      <label htmlFor={`p-${k}`} style={labelStyle}>{label}</label>
+      <label htmlFor={`p-${k}`} style={labelStyle}>{t(label)}</label>
       <input id={`p-${k}`} value={f[k]} onChange={(e) => set(k)(e.target.value)} style={inputStyle(!!errs[k])} {...extra} />
       {errs[k] && <p role="alert" style={fieldErr}>{errs[k]}</p>}
     </div>
@@ -401,64 +410,64 @@ function ProfileForms({ p }: { p: Profile }) {
     <div className="fade-up">
       <section aria-labelledby="h-info" style={section}>
         <div style={sideHead}>
-          <h2 id="h-info" style={sx("margin:0;font-size:16px;font-weight:700")}>Thông tin cá nhân</h2>
-          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>Dùng để điền sẵn khi đăng ký giải và xếp nhóm tuổi. Ngày sinh và số điện thoại không hiển thị công khai.</p>
+          <h2 id="h-info" style={sx("margin:0;font-size:16px;font-weight:700")}>{t("Thông tin cá nhân")}</h2>
+          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>{t("Dùng để điền sẵn khi đăng ký giải và xếp nhóm tuổi. Ngày sinh và số điện thoại không hiển thị công khai.")}</p>
         </div>
         <div style={sideBody}>
           <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px 16px")}>
             {field("hoTen", "Họ tên", { autoComplete: "name" }, true)}
             {field("ngaySinh", "Ngày sinh", { type: "date", max: new Date().toISOString().slice(0, 10) })}
             <div>
-              <label htmlFor="p-gt" style={labelStyle}>Giới tính</label>
+              <label htmlFor="p-gt" style={labelStyle}>{t("Giới tính")}</label>
               <select id="p-gt" value={f.gioiTinh} onChange={(e) => set("gioiTinh")(e.target.value)} style={inputStyle()}>
-                <option value="">Chưa chọn</option>
-                <option value="FEMALE">Nữ</option>
-                <option value="MALE">Nam</option>
-                <option value="OTHER">Khác</option>
+                <option value="">{t("Chưa chọn")}</option>
+                <option value="FEMALE">{t("Nữ")}</option>
+                <option value="MALE">{t("Nam")}</option>
+                <option value="OTHER">{t("Khác")}</option>
               </select>
             </div>
             {field("sdt", "Số điện thoại", { type: "tel", autoComplete: "tel" })}
             {runner && field("cauLacBo", "Câu lạc bộ")}
             {runner && field("quocTich", "Quốc tịch")}
           </div>
-          <h3 style={sx("margin:22px 0 10px;font-size:14px;font-weight:700")}>Liên hệ khẩn cấp</h3>
+          <h3 style={sx("margin:22px 0 10px;font-size:14px;font-weight:700")}>{t("Liên hệ khẩn cấp")}</h3>
           <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px 16px")}>
             {field("tenLHKC", "Họ tên người liên hệ")}
             {field("sdtLHKC", "Số điện thoại", { type: "tel" })}
-            {field("quanHeLHKC", "Quan hệ với bạn", { placeholder: "Ví dụ: anh trai" })}
+            {field("quanHeLHKC", "Quan hệ với bạn", { placeholder: t("Ví dụ: anh trai") })}
           </div>
-          <button type="button" onClick={save} disabled={busy} style={{ ...btnOrange, marginTop: 18 }}>{busy ? "Đang lưu..." : "Lưu thông tin"}</button>
-          {saved && <p role="status" style={sx("margin:10px 0 0;color:#00695E;font-weight:600")}>Đã lưu thông tin cá nhân.</p>}
+          <button type="button" onClick={save} disabled={busy} style={{ ...btnOrange, marginTop: 18 }}>{busy ? t("Đang lưu...") : t("Lưu thông tin")}</button>
+          {saved && <p role="status" style={sx("margin:10px 0 0;color:#00695E;font-weight:600")}>{t("Đã lưu thông tin cá nhân.")}</p>}
           {err && <p role="alert" style={fieldErr}>{err}</p>}
         </div>
       </section>
 
       <section aria-labelledby="h-email" style={section}>
         <div style={sideHead}>
-          <h2 id="h-email" style={sx("margin:0;font-size:16px;font-weight:700")}>Email đăng nhập</h2>
-          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>Thông báo và biên lai được gửi về email này.</p>
+          <h2 id="h-email" style={sx("margin:0;font-size:16px;font-weight:700")}>{t("Email đăng nhập")}</h2>
+          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>{t("Thông báo và biên lai được gửi về email này.")}</p>
         </div>
         <div style={sideBody}>
           <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px")}>
             <span style={sx("font-weight:600;overflow-wrap:anywhere")}>{p.email}</span>
-            {p.emailVerifiedAt && <span style={sx("font-size:12px;font-weight:700;padding:3px 8px;background:#D6F5F0;color:#00695E;border-radius:4px")}>Đã xác minh</span>}
+            {p.emailVerifiedAt && <span style={sx("font-size:12px;font-weight:700;padding:3px 8px;background:#D6F5F0;color:#00695E;border-radius:4px")}>{t("Đã xác minh")}</span>}
           </div>
         </div>
       </section>
 
       <section aria-labelledby="h-pw" style={section}>
         <div style={sideHead}>
-          <h2 id="h-pw" style={sx("margin:0;font-size:16px;font-weight:700")}>Mật khẩu</h2>
-          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>Đổi xong, các thiết bị khác cần đăng nhập lại. Máy này vẫn giữ đăng nhập.</p>
+          <h2 id="h-pw" style={sx("margin:0;font-size:16px;font-weight:700")}>{t("Mật khẩu")}</h2>
+          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>{t("Đổi xong, các thiết bị khác cần đăng nhập lại. Máy này vẫn giữ đăng nhập.")}</p>
         </div>
         <div style={sideBody}>
           <ChangePassword />
           <div style={sx("margin-top:14px;font-size:14px;color:#56617A")}>
-            Quên mật khẩu hiện tại?{" "}
+            {t("Quên mật khẩu hiện tại?")}{" "}
             {pwSent ? (
-              <span role="status" style={sx("color:#00695E;font-weight:600")}>Đã gửi đường dẫn đặt mật khẩu mới đến {p.email}.</span>
+              <span role="status" style={sx("color:#00695E;font-weight:600")}>{t("Đã gửi đường dẫn đặt mật khẩu mới đến {email}.", { email: p.email })}</span>
             ) : (
-              <button type="button" onClick={resetPw} disabled={pwBusy} style={sx("min-height:36px;padding:0;background:none;border:none;color:#0F1A36;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer")}>{pwBusy ? "Đang gửi..." : "Gửi đường dẫn về email"}</button>
+              <button type="button" onClick={resetPw} disabled={pwBusy} style={sx("min-height:36px;padding:0;background:none;border:none;color:#0F1A36;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer")}>{pwBusy ? t("Đang gửi...") : t("Gửi đường dẫn về email")}</button>
             )}
           </div>
         </div>
@@ -466,12 +475,12 @@ function ProfileForms({ p }: { p: Profile }) {
 
       <section aria-labelledby="h-ss" style={{ ...section, borderBottom: "none" }}>
         <div style={sideHead}>
-          <h2 id="h-ss" style={sx("margin:0;font-size:16px;font-weight:700")}>Phiên đăng nhập</h2>
-          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>Nghi ngờ ai đó dùng tài khoản của bạn? Đăng xuất khỏi mọi thiết bị, kể cả máy này.</p>
+          <h2 id="h-ss" style={sx("margin:0;font-size:16px;font-weight:700")}>{t("Phiên đăng nhập")}</h2>
+          <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>{t("Nghi ngờ ai đó dùng tài khoản của bạn? Đăng xuất khỏi mọi thiết bị, kể cả máy này.")}</p>
         </div>
         <div style={{ ...sideBody, display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: 8 }}>
-          <button type="button" onClick={() => out(true)} style={btnOutline}>Đăng xuất khỏi mọi thiết bị</button>
-          <button type="button" onClick={() => out(false)} style={sx("min-height:44px;padding:0 18px;background:none;border:none;color:#A8340A;font:inherit;font-weight:700;cursor:pointer")}>Đăng xuất</button>
+          <button type="button" onClick={() => out(true)} style={btnOutline}>{t("Đăng xuất khỏi mọi thiết bị")}</button>
+          <button type="button" onClick={() => out(false)} style={sx("min-height:44px;padding:0 18px;background:none;border:none;color:#A8340A;font:inherit;font-weight:700;cursor:pointer")}>{t("Đăng xuất")}</button>
         </div>
       </section>
     </div>
@@ -486,11 +495,12 @@ function ChangePassword() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
+  const { t } = useT();
   const rules = passwordRules(pw);
   const ready = cur && rules.every((r) => r.ok) && pw === pw2;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!ready) return setErr(pw !== pw2 ? "Mật khẩu xác nhận không khớp." : "Kiểm tra lại mật khẩu mới.");
+    if (!ready) return setErr(pw !== pw2 ? t("Mật khẩu xác nhận không khớp.") : t("Kiểm tra lại mật khẩu mới."));
     setBusy(true);
     setErr("");
     setOk("");
@@ -506,14 +516,14 @@ function ChangePassword() {
   }
   return (
     <form onSubmit={submit} style={sx("display:grid;gap:12px;max-width:420px")}>
-      <div><label htmlFor="pw-cur" style={labelStyle}>Mật khẩu hiện tại</label><input id="pw-cur" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} style={inputStyle()} /></div>
+      <div><label htmlFor="pw-cur" style={labelStyle}>{t("Mật khẩu hiện tại")}</label><input id="pw-cur" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} style={inputStyle()} /></div>
       <div>
-        <label htmlFor="pw-new" style={labelStyle}>Mật khẩu mới</label>
+        <label htmlFor="pw-new" style={labelStyle}>{t("Mật khẩu mới")}</label>
         <input id="pw-new" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} style={inputStyle()} />
         {pw && <ul style={sx("list-style:none;margin:6px 0 0;padding:0;font-size:13px")}>{rules.map((r) => <li key={r.label} style={sx(`color:${r.ok ? "#00695E" : "#56617A"}`)}>{r.ok ? "✓" : "○"} {r.label}</li>)}</ul>}
       </div>
-      <div><label htmlFor="pw-2" style={labelStyle}>Nhập lại mật khẩu mới</label><input id="pw-2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} style={inputStyle(!!pw2 && pw2 !== pw)} /></div>
-      <div><button type="submit" disabled={busy} style={btnOutline}>{busy ? "Đang đổi..." : "Đổi mật khẩu"}</button></div>
+      <div><label htmlFor="pw-2" style={labelStyle}>{t("Nhập lại mật khẩu mới")}</label><input id="pw-2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} style={inputStyle(!!pw2 && pw2 !== pw)} /></div>
+      <div><button type="submit" disabled={busy} style={btnOutline}>{busy ? t("Đang đổi...") : t("Đổi mật khẩu")}</button></div>
       {err && <p role="alert" style={fieldErr}>{err}</p>}
       {ok && <p role="status" style={sx("margin:0;color:#00695E;font-weight:600")}>{ok}</p>}
     </form>

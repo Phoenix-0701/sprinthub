@@ -11,7 +11,9 @@ import type {
   BindInput,
   ReplaceInput,
   HandoverInput,
+  HandoverQuery,
 } from './operations.dto.js';
+import type { Prisma } from '@prisma/client';
 
 async function runnerAge(tx: Tx, o: RegistrationOrder, event: Date | null) {
   if (o.ageOnRaceDaySnapshot !== null) return o.ageOnRaceDaySnapshot;
@@ -260,6 +262,134 @@ export class RaceKitService {
         d.lyDoThayChip,
       );
       return { maDangKy: o.id, maChipCu: old.chipId, maChip: d.maChipMoi };
+    });
+  }
+  handovers(user: string, raceId: string, q: HandoverQuery) {
+    const page = q.page ?? 1,
+      limit = q.limit ?? 20;
+    // Vietnam has no DST, so the counter day is a fixed UTC+7 offset.
+    const local = new Date(Date.now() + 7 * 3600000);
+    local.setUTCHours(0, 0, 0, 0);
+    const today = new Date(local.getTime() - 7 * 3600000);
+    return transact(this.db, async (tx) => {
+      await kitAccess(tx, user, raceId);
+      const base: Prisma.RegistrationOrderWhereInput = {
+          raceId,
+          paymentStatus: 'PAID',
+          approvalStatus: 'APPROVED',
+        },
+        collected = { ...base, kitCollectedAt: { not: null } };
+      const search = { contains: q.q, mode: 'insensitive' as const };
+      const where: Prisma.RegistrationOrderWhereInput = {
+        raceId,
+        kitCollectedAt:
+          q.phamVi === 'all' ? { not: null } : { gte: today },
+        registrationEntry: { distanceId: q.maCuLy },
+        ...(q.q
+          ? {
+              OR: [
+                { bibNumber: search },
+                {
+                  registrationEntry: {
+                    runner: { user: { fullName: search } },
+                  },
+                },
+              ],
+            }
+          : {}),
+      };
+      const [
+        tong,
+        daPhat,
+        homNay,
+        cuaToi,
+        distances,
+        perTotal,
+        perDone,
+        total,
+        rows,
+      ] = await Promise.all([
+        tx.registrationOrder.count({ where: base }),
+        tx.registrationOrder.count({ where: collected }),
+        tx.registrationOrder.count({
+          where: { ...base, kitCollectedAt: { gte: today } },
+        }),
+        tx.registrationOrder.count({
+          where: { ...collected, kitIssuedByStaffId: user },
+        }),
+        tx.raceDistance.findMany({
+          where: { raceId },
+          select: { id: true, name: true },
+          orderBy: { distanceKm: 'asc' },
+        }),
+        tx.registrationEntry.groupBy({
+          by: ['distanceId'],
+          where: { registrationOrder: base },
+          _count: { _all: true },
+        }),
+        tx.registrationEntry.groupBy({
+          by: ['distanceId'],
+          where: { registrationOrder: collected },
+          _count: { _all: true },
+        }),
+        tx.registrationOrder.count({ where }),
+        tx.registrationOrder.findMany({
+          where,
+          skip: (page - 1) * limit,
+          take: limit,
+          orderBy: [{ kitCollectedAt: 'desc' }, { id: 'asc' }],
+          select: {
+            id: true,
+            bibNumber: true,
+            shirtSize: true,
+            kitCollectedAt: true,
+            kitIssuedByStaffId: true,
+            kitIssuedByStaff: { select: { fullName: true } },
+            chipAssignment: { select: { chipId: true } },
+            registrationEntry: {
+              select: {
+                distanceId: true,
+                distance: { select: { name: true } },
+                runner: { select: { user: { select: { fullName: true } } } },
+              },
+            },
+          },
+        }),
+      ]);
+      const count = (
+        rows: { distanceId: string; _count: { _all: number } }[],
+        id: string,
+      ) => rows.find((r) => r.distanceId === id)?._count._all ?? 0;
+      return {
+        tongHop: {
+          tong,
+          daPhat,
+          conLai: tong - daPhat,
+          homNay,
+          cuaToi,
+          theoCuLy: distances.map((d) => ({
+            maCuLy: d.id,
+            tenCuLy: d.name,
+            tong: count(perTotal, d.id),
+            daPhat: count(perDone, d.id),
+          })),
+        },
+        page,
+        limit,
+        total,
+        items: rows.map((o) => ({
+          maDangKy: o.id,
+          soBib: o.bibNumber,
+          hoTen: o.registrationEntry?.runner.user.fullName ?? null,
+          maCuLy: o.registrationEntry?.distanceId ?? null,
+          tenCuLy: o.registrationEntry?.distance.name ?? null,
+          coAo: o.shirtSize,
+          maChip: o.chipAssignment?.chipId ?? null,
+          banGiaoLuc: o.kitCollectedAt,
+          cuaToi: o.kitIssuedByStaffId === user,
+          nguoiBanGiao: o.kitIssuedByStaff?.fullName ?? null,
+        })),
+      };
     });
   }
   handover(user: string, d: HandoverInput) {

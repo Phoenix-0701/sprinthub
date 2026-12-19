@@ -1,0 +1,224 @@
+\documentclass[11pt,a4paper]{article}
+
+% ====== GÓI THƯ VIỆN CƠ BẢN & TIẾNG VIỆT ======
+\usepackage[utf8]{vietnam}
+\usepackage{geometry}
+\usepackage{indentfirst}
+\usepackage{parskip}
+\usepackage{setspace}
+\usepackage{textcomp}
+\usepackage[normalem]{ulem}
+\usepackage[xcdraw]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{verbatim}
+\usepackage{alltt}
+
+% ====== TOÁN HỌC & KÝ HIỆU ======
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{latexsym}
+\usepackage{wasysym}
+\usepackage[makeroom]{cancel}
+\usepackage{cases}
+\usepackage{amscd}
+
+% ====== HÌNH ẢNH, BẢNG BIỂU & ĐỊNH VỊ ======
+\usepackage{graphicx}
+\usepackage{float}              % [H] cho hình/bảng
+\usepackage{booktabs}           % kẻ bảng đẹp
+\usepackage{longtable}          % bảng dài nhiều trang
+\usepackage{array}              % định nghĩa kiểu cột
+\usepackage{tabularx}           % bảng co giãn theo chiều rộng
+\usepackage{multirow}
+\usepackage{multicol}
+\usepackage{hhline}
+\usepackage{diagbox}
+\usepackage{rotating}
+\usepackage{caption, subcaption}
+
+% ====== DANH SÁCH & MÃ NGUỒN / THUẬT TOÁN ======
+\usepackage{enumitem}           % tùy chỉnh danh sách (thay cho enumerate)
+\usepackage{tasks}
+\usepackage{listings}
+
+\usepackage[lined,boxed,commentsnumbered]{algorithm2e}
+
+% ====== ĐỒ HỌA TIKZ & HỘP ======
+\usepackage{tikz}
+\usepackage{tikzsymbols}
+\usepackage{forest}
+\usepackage[framemethod=tikz]{mdframed}
+\usetikzlibrary{shapes.geometric,arrows,backgrounds,calc}
+
+% ====== LIÊN KẾT (NÊN ĐẶT CUỐI PREAMBLE) ======
+\usepackage{hyperref}
+\hypersetup{urlcolor=black,linkcolor=black,citecolor=black,colorlinks=true}
+
+% ====== ĐỊNH NGHĨA BỔ SUNG ======
+% Kiểu cột canh trái, tự xuống dòng: L{3cm}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+
+\geometry{left=2.6cm,right=2.2cm,top=3.25cm,bottom=2.7cm}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.19}
+\setlength{\emergencystretch}{2em}
+\definecolor{navy}{HTML}{153352}
+\definecolor{teal}{HTML}{00685F}
+\definecolor{missing}{HTML}{C31820}
+\newcommand{\thieu}[1]{\textcolor{missing}{\textbf{[#1]}}}
+\newcommand{\minhhoa}[3]{%
+ \begin{figure}[H]\centering
+ \IfFileExists{Images/#1.png}{\includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{Images/#1.png}}{%
+ \IfFileExists{Images/#1.jpg}{\includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{Images/#1.jpg}}{%
+ \IfFileExists{Images/#1.pdf}{\includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{Images/#1.pdf}}{%
+ \fcolorbox{missing}{red!2}{\parbox[c][3.2cm][c]{.93\linewidth}{\centering\color{missing}
+ \textbf{CẦN BỔ SUNG HÌNH}\par #2\par\small\texttt{Images/#1.png}}}}}}
+ \caption{#3}\label{fig:#1}\end{figure}}
+
+% Xoay riêng ảnh trước khi giới hạn kích thước trên trang A4 dọc.
+\newcommand{\hinhtk}[5][0]{%
+  \begin{figure}[H]\centering
+  \includegraphics[angle=#1,width=\linewidth,totalheight=#2\textheight,keepaspectratio]{Images/#3}%
+  \caption{#4}\label{fig:#5}\end{figure}}
+\newcommand{\mucdau}[1]{\clearpage\phantomsection\section*{#1}\addcontentsline{toc}{section}{#1}}
+\newcommand{\sodo}[2]{\begin{figure}[H]\centering\begin{tikzpicture}[>=stealth,font=\small,
+ box/.style={draw=navy,rounded corners=2pt,fill=blue!4,align=center,minimum height=9mm,text width=3.1cm},
+ link/.style={->,thick,teal},tag/.style={font=\footnotesize,fill=white,inner sep=2pt}]
+ #2\end{tikzpicture}\caption{#1}\end{figure}}
+% ====== HEADER & FOOTER ======
+\setlength{\headheight}{40pt}
+\pagestyle{fancy}
+\fancyhead{}
+\fancyhead[L]{
+ \begin{tabular}{rl}
+    \begin{picture}(25,15)(0,0)
+    \put(0,-8){\includegraphics[width=8mm, height=8mm]{hcmut.png}}
+   \end{picture}&
+	\begin{tabular}{l}
+		\textbf{\ttfamily Trường Đại học Bách khoa}\\
+		\textbf{\ttfamily Khoa Khoa học và Kỹ thuật Máy tính}
+	\end{tabular} 	
+ \end{tabular}
+}
+\fancyhead[R]{
+	\begin{tabular}{l}
+		\tiny \bf \\
+		\tiny \bf 
+	\end{tabular}
+}
+\fancyfoot{}
+\fancyfoot[L]{\scriptsize \ttfamily \textcolor{blue}{Đồ án Chuyên ngành (CO4029)}}
+\fancyfoot[R]{\scriptsize \ttfamily \color{blue}{Trang} {\color{red}{\thepage}/}\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}
+
+% ====== CẤP ĐỘ ĐỀ MỤC (SUBSUBSUBSECTION) ======
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{2}
+\makeatletter
+\newcounter {subsubsubsection}[subsubsection]
+\renewcommand\thesubsubsubsection{\thesubsubsection .\@alph\c@subsubsubsection}
+\newcommand\subsubsubsection{\@startsection{subsubsubsection}{4}{\z@}%
+                                     {-3.25ex\@plus -1ex \@minus -.2ex}%
+                                     {1.5ex \@plus .2ex}%
+                                     {\normalfont\normalsize\bfseries}}
+\newcommand*\l@subsubsubsection{\@dottedtocline{3}{10.0em}{4.1em}}
+\newcommand*{\subsubsubsectionmark}[1]{}
+\makeatother
+
+% ====== BẮT ĐẦU TÀI LIỆU ======
+\begin{document}
+
+% ====== TRANG BÌA ======
+\hypersetup{pageanchor=false}\begin{titlepage}
+\begin{tikzpicture}[overlay, remember picture]
+\draw[line width=3pt]
+    ($ (current page.north west) + (2.0cm,-3.0cm)$)
+    rectangle
+    ($ (current page.south east) + (-2.0cm,2.5cm)$);
+\draw[line width=2pt]
+    ($ (current page.north west) + (2.2cm,-3.2cm)$)
+     rectangle
+    ($ (current page.south east) + (-2.2cm,2.7cm)$);
+\end{tikzpicture}
+
+\begin{center}
+\textbf{
+\Large ĐẠI HỌC QUỐC GIA TP. HỒ CHÍ MINH \\
+\Large TRƯỜNG ĐẠI HỌC BÁCH KHOA \\
+\Large KHOA KHOA HỌC VÀ KỸ THUẬT MÁY TÍNH 
+}
+\end{center}
+
+\vspace{0.45cm}
+
+\begin{figure}[h!]
+\begin{center}
+\includegraphics[width=3.4cm]{hcmut.png}
+\end{center}
+\end{figure}
+
+\vspace{0.8cm}
+
+\begin{center}
+\begin{tabular}{c}
+	\multicolumn{1}{l}{\textcolor{blue}{\textbf{{\LARGE Đồ án Chuyên ngành (CO4029)}}}}\\
+	~~\\
+    \noalign{\color{blue}\hrule height \arrayrulewidth}
+	\\
+	\multicolumn{1}{c}{\textcolor{blue}{\textbf{{\Large SprintHub --- HK261-DAGD1-002}}}}\\
+	\\
+    \textcolor{blue}{\textbf{\textit{{\Large XÂY DỰNG HỆ THỐNG HỖ TRỢ TỔ CHỨC}}}}\\
+    \textcolor{blue}{\textbf{\textit{{\Large VÀ ĐIỀU HÀNH GIẢI CHẠY PHONG TRÀO}}}}\\
+	\\
+    \noalign{\color{blue}\hrule height \arrayrulewidth}
+\end{tabular}
+\end{center}
+
+\vspace{0.45cm}
+\begin{center}
+\small Chuyên ngành: Công nghệ phần mềm\quad Hội đồng: \thieu{Mã hội đồng}
+\end{center}
+\begin{table}[H]\centering\renewcommand{\arraystretch}{1.02}
+\begin{tabular}{rll}
+\hspace{0cm} 
+& \Large{GVHD:} & \Large{ThS. Mai Đức Trung} \\
+& \Large{Lớp:}  & \Large{L25}\\
+& \Large{Nhóm:} & \Large{15}\\
+& \Large{Thành viên:} & \Large{2310143 - Phạm Nguyễn Thế Anh}\\
+&                       & \Large{2310197 - Mai Xuân Bách}\\
+&                       & \Large{2252265 - Trần Ngọc Khánh Huy}
+\end{tabular}
+\end{table}
+
+\vspace{0.45cm}
+\begin{center}
+{\normalsize TP. HỒ CHÍ MINH, 12/2026}
+\end{center}
+\end{titlepage}\hypersetup{pageanchor=true}
+
+
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\listfigurename}{Danh mục hình}
+\renewcommand{\listtablename}{Danh mục bảng}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\input{Contents/mo_dau}
+\clearpage\tableofcontents
+\clearpage\phantomsection\addcontentsline{toc}{section}{Danh mục hình}{\small\setlength{\parskip}{0pt}\setlength{\baselineskip}{11.4pt}\listoffigures}
+\clearpage\phantomsection\addcontentsline{toc}{section}{Danh mục bảng}{\small\setlength{\parskip}{0pt}\listoftables}
+\input{Contents/thuat_ngu}
+% ====== MAIN CONTENT ======
+\clearpage\input{Contents/chuong1_gioi_thieu}
+\clearpage\input{Contents/chuong2_phan_tich_yeu_cau}
+\clearpage\input{Contents/chuong3_thiet_ke_he_thong}
+\clearpage\input{Contents/chuong4_nghien_cuu_cong_nghe}
+\clearpage\input{Contents/chuong5_hien_thuc_he_thong}
+\clearpage\input{Contents/chuong6_tong_ket}
+
+\clearpage\input{Contents/tai_lieu}
+\appendix
+\clearpage\input{Contents/member_list}
+\clearpage\input{Contents/api}
+\clearpage\input{Contents/luoc_do}
+\end{document}

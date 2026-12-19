@@ -1,0 +1,59 @@
+\section{Lược đồ quan hệ và khóa}\label{app:db}
+Bảng dùng tên mô hình và trường trong \texttt{schema.prisma} \cite{src}. Với khóa ghép, các cột trong cùng một dòng liên kết theo thứ tự. Dấu gạch thể hiện không khai báo khóa ngoại ở phía mô hình này. Các ràng buộc duy nhất và kiểm tra nghiệp vụ còn được thể hiện trong migration và dịch vụ.
+\begingroup\footnotesize
+\begin{longtable}{L{4.25cm}L{3.05cm}L{7.5cm}}
+\caption{Khóa chính và liên kết của 49 mô hình Prisma}\\
+\toprule \textbf{Mô hình} & \textbf{Khóa chính} & \textbf{Khóa ngoại và đích tham chiếu}\\\midrule\endfirsthead
+\toprule \textbf{Mô hình} & \textbf{Khóa chính} & \textbf{Khóa ngoại và đích tham chiếu}\\\midrule\endhead
+\bottomrule\endfoot
+User & id & ---\\
+Organizer & id & id $\to$ User(id)\\
+Runner & id & id $\to$ User(id)\\
+Race\allowbreak{}Staff & id & id $\to$ User(id)\\
+Technical\allowbreak{}Specialist & id & id $\to$ Race\allowbreak{}Staff(id)\\
+Specialist\allowbreak{}Permission & specialist\allowbreak{}Id, permission & specialist\allowbreak{}Id $\to$ Technical\allowbreak{}Specialist(id)\\
+Field\allowbreak{}Staff & id & id $\to$ Race\allowbreak{}Staff(id)\\
+Race & id & organizer\allowbreak{}Id $\to$ Organizer(id)\newline source\allowbreak{}Race\allowbreak{}Id $\to$ Race(id)\\
+Approval\allowbreak{}Dossier & race\allowbreak{}Id, dossier\allowbreak{}Code & race\allowbreak{}Id $\to$ Race(id)\\
+Staff\allowbreak{}Assignment & staff\allowbreak{}Id, race\allowbreak{}Id & staff\allowbreak{}Id $\to$ Race\allowbreak{}Staff(id)\newline race\allowbreak{}Id $\to$ Race(id)\\
+Staff\allowbreak{}Checkpoint\allowbreak{}Assignment & staff\allowbreak{}Id, checkpoint\allowbreak{}Id & staff\allowbreak{}Id $\to$ Field\allowbreak{}Staff(id)\newline staff\allowbreak{}Id, race\allowbreak{}Id $\to$ Staff\allowbreak{}Assignment(staff\allowbreak{}Id, race\allowbreak{}Id)\newline checkpoint\allowbreak{}Id $\to$ Checkpoint(id)\\
+Race\allowbreak{}Distance & id & race\allowbreak{}Id $\to$ Race(id)\newline current\allowbreak{}Leaderboard\allowbreak{}Version\allowbreak{}Id $\to$ Leaderboard\allowbreak{}Version(id)\\
+Age\allowbreak{}Group & id & distance\allowbreak{}Id $\to$ Race\allowbreak{}Distance(id)\\
+Start\allowbreak{}Wave & id & distance\allowbreak{}Id $\to$ Race\allowbreak{}Distance(id)\\
+Station\allowbreak{}Credential & checkpoint\allowbreak{}Id & checkpoint\allowbreak{}Id $\to$ Checkpoint(id)\\
+Station\allowbreak{}Heartbeat & checkpoint\allowbreak{}Id, reader\allowbreak{}Id & checkpoint\allowbreak{}Id $\to$ Checkpoint(id)\\
+Station\allowbreak{}Clock\allowbreak{}Sample & id & checkpoint\allowbreak{}Id $\to$ Checkpoint(id)\\
+Checkpoint & id & distance\allowbreak{}Id $\to$ Race\allowbreak{}Distance(id)\\
+Registration\allowbreak{}Order & id & manual\allowbreak{}Hold\allowbreak{}Transaction\allowbreak{}Id $\to$ Manual\allowbreak{}Bank\allowbreak{}Transfer(transaction\allowbreak{}Id)\newline submitted\allowbreak{}By\allowbreak{}User\allowbreak{}Id $\to$ User(id)\newline race\allowbreak{}Id $\to$ Race(id)\newline wave\allowbreak{}Id $\to$ Start\allowbreak{}Wave(id)\newline kit\allowbreak{}Issued\allowbreak{}By\allowbreak{}Staff\allowbreak{}Id $\to$ User(id)\newline age\allowbreak{}Group\allowbreak{}Id\allowbreak{}Snapshot $\to$ Age\allowbreak{}Group(id)\newline settled\allowbreak{}Payment\allowbreak{}Transaction\allowbreak{}Id $\to$ Payment\allowbreak{}Transaction(id)\\
+Race\allowbreak{}Group\allowbreak{}Representative & race\allowbreak{}Id, user\allowbreak{}Id & race\allowbreak{}Id $\to$ Race(id)\newline user\allowbreak{}Id $\to$ Runner(id)\\
+Registration\allowbreak{}Entry & registration\allowbreak{}Id, runner\allowbreak{}Id & registration\allowbreak{}Id $\to$ Registration\allowbreak{}Order(id)\newline runner\allowbreak{}Id $\to$ Runner(id)\newline distance\allowbreak{}Id $\to$ Race\allowbreak{}Distance(id)\\
+Bib\allowbreak{}Change\allowbreak{}History & id & registration\allowbreak{}Id $\to$ Registration\allowbreak{}Order(id)\\
+Payment\allowbreak{}Transaction & id & registration\allowbreak{}Id $\to$ Registration\allowbreak{}Order(id)\\
+Online\allowbreak{}Payment & transaction\allowbreak{}Id & transaction\allowbreak{}Id $\to$ Payment\allowbreak{}Transaction(id)\\
+Manual\allowbreak{}Bank\allowbreak{}Transfer & transaction\allowbreak{}Id & transaction\allowbreak{}Id $\to$ Payment\allowbreak{}Transaction(id)\\
+Rfid\allowbreak{}Chip & chip\allowbreak{}Id & ---\\
+Chip\allowbreak{}Assignment & chip\allowbreak{}Id, registration\allowbreak{}Id & chip\allowbreak{}Id $\to$ Rfid\allowbreak{}Chip(chip\allowbreak{}Id)\newline registration\allowbreak{}Id $\to$ Registration\allowbreak{}Order(id)\newline assigned\allowbreak{}By\allowbreak{}Staff\allowbreak{}Id $\to$ User(id)\\
+Raw\allowbreak{}Chip\allowbreak{}Read & id & chip\allowbreak{}Id $\to$ Rfid\allowbreak{}Chip(chip\allowbreak{}Id)\newline checkpoint\allowbreak{}Id $\to$ Checkpoint(id)\\
+Checkpoint\allowbreak{}Scan & chip\allowbreak{}Id, checkpoint\allowbreak{}Id & chip\allowbreak{}Id $\to$ Rfid\allowbreak{}Chip(chip\allowbreak{}Id)\newline checkpoint\allowbreak{}Id $\to$ Checkpoint(id)\newline selected\allowbreak{}Raw\allowbreak{}Read\allowbreak{}Id $\to$ Raw\allowbreak{}Chip\allowbreak{}Read(id)\\
+Leaderboard\allowbreak{}Version & id & distance\allowbreak{}Id $\to$ Race\allowbreak{}Distance(id)\newline previous\allowbreak{}Version\allowbreak{}Id $\to$ Leaderboard\allowbreak{}Version(id)\newline created\allowbreak{}By\allowbreak{}User\allowbreak{}Id $\to$ User(id)\\
+Athlete\allowbreak{}Result & id & age\allowbreak{}Group\allowbreak{}Id\allowbreak{}Snapshot $\to$ Age\allowbreak{}Group(id)\\
+Leaderboard\allowbreak{}Entry & athlete\allowbreak{}Result\allowbreak{}Id, leaderboard\allowbreak{}Version\allowbreak{}Id & athlete\allowbreak{}Result\allowbreak{}Id $\to$ Athlete\allowbreak{}Result(id)\newline leaderboard\allowbreak{}Version\allowbreak{}Id $\to$ Leaderboard\allowbreak{}Version(id)\newline registration\allowbreak{}Id $\to$ Registration\allowbreak{}Order(id)\\
+ECertificate & id & athlete\allowbreak{}Result\allowbreak{}Id $\to$ Athlete\allowbreak{}Result(id)\newline replaced\allowbreak{}By\allowbreak{}Certificate\allowbreak{}Id $\to$ ECertificate(id)\\
+Complaint\allowbreak{}Order & id & ---\\
+Complaint\allowbreak{}Resolution & complaint\allowbreak{}Id, athlete\allowbreak{}Result\allowbreak{}Id & complaint\allowbreak{}Id $\to$ Complaint\allowbreak{}Order(id)\newline athlete\allowbreak{}Result\allowbreak{}Id $\to$ Athlete\allowbreak{}Result(id)\newline specialist\allowbreak{}Id $\to$ Technical\allowbreak{}Specialist(id)\\
+Complaint\allowbreak{}Evidence & complaint\allowbreak{}Id, evidence\allowbreak{}File\allowbreak{}Url & complaint\allowbreak{}Id $\to$ Complaint\allowbreak{}Order(id)\\
+Certificate\allowbreak{}Batch & id & version\allowbreak{}Id $\to$ Leaderboard\allowbreak{}Version(id)\\
+Certificate\allowbreak{}Template & race\allowbreak{}Id & race\allowbreak{}Id $\to$ Race(id)\\
+Race\allowbreak{}Notification & id & race\allowbreak{}Id $\to$ Race(id)\newline user\allowbreak{}Id $\to$ User(id)\\
+Audit\allowbreak{}Log & id & actor\allowbreak{}User\allowbreak{}Id $\to$ User(id)\\
+Payment\allowbreak{}Webhook\allowbreak{}Event & id & transaction\allowbreak{}Id, provider $\to$ Online\allowbreak{}Payment(transaction\allowbreak{}Id, gateway\allowbreak{}Name)\\
+Outbox\allowbreak{}Job & id & leaderboard\allowbreak{}Version\allowbreak{}Id $\to$ Leaderboard\allowbreak{}Version(id)\newline athlete\allowbreak{}Result\allowbreak{}Id $\to$ Athlete\allowbreak{}Result(id)\\
+Idempotency\allowbreak{}Record & id & user\allowbreak{}Id $\to$ User(id)\\
+Payment\allowbreak{}Refund & id & transaction\allowbreak{}Id $\to$ Payment\allowbreak{}Transaction(id)\newline requested\allowbreak{}By\allowbreak{}User\allowbreak{}Id $\to$ User(id)\newline processed\allowbreak{}By\allowbreak{}User\allowbreak{}Id $\to$ User(id)\\
+Auth\allowbreak{}Session & id & user\allowbreak{}Id $\to$ User(id)\\
+Refresh\allowbreak{}Token & id & session\allowbreak{}Id $\to$ Auth\allowbreak{}Session(id)\\
+Auth\allowbreak{}Token & id & user\allowbreak{}Id $\to$ User(id)\\
+Staff\allowbreak{}Invitation & id & race\allowbreak{}Id $\to$ Race(id)\newline invited\allowbreak{}By\allowbreak{}Organizer\allowbreak{}Id $\to$ Organizer(id)\newline accepted\allowbreak{}By\allowbreak{}User\allowbreak{}Id $\to$ User(id)\\
+Staff\allowbreak{}Invitation\allowbreak{}Checkpoint & invitation\allowbreak{}Id, checkpoint\allowbreak{}Id & invitation\allowbreak{}Id $\to$ Staff\allowbreak{}Invitation(id)\newline checkpoint\allowbreak{}Id $\to$ Checkpoint(id)\\
+\end{longtable}
+\endgroup

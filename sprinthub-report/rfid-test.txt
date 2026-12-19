@@ -1,0 +1,461 @@
+﻿TAP version 13
+# (node:19756) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: live bridge, restart, file rollover and raw lookup through real CLIs and sockets
+ok 1 - live bridge, restart, file rollover and raw lookup through real CLIs and sockets
+  ---
+  duration_ms: 2135.629
+  type: 'test'
+  ...
+# Subtest: P2-09 read commands wait for a short SQLite lock and report a persistent one
+ok 2 - P2-09 read commands wait for a short SQLite lock and report a persistent one
+  ---
+  duration_ms: 5250.3584
+  type: 'test'
+  ...
+# (node:1412) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: T11 loads independent endpoints for 1, 2, 5 and 10 stations and retains demo defaults
+ok 3 - T11 loads independent endpoints for 1, 2, 5 and 10 stations and retains demo defaults
+  ---
+  duration_ms: 70.8365
+  type: 'test'
+  ...
+# Subtest: T11 rejects ambiguous devices, invalid addresses and wrong assignments before opening SQLite
+ok 4 - T11 rejects ambiguous devices, invalid addresses and wrong assignments before opening SQLite
+  ---
+  duration_ms: 550.9983
+  type: 'test'
+  ...
+# Subtest: T11 uses two IPs on one port, isolates a lost link and replays only missing reads on restart
+ok 5 - T11 uses two IPs on one port, isolates a lost link and replays only missing reads on restart
+  ---
+  duration_ms: 1597.0959
+  type: 'test'
+  ...
+# Subtest: T11 preflight identifies a swapped box, incompatible protocol, stopped reader and clock drift
+ok 6 - T11 preflight identifies a swapped box, incompatible protocol, stopped reader and clock drift
+  ---
+  duration_ms: 129.7555
+  type: 'test'
+  ...
+# Subtest: T11 preflight reports missing tag mapping, time basis and current file outside the assignment
+ok 7 - T11 preflight reports missing tag mapping, time basis and current file outside the assignment
+  ---
+  duration_ms: 121.7895
+  type: 'test'
+  ...
+# (node:13196) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: P2-10 preserves old quarantine rows and separates batch failures from a bad first passing
+ok 8 - P2-10 preserves old quarantine rows and separates batch failures from a bad first passing
+  ---
+  duration_ms: 56.8092
+  type: 'test'
+  ...
+# Subtest: response framing survives every byte boundary, UTF-8 and coalesced records
+ok 9 - response framing survives every byte boundary, UTF-8 and coalesced records
+  ---
+  duration_ms: 22.6773
+  type: 'test'
+  ...
+# Subtest: a reread is idempotent, conflicts and noncontiguous batches roll back
+ok 10 - a reread is idempotent, conflicts and noncontiguous batches roll back
+  ---
+  duration_ms: 7.5116
+  type: 'test'
+  ...
+# Subtest: collection rejects a switched file, short range, missing terminator and stalled decoder
+ok 11 - collection rejects a switched file, short range, missing terminator and stalled decoder
+  ---
+  duration_ms: 649.5316
+  type: 'test'
+  ...
+# Subtest: each complete batch commits independently; the next poll resumes exactly at the failed range
+ok 12 - each complete batch commits independently; the next poll resumes exactly at the failed range
+  ---
+  duration_ms: 9.5227
+  type: 'test'
+  ...
+# Subtest: historical GETFILE rejects mismatched headers, partial frames and inconsistent file lists before commit
+ok 13 - historical GETFILE rejects mismatched headers, partial frames and inconsistent file lists before commit
+  ---
+  duration_ms: 46.5224
+  type: 'test'
+  ...
+# Subtest: P1-08 captures A and C, holds B across restart until a reviewed decision, never guesses identity
+ok 14 - P1-08 captures A and C, holds B across restart until a reviewed decision, never guesses identity
+  ---
+  duration_ms: 39.9944
+  type: 'test'
+  ...
+# (node:12616) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: T01 contract over TCP, including disconnected crossings and split/coalesced commands
+ok 15 - T01 contract over TCP, including disconnected crossings and split/coalesced commands
+  ---
+  duration_ms: 88.525
+  type: 'test'
+  ...
+# Subtest: independent CLI reads two scans before and after the decoder process restarts
+    # Subtest: run two device processes against the same data file
+    ok 1 - run two device processes against the same data file
+      ---
+      duration_ms: 1191.0162
+      type: 'test'
+      ...
+    1..1
+ok 16 - independent CLI reads two scans before and after the decoder process restarts
+  ---
+  duration_ms: 1193.3521
+  type: 'test'
+  ...
+# (node:5480) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: bib sets, leading zeroes, race and device file scope are independent
+ok 17 - bib sets, leading zeroes, race and device file scope are independent
+  ---
+  duration_ms: 13.0425
+  type: 'test'
+  ...
+# Subtest: time conversion preserves milliseconds, validates calendar and requires file-specific evidence for relative days
+ok 18 - time conversion preserves milliseconds, validates calendar and requires file-specific evidence for relative days
+  ---
+  duration_ms: 1.3409
+  type: 'test'
+  ...
+# Subtest: legacy and blocked passings retain raw evidence and are repaired on restart; normalized payload is frozen
+ok 19 - legacy and blocked passings retain raw evidence and are repaired on restart; normalized payload is frozen
+  ---
+  duration_ms: 46.4339
+  type: 'test'
+  ...
+# Subtest: outage, timeout after durable receipt, and restart result in one accepted event and a matching ACK
+ok 20 - outage, timeout after durable receipt, and restart result in one accepted event and a matching ACK
+  ---
+  duration_ms: 3519.1341
+  type: 'test'
+  ...
+# Subtest: only the current lease may settle a delivery; HTTP 200 with the wrong identity stays pending
+ok 21 - only the current lease may settle a delivery; HTTP 200 with the wrong identity stays pending
+  ---
+  duration_ms: 26.8075
+  type: 'test'
+  ...
+# Subtest: web scan to TCP bridge CLI to test receiver distinguishes two BIB sets and exposes per-event status
+ok 22 - web scan to TCP bridge CLI to test receiver distinguishes two BIB sets and exposes per-event status
+  ---
+  duration_ms: 510.3593
+  type: 'test'
+  ...
+# Subtest: a failed outbox write rolls back the raw passing and cursor as one transaction
+ok 23 - a failed outbox write rolls back the raw passing and cursor as one transaction
+  ---
+  duration_ms: 16.173
+  type: 'test'
+  ...
+# Đầu nhận thử | đã xác nhận 32 | lỗi gửi 0
+# Đầu nhận thử | đã xác nhận 3 | lỗi gửi 0
+# Subtest: one-shot sending drains every eligible batch, retaining distinct passing IDs
+ok 24 - one-shot sending drains every eligible batch, retaining distinct passing IDs
+  ---
+  duration_ms: 207.5563
+  type: 'test'
+  ...
+# (node:5992) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: CP1 drops established TCP, records offline across files, recovers three original rows after restart
+ok 25 - CP1 drops established TCP, records offline across files, recovers three original rows after restart
+  ---
+  duration_ms: 3869.6302
+  type: 'test'
+  ...
+# Subtest: a live socket discovers whole files created between polls and resumes the old tail
+ok 26 - a live socket discovers whole files created between polls and resumes the old tail
+  ---
+  duration_ms: 25.1214
+  type: 'test'
+  ...
+# (node:25216) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:14924) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: P2-12 replay preserves known and unknown holders and refuses either tag collision
+ok 27 - P2-12 replay preserves known and unknown holders and refuses either tag collision
+  ---
+  duration_ms: 15.7662
+  type: 'test'
+  ...
+# Subtest: P1-09 refuses a changed snapshot or duplicate chip even for an offline file
+ok 28 - P1-09 refuses a changed snapshot or duplicate chip even for an offline file
+  ---
+  duration_ms: 1.1531
+  type: 'test'
+  ...
+# Subtest: P1-09 offline restart resolves pending tags without editing receipts, abandoning file scope or reassigning old tags
+ok 29 - P1-09 offline restart resolves pending tags without editing receipts, abandoning file scope or reassigning old tags
+  ---
+  duration_ms: 358.4313
+  type: 'test'
+  ...
+# Subtest: TCP command lines and frame terminators survive JSON decoding
+ok 30 - TCP command lines and frame terminators survive JSON decoding
+  ---
+  duration_ms: 3.309
+  type: 'test'
+  ...
+# Subtest: each new connection negotiates the demo profile before reading
+ok 31 - each new connection negotiates the demo profile before reading
+  ---
+  duration_ms: 2.3327
+  type: 'test'
+  ...
+# Subtest: TEST crossing and OPERATION crossings have the documented file counts
+ok 32 - TEST crossing and OPERATION crossings have the documented file counts
+  ---
+  duration_ms: 0.4404
+  type: 'test'
+  ...
+# Subtest: after loss of LAN the short range and full replay contain the original bytes
+ok 33 - after loss of LAN the short range and full replay contain the original bytes
+  ---
+  duration_ms: 0.2951
+  type: 'test'
+  ...
+# Subtest: passing 1 in the new file preserves the previous file and both identities
+ok 34 - passing 1 in the new file preserves the previous file and both identities
+  ---
+  duration_ms: 0.3726
+  type: 'test'
+  ...
+# Subtest: all passive passing records preserve the 20 fields in their wire positions
+ok 35 - all passive passing records preserve the 20 fields in their wire positions
+  ---
+  duration_ms: 0.8684
+  type: 'test'
+  ...
+# Subtest: a relative device date remains identifiable without any assumed UTC instant
+ok 36 - a relative device date remains identifiable without any assumed UTC instant
+  ---
+  duration_ms: 0.224
+  type: 'test'
+  ...
+# (node:11836) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: T12 rejects missing or malformed ports and checks the exact required mask
+ok 37 - T12 rejects missing or malformed ports and checks the exact required mask
+  ---
+  duration_ms: 3.0526
+  type: 'test'
+  ...
+# Subtest: T12 keeps the cursor on an ambiguous reply with no file number
+ok 38 - T12 keeps the cursor on an ambiguous reply with no file number
+  ---
+  duration_ms: 17.2183
+  type: 'test'
+  ...
+# Subtest: T14 configured markers require the fingerprint. Explicit exclusions retain reviewer and cannot touch valid reads
+ok 39 - T14 configured markers require the fingerprint. Explicit exclusions retain reviewer and cannot touch valid reads
+  ---
+  duration_ms: 12.1012
+  type: 'test'
+  ...
+# Subtest: T15 routing by chip, distance and device time remains stable on backup replay and at lap boundaries
+ok 40 - T15 routing by chip, distance and device time remains stable on backup replay and at lap boundaries
+  ---
+  duration_ms: 122.1957
+  type: 'test'
+  ...
+# Subtest: T15 rejects conflicting gates, missing tag courses, overlaps and cross-gate checkpoint keys
+ok 41 - T15 rejects conflicting gates, missing tag courses, overlaps and cross-gate checkpoint keys
+  ---
+  duration_ms: 1.8569
+  type: 'test'
+  ...
+# Subtest: T15 uses backup while main is disconnected and bounds both clocks
+ok 42 - T15 uses backup while main is disconnected and bounds both clocks
+  ---
+  duration_ms: 0.7187
+  type: 'test'
+  ...
+# Subtest: T15 overlapping laps use the previous crossing of each chip, including a delayed second antenna
+ok 43 - T15 overlapping laps use the previous crossing of each chip, including a delayed second antenna
+  ---
+  duration_ms: 4.5128
+  type: 'test'
+  ...
+# Subtest: T14 a 429 defers queued and newly captured reads for the affected endpoint
+ok 44 - T14 a 429 defers queued and newly captured reads for the affected endpoint
+  ---
+  duration_ms: 29.1367
+  type: 'test'
+  ...
+# Subtest: T15 committed example binds two decoder IPs and five checkpoints
+ok 45 - T15 committed example binds two decoder IPs and five checkpoints
+  ---
+  duration_ms: 18.6435
+  type: 'test'
+  ...
+# Subtest: RFID 01 · a backup 10 ms across a UTC boundary stays at the same gate visit (reverse=false)
+ok 46 - RFID 01 · a backup 10 ms across a UTC boundary stays at the same gate visit (reverse=false)
+  ---
+  duration_ms: 7.1083
+  type: 'test'
+  ...
+# Subtest: RFID 01 · a backup 10 ms across a UTC boundary stays at the same gate visit (reverse=true)
+ok 47 - RFID 01 · a backup 10 ms across a UTC boundary stays at the same gate visit (reverse=true)
+  ---
+  duration_ms: 6.506
+  type: 'test'
+  ...
+# Subtest: RFID 03 · restarting with a smaller range cannot hide a pending gap, including during upgrade
+ok 48 - RFID 03 · restarting with a smaller range cannot hide a pending gap, including during upgrade
+  ---
+  duration_ms: 10.0078
+  type: 'test'
+  ...
+# Subtest: RFID 04 · wait for individual ACKs, including response loss, restart and pre-gun evidence
+ok 49 - RFID 04 · wait for individual ACKs, including response loss, restart and pre-gun evidence
+  ---
+  duration_ms: 20.6918
+  type: 'test'
+  ...
+# Subtest: RFID 02 · during TEST the spare can still send archived data with its own clock error
+ok 50 - RFID 02 · during TEST the spare can still send archived data with its own clock error
+  ---
+  duration_ms: 2.2581
+  type: 'test'
+  ...
+# Subtest: RFID 04 · reopen SQLite from disk between an early ACK, start and backup lap
+ok 51 - RFID 04 · reopen SQLite from disk between an early ACK, start and backup lap
+  ---
+  duration_ms: 80.4466
+  type: 'test'
+  ...
+# Subtest: RFID 04 · upgrade old optimistic marks without dropping a receipt or routing the real start as lap 2
+ok 52 - RFID 04 · upgrade old optimistic marks without dropping a receipt or routing the real start as lap 2
+  ---
+  duration_ms: 8.1982
+  type: 'test'
+  ...
+# Subtest: RFID 04 · an ambiguous old duplicate rolls back the index upgrade and leaves proof for review
+ok 53 - RFID 04 · an ambiguous old duplicate rolls back the index upgrade and leaves proof for review
+  ---
+  duration_ms: 8.6978
+  type: 'test'
+  ...
+# Subtest: P0+09 · retain the original plan across chip replacement and a lost ACK
+ok 54 - P0+09 · retain the original plan across chip replacement and a lost ACK
+  ---
+  duration_ms: 10.3326
+  type: 'test'
+  ...
+# Subtest: P0+09 · legacy gate without plan requires evidence, prior rejection false
+ok 55 - P0+09 · legacy gate without plan requires evidence, prior rejection false
+  ---
+  duration_ms: 8.7475
+  type: 'test'
+  ...
+# Subtest: P0+09 · legacy gate without plan requires evidence, prior rejection true
+ok 56 - P0+09 · legacy gate without plan requires evidence, prior rejection true
+  ---
+  duration_ms: 7.0548
+  type: 'test'
+  ...
+# Subtest: P0+09 · a legacy pinned payload after lost response is replayed unchanged, never discarded as an unsent gate
+ok 57 - P0+09 · a legacy pinned payload after lost response is replayed unchanged, never discarded as an unsent gate
+  ---
+  duration_ms: 8.7406
+  type: 'test'
+  ...
+# Subtest: P0+08 · impossible calendar day remains auditable after upgrading an old store
+ok 58 - P0+08 · impossible calendar day remains auditable after upgrading an old store
+  ---
+  duration_ms: 12.7639
+  type: 'test'
+  ...
+# Subtest: P0-05 · chip retry preserves the original payload, waits per chip and never counts a stale ACK
+ok 59 - P0-05 · chip retry preserves the original payload, waits per chip and never counts a stale ACK
+  ---
+  duration_ms: 8.9303
+  type: 'test'
+  ...
+# Subtest: P0-05 · review CLI reopens the matching ledger and records a pending retry without sending
+ok 60 - P0-05 · review CLI reopens the matching ledger and records a pending retry without sending
+  ---
+  duration_ms: 521.6318
+  type: 'test'
+  ...
+# Subtest: P0-05 · rejected clock evidence survives SQLite reopen and cannot be retried as a valid time
+ok 61 - P0-05 · rejected clock evidence survives SQLite reopen and cannot be retried as a valid time
+  ---
+  duration_ms: 33.0777
+  type: 'test'
+  ...
+# Subtest: P0-05 · isolate unkeyed INVALID_READ before allowing a documented correction
+ok 62 - P0-05 · isolate unkeyed INVALID_READ before allowing a documented correction
+  ---
+  duration_ms: 6.2074
+  type: 'test'
+  ...
+# Subtest: P0-06 · restore an audited START once on a relative course without rewriting the ACK
+ok 63 - P0-06 · restore an audited START once on a relative course without rewriting the ACK
+  ---
+  duration_ms: 5.9147
+  type: 'test'
+  ...
+# (node:4232) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: SprintHub ACK is per item and per sink; a gap survives partial replies and terminal failures
+ok 64 - SprintHub ACK is per item and per sink; a gap survives partial replies and terminal failures
+  ---
+  duration_ms: 126.7792
+  type: 'test'
+  ...
+# Subtest: SprintHub scopes deliveries and close inventory by box, race, checkpoint and file interval
+ok 65 - SprintHub scopes deliveries and close inventory by box, race, checkpoint and file interval
+  ---
+  duration_ms: 11.6164
+  type: 'test'
+  ...
+# Subtest: reopening a pre-filter ledger excludes old pending deliveries and preserves existing sequence numbers
+ok 66 - reopening a pre-filter ledger excludes old pending deliveries and preserves existing sequence numbers
+  ---
+  duration_ms: 10.1374
+  type: 'test'
+  ...
+# Subtest: a missing file in a configured race interval prevents close proof
+ok 67 - a missing file in a configured race interval prevents close proof
+  ---
+  duration_ms: 0.489
+  type: 'test'
+  ...
+# (node:5208) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: web scans and independent TCP reads use the same three decoders and durable history
+ok 68 - web scans and independent TCP reads use the same three decoders and durable history
+  ---
+  duration_ms: 308.0565
+  type: 'test'
+  ...
+# Subtest: history pages retain their cursor when a new passing arrives and file numbers roll over
+ok 69 - history pages retain their cursor when a new passing arrives and file numbers roll over
+  ---
+  duration_ms: 135.0168
+  type: 'test'
+  ...
+# Subtest: a busy control port releases all three decoder databases and TCP listeners
+ok 70 - a busy control port releases all three decoder databases and TCP listeners
+  ---
+  duration_ms: 67.8261
+  type: 'test'
+  ...
+1..70
+# tests 71
+# suites 0
+# pass 71
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7627.6125

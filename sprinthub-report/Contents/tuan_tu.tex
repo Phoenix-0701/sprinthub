@@ -1,0 +1,56 @@
+\clearpage
+\subsection{Biểu đồ tuần tự}\label{subsec:sequence}
+Các sơ đồ dưới đây theo thứ tự 22 ca sử dụng. Mỗi sơ đồ mô tả thông điệp giữa tác nhân, hệ thống và các dịch vụ liên quan. Các nhánh thay thế thể hiện điều kiện nghiệp vụ. Khi kiểm tra quyền và phản hồi, áp dụng hợp đồng API v4 \cite{api}.
+\hinhtk{.767}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ1.1.drawio.png}{Tuần tự UC01.1 --- Đăng ký tài khoản và xác minh email}{sq-1.1}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ1.2.drawio.png}{Tuần tự UC01.2 --- Đăng nhập và quản lý tài khoản}{sq-1.2}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ2.drawio.png}{Tuần tự UC02 --- Quản lý giải chạy}{sq-2}
+\clearpage
+\hinhtk{.83}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ3.drawio.png}{Tuần tự UC03 --- Hồ sơ tổ chức và phê duyệt giải}{sq-3}
+{\small Ở API-16, chủ giải tạo bản nháp bằng JSON. Khi đã có dấu và các cự ly đủ điều kiện, có thể nộp minh chứng trực tiếp qua API-21 mà không cần xuất lại biểu mẫu Word.\par}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ4.1.drawio.png}{Tuần tự UC04.1 --- Cấu hình cự ly, tuyến, trạm và thời hạn khiếu nại}{sq-4.1}
+\clearpage
+\hinhtk[90]{.88}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ4.2.drawio.png}{Tuần tự UC04.2 --- Phân quyền chuyên môn và nhân sự giải}{sq-4.2}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ5.drawio.png}{Tuần tự UC05 --- Đăng ký tham gia và thanh toán}{sq-5}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ6.1.drawio.png}{Tuần tự UC06.1 --- Đối soát thanh toán, duyệt đăng ký và cấp BIB}{sq-6.1}
+\clearpage
+\hinhtk{.83}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ6.2.drawio.png}{Tuần tự UC06.2 --- Gán chip RFID và bàn giao race kit}{sq-6.2}
+{\small Việc bàn giao vật phẩm không tạo lượt START. Sau khi gán hoặc thay chip, BTC cần xuất lại danh mục ánh xạ cho Bridge.\par}
+\clearpage
+\hinhtk{.83}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ7.drawio.png}{Tuần tự UC07 --- Điều hành giải và kích hoạt wave}{sq-7}
+{\small Sơ đồ gộp các tác nhân tham gia điều hành. Theo hợp đồng v4, PTCM được xem theo quyền, còn lệnh phát súng API-58 chỉ dành cho chủ giải.\par}
+\clearpage
+\hinhtk[90]{.82}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ8.drawio.png}{Tuần tự UC08 --- Ghi nhận qua START, checkpoint và FINISH}{sq-8}
+{\small ACK xác nhận máy chủ đã xử lý lượt đọc. Một lượt được lưu làm bằng chứng có thể có ACK nhưng chưa trở thành mốc thi đấu.\par}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ9.drawio.png}{Tuần tự UC09 --- Tính thành tích và xếp hạng}{sq-9}
+\clearpage
+\hinhtk{.83}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ10.1.drawio.png}{Tuần tự UC10.1 --- Xác minh, chốt và công bố kết quả}{sq-10.1}
+{\small Chốt ngoại lệ chỉ được bỏ qua thiếu đồng bộ trạm khi có lý do. Nếu còn mốc tranh chấp hoặc danh sách VĐV chưa khớp, phải xác minh lại.\par}
+\clearpage
+\hinhtk{.83}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ10.2.drawio.png}{Tuần tự UC10.2 --- Gửi khiếu nại kết quả}{sq-10.2}
+{\small VĐV có thể khiếu nại từ khi có kết quả tạm. Thời hạn mặc định 48 giờ tính từ lần công bố đầu tiên và không đặt lại khi hiệu chỉnh.\par}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ10.3.drawio.png}{Tuần tự UC10.3 --- Xử lý khiếu nại}{sq-10.3}
+\clearpage
+\hinhtk{.83}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ10.4.drawio.png}{Tuần tự UC10.4 --- Hiệu chỉnh kết quả sau khi chốt}{sq-10.4}
+{\small Quyền của người gửi phải còn hiệu lực ngay cả khi gửi lại cùng khóa. Phiên bản mới giữ mốc công bố đầu của cự ly.\par}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ11.1.drawio.png}{Tuần tự UC11.1 --- Gửi thông báo}{sq-11.1}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ11.2.drawio.png}{Tuần tự UC11.2 --- Xem thông báo}{sq-11.2}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ12.1.drawio.png}{Tuần tự UC12.1 --- Thống kê và xuất báo cáo}{sq-12.1}
+\clearpage
+\hinhtk{.885}{Sequence_Diagram/DACN_261_SequenceDiagram-SQ12.2.drawio.png}{Tuần tự UC12.2 --- Quản lý mẫu và tạo chứng nhận}{sq-12.2}
+\clearpage
+\hinhtk{.83}{Sequence_Diagram/seq_UC12_3.png}{Tuần tự UC12.3 --- Xem và tải chứng nhận}{sq-12.3}
+{\small Theo API-88, chứng nhận còn hiệu lực có thể được giữ lại nếu nội dung in không thay đổi. Kết quả chưa từng được cấp và chứng nhận bị thu hồi có phản hồi khác nhau.\par}
+\clearpage
+\hinhtk{.83}{Sequence_Diagram/seq_UC13.png}{Tuần tự UC13 --- Tra cứu thông tin giải, tiến trình và kết quả công khai}{sq-13}
+{\small Nhánh xếp hạng theo Chip Time minh họa bảng nhóm tuổi. Bảng chung cuộc theo giới tính dùng Gun Time. Trước công bố, tiến trình tạm chỉ hiển thị khi chủ giải bật theo dõi.\par}
+\clearpage

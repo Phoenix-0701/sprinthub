@@ -1,0 +1,44 @@
+@startuml seq_UC12_3
+' Sơ đồ tuần tự UC12.3, mỗi số ứng với đúng một bước trong đặc tả UC12.3
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+
+title UC12.3 - Xem và tải chứng nhận
+
+actor "Runner" as RUN
+participant "Hệ thống" as SYS
+database "Cơ sở dữ liệu\n(Database)" as DB
+
+alt Bước 1 - 6: Xem và tải từ trang kết quả cá nhân
+  RUN -> SYS : 1. Mở trang kết quả cá nhân
+  SYS -> DB : 2. Lấy trạng thái thi đấu của Runner,\ntrạng thái và phiên bản Bảng kết quả cự ly
+  DB --> SYS : Trạng thái thi đấu, trạng thái bảng, phiên bản
+  alt EF2a: Runner không FINISHED hoặc bảng chưa PUBLISHED
+    SYS --> RUN : 2a1. Ẩn chức năng tải chứng nhận
+  else Đủ điều kiện
+    SYS -> DB : 3. Tìm Chứng nhận của phiên bản kết quả hiện tại
+    DB --> SYS : Chứng nhận (nếu có)
+    opt AF3a: Chưa có chứng nhận của phiên bản hiện tại
+      SYS -> DB : 3a1. Lấy Mẫu chứng nhận của giải
+      DB --> SYS : Mẫu (nếu có)
+    end
+    alt EF3b: Chưa có chứng nhận và giải chưa có mẫu
+      SYS --> RUN : 3b1. Hiển thị "Chứng nhận chưa được phát hành"
+    else Đã có chứng nhận hoặc đã có mẫu
+      opt Tiếp AF3a: chưa có chứng nhận, đã có mẫu
+        SYS -> SYS : 3a2. Sinh tệp PDF theo phiên bản kết quả hiện tại
+        SYS -> DB : 3a3. Lưu Chứng nhận
+      end
+      SYS --> RUN : 4. Hiển thị bản xem trước chứng nhận
+      RUN -> SYS : 5. Chọn "Tải về"
+      SYS --> RUN : 6. Tệp PDF chứng nhận
+    end
+  end
+else EF1a: Runner mở một liên kết chứng nhận đã bị vô hiệu
+  RUN -> SYS : 1a1. Mở liên kết chứng nhận cũ
+  SYS -> DB : 1a2. Lấy chứng nhận theo liên kết và bản thay thế
+  DB --> SYS : Chứng nhận đã vô hiệu, bản mới
+  SYS --> RUN : 1a3. Báo đã có bản mới và dẫn tới bản đó
+end
+
+@enduml

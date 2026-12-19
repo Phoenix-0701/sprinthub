@@ -1,0 +1,542 @@
+% ============================================================
+% CHƯƠNG 2: THU THẬP VÀ PHÂN TÍCH YÊU CẦU (Requirement Elicitation)
+% Nguồn: báo cáo phân tích mục 3.4--3.5, 4, 5, 6, 7, 8, 9
+% ============================================================
+\section{Thu thập và phân tích yêu cầu}
+\label{sec:phan-tich-yeu-cau}
+
+\subsection{Khảo sát các hệ thống liên quan}
+\label{subsec:khao-sat}
+
+Nhóm đối chiếu tài liệu công khai và khảo sát trực tiếp một số website theo các tiêu chí: đăng ký/BIB, tác nghiệp tại hiện trường, kết quả, phân quyền và thông tin. Đây là khảo sát dựa trên tài liệu và quan sát giao diện; nhóm chưa thử nghiệm đăng ký hay thanh toán trên các hệ thống này.
+
+\subsubsection{Hệ thống quốc tế}
+
+\begin{table}[H]
+\centering
+\caption{Đối chiếu tài liệu công khai của các hệ thống quốc tế}
+\label{tab:he-thong-quoc-te}
+\small
+\begin{tabular}{L{3.2cm} L{5.6cm} L{5.6cm}}
+\toprule
+\textbf{Hệ thống, nguồn} & \textbf{Chức năng được nguồn mô tả} & \textbf{Bài học cho đề tài} \\
+\midrule
+RunSignup RaceDay Results \cite{ref6} & Tra BIB/tên, nhận dữ liệu kết quả từ nhiều nguồn, hạng nhóm tuổi, split time, thông báo. & Tách dữ liệu ghi nhận, kết quả tính toán và hình thức công bố; cho biết trạng thái kết quả. \\
+RunSignup RaceDay CheckIn \cite{ref7} & Cấu hình nhãn và hạn chế nhân viên thay đổi cấu hình tác nghiệp. & Giao diện và quyền phù hợp công việc tại hiện trường. \\
+RACE RESULT \cite{ref8} & Đăng ký, gán BIB, check-in, điểm ghi nhận, nhóm tuổi, kết quả và công cụ nhập BIB ghi thời gian thủ công. & Liên kết cấu hình với dữ liệu thi đấu; không đồng nhất mọi chức năng với yêu cầu bắt buộc dùng RFID. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Website đăng ký giải chạy trong nước}
+\label{subsec:khao-sat-trong-nuoc}
+
+Ngày 09/11/2026, nhóm khảo sát trực tiếp 13 website đăng ký giải chạy tại Việt Nam với vai trò vận động viên mới, trên máy tính và màn hình 390\,px; không tạo tài khoản, không gửi biểu mẫu, không thanh toán. Phần lớn giải đã đóng đăng ký nên biểu mẫu, thanh toán, QR và các màn hình sau đăng nhập chưa kiểm tra được; các nội dung đó chỉ dựa vào tài liệu của nhà cung cấp. Số liệu quy mô do nền tảng tự công bố nên không dùng để so sánh.
+
+\begin{longtable}{L{3cm} L{5.8cm} L{5.6cm}}
+\caption{Khảo sát website đăng ký giải chạy trong nước (09/11/2026)}\label{tab:khao-sat-trong-nuoc}\\
+\toprule
+\textbf{Website, nguồn} & \textbf{Điểm mạnh quan sát được} & \textbf{Hạn chế} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Website, nguồn} & \textbf{Điểm mạnh quan sát được} & \textbf{Hạn chế} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+5BIB \cite{ref11} & Cổng kết quả công khai; bảng xếp hạng có Gun Time và Chip Time riêng, lọc theo nhóm tuổi; split, chứng nhận, nút khiếu nại. & Giải đã đóng vẫn ghi ``Mở đăng ký''; bảng giá, chính sách là ảnh; lỗi hiển thị ở bảng kết quả; chưa kiểm tra được đăng ký và QR. \\
+RaceTime \cite{ref12} & Cổng kết quả có Chip/Gun Time, hạng nhóm tuổi, split, chứng nhận; đổi cách nhận BIB qua OTP email; công khai phí chuyển nhượng. & Bắt buộc đăng nhập để mua vé; bộ lọc kết quả chỉ có giới tính; có dòng chip time bất thường; tài liệu thanh toán nêu hai cổng khác nhau. \\
+VietRunning \cite{ref13} & Mua vé không cần tài khoản, 4 bước, song ngữ. & Không có tìm kiếm giải; giải đã qua vẫn hiện nút đăng ký; đổi cự ly, chuyển nhượng qua email; không thấy cổng kết quả. \\
+Pace8 \cite{ref14} & Mua vé không cần tài khoản, 3 thao tác đến biểu mẫu; mua nhóm có giá thấp hơn giá lẻ; e-waiver qua OTP. & Không có trang kết quả; nhiều trang chính sách trống hoặc là ảnh; danh sách nhóm công khai hiển thị thông tin liên hệ. \\
+VietRace365, TimVe365 \cite{ref15} & Giải online đồng bộ Strava/Garmin; tìm ảnh bằng khuôn mặt hoặc BIB. & Bắt buộc đăng nhập; tách thành nhiều site; giải thực tế không thấy Gun/Chip Time hay hạng nhóm tuổi. \\
+bibchung.pro \cite{ref16} & Mua vé không cần tài khoản, 2 bước, VietQR, giữ chỗ 15 phút. & Trang tra cứu công khai hiển thị họ tên và trạng thái thanh toán; điều khoản còn đoạn văn mẫu; chuyển nhượng chỉ ghi ``liên hệ hỗ trợ''. \\
+VnExpress Marathon, VPBank, Techcombank \cite{ref17} & Kết quả VPBank có Chip/Gun Time, hạng chung, giới tính, nhóm tuổi; VnExpress có thư viện ảnh tìm theo BIB. & Mỗi giải ghép 2 đến 4 hệ thống rời; điều lệ VPBank ghi Gun Time nhưng trang kết quả ghi Chip Time; chuyển nhượng, hoàn phí bị hạn chế. \\
+\end{longtable}
+
+\subsubsection{Bảng so sánh tính năng}
+
+Bảng~\ref{tab:so-sanh-tinh-nang} tổng hợp lại các quan sát ở Bảng~\ref{tab:khao-sat-trong-nuoc} theo một số tiêu chí chung. Ký hiệu: $\checkmark$: quan sát thấy; ``--'': không quan sát thấy hoặc không có; ``?'': chưa kiểm tra được hoặc nguồn không nêu. Dòng SprintHub thể hiện phạm vi thiết kế.
+
+\begin{table}[H]
+\centering
+\caption{So sánh tính năng giữa các website khảo sát và hệ thống đề xuất}
+\label{tab:so-sanh-tinh-nang}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{L{3.4cm} c c c c c c}
+\toprule
+\textbf{Hệ thống} & \textbf{\shortstack{Đăng ký\\không cần\\tài khoản}} & \textbf{\shortstack{Gun/Chip\\Time\\riêng}} & \textbf{\shortstack{Hạng\\nhóm\\tuổi}} & \textbf{\shortstack{Split\\time}} & \textbf{\shortstack{Chứng\\nhận}} & \textbf{\shortstack{Khiếu\\nại trực\\tuyến}} \\
+\midrule
+5BIB            & ?          & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ \\
+RaceTime        & --         & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & ? \\
+VietRunning     & $\checkmark$ & --         & --           & --           & --           & -- \\
+Pace8           & $\checkmark$ & --         & --           & --           & --           & -- \\
+VietRace365, TimVe365 & --    & --           & --           & ?            & ?            & ? \\
+bibchung.pro    & $\checkmark$ & ?          & ?            & ?            & ?            & ? \\
+VPBank (kết quả) & ?         & $\checkmark$ & $\checkmark$ & ?            & ?            & ? \\
+\midrule
+\textbf{SprintHub} & -- & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Về thanh toán, khảo sát ghi nhận VietQR và giới hạn giữ chỗ tại bibchung.pro. Với RaceTime, nguồn hướng dẫn chưa thống nhất về cổng thanh toán. SprintHub quy định thời hạn giữ suất thông thường là 30 phút và lưu giao dịch riêng với quyết định duyệt. Với thay đổi sau đăng ký, VietRunning hướng dẫn qua email, trong khi SprintHub có API đổi BIB nhưng chưa công bố API tự đổi cự ly. Chưa đủ dữ liệu quan sát để so sánh bản đồ tiến trình của tất cả nền tảng \cite{pt,api}.
+
+\subsubsection{Nhận xét và hướng cải tiến}
+
+Trong phạm vi quan sát, các website mạnh ở khâu bán vé và hiển thị kết quả; 5BIB và RaceTime có chuỗi từ vé đến chứng nhận đầy đủ nhất. Phần yếu nằm ở khâu nối: đổi cự ly, chuyển nhượng, hoàn phí được xử lý thủ công hoặc bị hạn chế; trạng thái đăng ký không tự cập nhật; quy tắc Gun/Chip Time chưa nhất quán giữa điều lệ và bảng kết quả. Khảo sát \emph{không} kết luận thị trường thiếu giải pháp; giá trị của đồ án là phân tích và xây dựng một phương án nhất quán với bối cảnh mô phỏng. Từ đó nhóm rút ra các hướng thiết kế sau (suy luận, chưa được kiểm chứng):
+
+\begin{itemize}[noitemsep]
+  \item Giữ \textbf{một nguồn dữ liệu duy nhất} từ đăng ký, BIB, kết quả đến chứng nhận, thay vì ghép nhiều hệ thống rời (UC05--UC12).
+  \item \textbf{Công bố rõ quy tắc xếp hạng} trên bảng kết quả: Gun Time cho hạng chung cuộc và trao giải, Chip Time cho nhóm tuổi và thành tích cá nhân (UC09--UC10).
+  \item Chỉ hiển thị \textbf{dữ liệu cá nhân tối thiểu} khi tra cứu công khai và tự đóng đăng ký khi hết hạn.
+\end{itemize}
+
+Ứng dụng cài riêng và tìm ảnh nằm ngoài phạm vi, thanh toán trực tuyến được tích hợp ở mức VNPay Sandbox, nên đồ án không so sánh với các nền tảng trên về quy mô hay độ phủ tính năng.
+
+% ------------------------------------------------------------
+\subsection{Các bên liên quan}
+\label{subsec:cac-ben-lien-quan}
+
+\subsubsection{Nguyên tắc phân định}
+
+Tác nhân là vai trò tương tác với hệ thống để đạt mục tiêu; bên liên quan có thể tham gia tổ chức nhưng không trực tiếp dùng phần mềm. Một người có thể kiêm nhiều vai trò được phân công; hệ thống không tạo một loại tài khoản cho mọi chức danh tại sự kiện.
+
+Ban tổ chức (Organizer) cấu hình, duyệt đăng ký, điều hành và xử lý kết quả theo quyền. \emph{Phụ trách chuyên môn} là một tác nhân riêng: Organizer gán qua email (đã có tài khoản thì gán ngay, chưa có thì gửi lời mời đăng ký) và chọn mở các chức năng: xem kết quả tạm thời, xác minh bất thường, xác nhận DNS/DNF/DSQ, xử lý khiếu nại, xem thống kê. Chốt, công bố, hiệu chỉnh sau khi chốt, quản lý mẫu chứng nhận và xuất báo cáo chỉ Organizer được làm. Việc nhập bổ sung mốc thời gian do Organizer hoặc Phụ trách chuyên môn thực hiện, không giao cho nhân viên/tình nguyện viên.
+
+\subsubsection{Tác nhân và quyền tác nghiệp}
+
+\begin{longtable}{L{3cm} L{6.2cm} L{5.2cm}}
+\caption{Vai trò và quyền tác nghiệp}\label{tab:vai-tro}\\
+\toprule
+\textbf{Vai trò} & \textbf{Trách nhiệm chính} & \textbf{Giới hạn quyền} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Vai trò} & \textbf{Trách nhiệm chính} & \textbf{Giới hạn quyền} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Ban tổ chức (Organizer) & Hồ sơ giải, cấu hình, xét duyệt, đối soát, nhân sự, khiếu nại, chốt/công bố. & Trong giải và hành động được giao; lưu lịch sử thay đổi. \\
+Phụ trách chuyên môn & Xác minh bất thường, xác nhận DNS/DNF/DSQ, xử lý khiếu nại, xem thống kê (theo quyền được mở). & Không chốt, không công bố, không hiệu chỉnh sau khi chốt; không có đơn chờ duyệt hoặc đã duyệt trong cùng giải. \\
+Nhân viên phát kit/check-in & Kiểm tra điều kiện phát, ghi bàn giao; check-in riêng nếu được xác nhận; gán chip RFID với BIB khi phát race kit. & Không phát trùng; nhận kit không đồng nghĩa check-in hoặc xuất phát. \\
+Nhân viên checkpoint/đích & Trực trạm, theo dõi đầu đọc hoạt động, ghi tay dự phòng (BIB, thời điểm) khi chip không đọc được, báo sự cố. & Không sửa dữ liệu thi đấu. \\
+Vận động viên (Runner) & Đăng ký, thanh toán, theo dõi hồ sơ, kết quả; khiếu nại và tải chứng nhận. & Không tự sửa dữ liệu thi đấu. \\
+Người xem & Xem giải, tra BIB, bản đồ và kết quả công khai. & Không cần đăng nhập; không truy cập hồ sơ riêng tư. \\
+Quản trị hệ thống (Admin) & Vai trò dự kiến trong UC01.2. & Chưa có API quản trị độc lập. Organizer quản lý nhân sự của giải mình. \\
+Cổng thanh toán/ngân hàng & VNPay Sandbox gửi IPN qua GET hoặc POST. & Organizer đối soát biên lai chuyển khoản thủ công. \\
+Hệ thống đầu đọc RFID & Gửi lượt đọc (mã chip, mã đầu đọc, thời điểm). & Giai đoạn 1 là công cụ giả lập. \\
+Dịch vụ Email & Gửi thông báo. & Lỗi gửi không làm mất nghiệp vụ. \\
+\end{longtable}
+
+\subsubsection{Bên liên quan hỗ trợ}
+
+\begin{itemize}[noitemsep]
+  \item \textbf{Người giám hộ, nhân sự y tế, an ninh, hỗ trợ đường chạy:} là bên liên quan; chưa mặc định có tài khoản riêng.
+  \item \textbf{Cơ quan/người có thẩm quyền cấp phép:} thẩm định hồ sơ và đóng dấu mộc ngoài đời thực, không trực tiếp dùng tài khoản; Organizer tải biểu mẫu từ hệ thống đi xin dấu mộc và nộp lại tệp minh chứng (UC03).
+  \item \textbf{Giảng viên hướng dẫn:} xem xét tính đúng đắn, phạm vi và đầu ra học thuật.
+  \item \textbf{Nhóm phát triển:} chịu trách nhiệm đặc tả, thiết kế, hiện thực và bằng chứng kiểm tra.
+\end{itemize}
+
+\subsubsection{Nguyên tắc phân quyền}
+
+Quyền được xét theo hành động, giải và checkpoint, không chỉ tên vai trò. Xác nhận chuyên môn và công bố là hai hành động riêng; một người có thể làm cả hai khi được giao đủ quyền, nhưng vẫn lưu từng lần thực hiện. Một người không được đồng thời là Phụ trách chuyên môn và VĐV có đơn chờ duyệt hoặc đã duyệt trong cùng giải. Đơn đã hủy hoặc bị từ chối không cản phân công. Thu hồi quyền phải có hiệu lực cả khi người dùng còn mở màn hình cũ.
+
+% ------------------------------------------------------------
+\subsection{Yêu cầu chức năng}
+\label{subsec:yeu-cau-chuc-nang}
+
+Các bảng dưới đây phân nhóm 26 yêu cầu theo tác nhân. Nội dung và tiêu chí kiểm chứng bám theo mục 6 của đặc tả hệ thống v4 \cite{pt}. Quyền thực thi của từng thao tác được đối chiếu với hợp đồng API v4 \cite{api}.
+
+\subsubsection{Tài khoản và phân quyền (mọi người dùng, Admin)}
+
+\begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
+\caption{Tài khoản và phân quyền}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endhead
+FR-01 & Tạo tài khoản, xác minh email; đăng nhập, đăng xuất và khôi phục qua email. & Email chưa xác minh không đăng ký giải; xác minh hết hạn không dùng lại; gửi lại giới hạn 3/\allowbreak{}15 phút và được Mail\allowbreak{}Worker ưu tiên theo hạn gần nhất. Dùng đồng hồ UTC của DB; API-05 trả 401 SESSION\_\allowbreak{}INVALID khi phiên còn dưới 1 giây. \\
+FR-02 & Hồ sơ, điện thoại không OTP, liên hệ khẩn cấp và giám hộ (bổ sung). & Hồ sơ phân hạng cần ngày sinh và giới tính. Với VĐV dưới 18 tuổi, kiểm tra thông tin giám hộ khi đăng ký và xác nhận tại quầy. \\
+FR-03 & Cấp/\allowbreak{}thu hồi quyền theo giải, điểm và nhiệm vụ. & Từ chối thao tác chéo giải/\allowbreak{}điểm; thu hồi có hiệu lực ngay trong phiên đang mở (chặn sửa quyền trên giải đã hủy nhưng vẫn cho thu hồi); API-77 xác thực quyền hiện hành trước khi phát lại Idempotency-Key (404 khi mất phân công, 403 với PTCM thiếu quyền chủ giải). \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Ban tổ chức: thiết lập giải và cấu hình}
+
+\begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
+\caption{Thiết lập giải và cự ly}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endhead
+FR-04 & Quản lý giải, DRAFT, hủy theo điều kiện; sao chép cấu hình. & Bản sao bắt đầu ở DRAFT, tắt theo dõi trực tiếp và chỉ sao chép cấu hình. Chủ giải thay đổi chế độ theo dõi bằng API-18. \\
+FR-05 & Cấu hình cự ly, sức chứa, tuổi tối thiểu, nhóm tuổi, giới tính phân hạng và COT. & Nhóm tuổi không chồng lấn/\allowbreak{}để hở theo giới tính khai báo; nhóm đã có đơn/\allowbreak{}kết quả tham chiếu chỉ được đổi tên hiển thị; khóa thông tin giải và tên/\allowbreak{}độ dài cự ly sau duyệt; API-15 cảnh báo COURSE\_\allowbreak{}NOT\_\allowbreak{}READY, BIB\_\allowbreak{}POOL\_\allowbreak{}SHORTAGE, COT\_\allowbreak{}BEFORE\_\allowbreak{}REQUIRED\_\allowbreak{}CP. \\
+FR-06 & Tải GPX, xem trước, thiết lập điểm theo tuyến và khoảng cách. & Từ chối tệp hỏng/\allowbreak{}rời đoạn; phân biệt đầu/\allowbreak{}cuối cùng tọa độ; lưu đúng thứ tự. \\
+FR-23 & Tự động xuất file Word (.docx) hồ sơ giải có ô chữ ký/\allowbreak{}dấu mộc trống; quản lý giải chờ duyệt (PENDING); nộp minh chứng có dấu mộc và xác nhận cam kết trách nhiệm 100\% theo UC03. & File Word khớp cấu hình giải; chặn chuyển APPROVED nếu thiếu tệp minh chứng hoặc chưa tích ô cam kết 100\%; lưu lịch sử và người xác nhận. \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Vận động viên: đăng ký, thanh toán và BIB}
+
+\begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
+\caption{Đăng ký, thanh toán và BIB}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endhead
+FR-07 & Đăng ký, kiểm tra trùng cự ly, chặn Phụ trách chuyên môn đăng ký làm VĐV cùng giải, Organizer duyệt/\allowbreak{}từ chối, cấp BIB. & Một đơn/\allowbreak{}VĐV/\allowbreak{}cự ly; chặn đồng thời PTCM và VĐV (đơn PENDING/\allowbreak{}APPROVED, đơn CANCELED/\allowbreak{}REJECTED không cản); bảo vệ sức chứa/\allowbreak{}BIB khi tranh chấp; đăng ký nhóm Excel kiểm tra quyền và 12 MiB giải nén thực; phát súng đầu tiên đóng cả đơn thu phí và miễn phí còn chờ duyệt. \\
+FR-08 & Đổi BIB hoặc wave cùng cự ly bằng API-51. Chuyển cự ly/\allowbreak{}hủy đơn theo yêu cầu VĐV là phạm vi đề xuất. & Khóa API-49/\allowbreak{}50/\allowbreak{}51 toàn giải khi IN\_\allowbreak{}PROGRESS/\allowbreak{}COMPLETED/\allowbreak{}CANCELED (409 RACE\_\allowbreak{}OPERATIONS\_\allowbreak{}CLOSED). Kiểm BIB trong dải (không đệm 0, không tăng thiếu BIB toàn giải), chỉ chuyển sang wave muộn hơn cùng cự ly khi cả hai còn chờ (khi chỉ đổi wave vẫn gửi so\allowbreak{}Bib\allowbreak{}Moi bằng BIB hiện hành); ghi lịch sử và lý do. \\
+FR-24 & Thanh toán, chuyển khoản có chứng từ và đối soát. & Kiểm tra số tiền và tiền tệ trước khi phân loại khoản thu. API-47 có 5 nhóm lọc. Tách liên kết biên lai giữ suất và giao dịch tất toán. IPN lặp không ghi thu hay hoàn lần hai. Khi từ chối biên lai có khoản khác chờ hoàn, xử lý theo BR-21. \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Nhân viên phát kit/check-in}
+
+\begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
+\caption{Giám hộ và bàn giao race kit}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endhead
+FR-09 & Kiểm giám hộ tại quầy khi gán chip. Check-in độc lập là nhu cầu hiện trường còn mở. & Hồ sơ dưới 18 tuổi cần đủ thông tin và dấu xác nhận giám hộ. Nhận kit không tạo bằng chứng START. \\
+FR-10 & Tra QR/\allowbreak{}BIB, kiểm tra phí/\allowbreak{}duyệt, gán chip RFID với BIB, phát kit. & API-52–55 dùng chung điều kiện wave chờ, cự ly mở, giải chưa COMPLETED/\allowbreak{}CANCELED, duyệt, thanh toán, giám hộ; API-52 yêu cầu đúng một trong maQR hoặc soBIB; ghi người/\allowbreak{}thời điểm, chống trùng chip/\allowbreak{}phát trùng kit; xuất lại danh mục thẻ có phiên bản cho Bridge sau khi gán/\allowbreak{}thay chip. \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Điều hành thi đấu và ghi nhận (Organizer, nhân viên checkpoint, hệ thống RFID)}
+
+\begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
+\caption{Điều hành wave và ghi nhận tại trạm}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endhead
+FR-11 & Kích hoạt wave khi các trạm bắt buộc sẵn sàng. Ghi và điều chỉnh giờ súng theo quyền. & Một giờ súng cho mỗi wave. Thiếu trạm hoặc vượt ngưỡng đồng hồ thì giữ wave chờ. Dời giờ dự kiến cần lý do và thông báo. Chỉnh giờ súng tính lại kết quả. \\
+FR-12 & Nhận lượt từ trạm riêng, thảm chung và tệp dự phòng. & Kiểm khóa trạm (thu hồi trả 401), mã đầu đọc và trạng thái ngừng dùng (API-57/\allowbreak{}61/\allowbreak{}62 trả 409 READER\_\allowbreak{}RETIRED, riêng API-62 không có items[]); hạn mức 2 lớp tách theo checkpoint/\allowbreak{}tài khoản/\allowbreak{}IP; hai hộp ghi cùng một lần qua thảm không tạo hai mốc hợp lệ. \\
+FR-13 & Gộp dội, đọc bù, đếm vòng và đối soát sau khi khởi động lại. & Lượt lặp/\allowbreak{}evidence\allowbreak{}Only không tăng vòng; đóng băng lap\allowbreak{}Plan theo lượt trên thảm tính vòng tương đối; tách cách ly BATCH và PASSING (INVALID\_\allowbreak{}PASSING); khóa 2 chiều lịch sử thẻ và tách hai đường đối soát CLI (\texttt{-{}-review} lưu sprinthub\_\allowbreak{}review\_\allowbreak{}history; \texttt{-{}-exclude} lưu sprinthub\_\allowbreak{}reviews và cập nhật sprinthub\_\allowbreak{}deliveries; busy\_\allowbreak{}timeout = 3000 ms chờ khóa SQLite). \\
+\bottomrule
+\end{longtable}
+
+Bridge hiện đọc dữ liệu TCP theo giao thức RACE RESULT 2.9 từ decoder mô phỏng. Khi dùng phần cứng thật, cần kiểm tra lại tương thích giao thức, ánh xạ thẻ, độ lệch đồng hồ và khả năng đọc bù.
+
+\subsubsection{Kết quả, xác minh và công bố (Organizer, Phụ trách chuyên môn)}
+
+\begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
+\caption{Thành tích và công bố}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endhead
+FR-14 & Phân loại kết quả, COT, DNS, DNF và wave bị hủy. & Qua đúng hạn COT vẫn đạt. Lùi giờ súng phải rà lại START trước súng. Nếu có nhiều ứng viên, trả 409 START\_\allowbreak{}SELECTION\_\allowbreak{}REQUIRED. Chỉ khi hai START đủ điều kiện cách nhau quá cửa sổ mới phát sinh xung đột nhiều lượt. Lượt dội không xóa cờ AMBIGUOUS\_\allowbreak{}PASSAGE. Mở lại xác minh nếu WAVE\_\allowbreak{}CANCELED mâu thuẫn. \\
+FR-15 & Xem lượt gốc, mẫu đo, phiếu trạm và nhật ký. Sửa hoặc bổ sung mốc có lý do. & Nhân viên trạm cung cấp chứng cứ; người có quyền sửa hoặc bổ sung mốc (gồm thay mốc INVALID ghi audit REPLACE\_\allowbreak{}INVALID\_\allowbreak{}PASSAGE hiển thị trong API-67); giữ lượt đọc gốc, lưu người xử lý, lý do và tính lại hạng. \\
+FR-16 & Gun Time cho xếp hạng chung cuộc, Chip Time cho xếp hạng nhóm tuổi, pace từng đoạn/\allowbreak{}toàn chặng. & Bảng chung cuộc theo Gun Time, bảng nhóm tuổi theo Chip Time; làm tròn lên giây; đồng hạng 1, 2, 2, 4; chỉ VĐV FINISHED có hạng. \\
+FR-17 & Xác minh, chốt, công bố và hiệu chỉnh theo phiên bản. & Kiểm khớp hai chiều danh sách đơn (RESULT\_\allowbreak{}ROSTER\_\allowbreak{}MISMATCH) và dữ liệu wave hủy (CANCELED\_\allowbreak{}WAVE\_\allowbreak{}SNAPSHOT\_\allowbreak{}MISMATCH); mốc mới bất thường đưa bảng VERIFIED về PROVISIONAL; chỉ chủ giải được bỏ qua thiếu đồng bộ trạm có lý do; giữ bản cũ khi hiệu chỉnh. \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Vận động viên và người xem: tra cứu, khiếu nại, chứng nhận}
+
+\begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
+\caption{Tra cứu, khiếu nại và chứng nhận}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endhead
+FR-18 & Xem thông tin công khai, tìm BIB trong giải. & BIB được tra trong đúng giải. Trước công bố, chế độ theo dõi mặc định tắt trả CHUA\_\allowbreak{}MO. Sau công bố ưu tiên bản công khai. \\
+FR-19 & Cung cấp mốc, khoảng cách, tiến trình và pace cho giao diện bản đồ theo giải + BIB. & TAM\_\allowbreak{}THOI chỉ đến mốc liên tục hợp lệ. Dữ liệu công bố gắn với phiên bản. Tiến trình 100\% không tự xác nhận FINISHED. \\
+FR-25 & Một khiếu nại đang xử lý/\allowbreak{}VĐV/\allowbreak{}cự ly. Hạn mặc định 48 giờ tính từ lần công bố đầu tiên. NEED\_\allowbreak{}INFO có hạn bổ sung riêng. & Lọc dữ liệu hiển thị theo vai trò (ẩn chi tiết nội bộ với VĐV); bắt buộc đối chiếu phien\allowbreak{}Ban\allowbreak{}Da\allowbreak{}Doi\allowbreak{}Chieu khi bảng đã đổi phiên bản; tự đóng quá hạn NEED\_\allowbreak{}INFO theo UTC; hạn khiếu nại giữ nguyên sau hiệu chỉnh. \\
+FR-26 & Chứng nhận theo mẫu, tạo/\allowbreak{}tải cá nhân hoặc hàng loạt. & Ghim mẫu theo phiên bản. Khi thiếu mẫu, API-77 chỉ báo cần mẫu nếu còn người cần tạo PDF. API-86 xếp lại được tác vụ CANCELED và DEAD\_\allowbreak{}LETTER đủ điều kiện. API-88 phân biệt chứng nhận bị thu hồi với kết quả DSQ chưa từng được cấp theo BR-23. \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Thông báo, thống kê và báo cáo}
+
+\begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
+\caption{Thông báo và báo cáo}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Tiêu chí kiểm chứng chính} \\
+\midrule
+\endhead
+FR-20 & Thông báo in-app và email cho các sự kiện của giải; Organizer gửi thủ công theo phạm vi. & Email lỗi thử lại, không mất nghiệp vụ; lưu lịch sử gửi. \\
+FR-21 & Thống kê theo cự ly, nhóm tuổi, giới tính và trạng thái. & Nhóm theo (cự ly, giới tính, ID nhóm tuổi); kit\allowbreak{}Pending chỉ tính đơn đủ điều kiện bàn giao có chip gán và wave chờ; started cần START hợp lệ từ giờ súng của wave đã xuất phát, loại DNS và WAVE\_\allowbreak{}CANCELED. \\
+FR-22 & Xuất Excel/\allowbreak{}PDF danh sách và kết quả theo quyền/\allowbreak{}bộ lọc. Chỉ Organizer được xuất; tệp ghi trạng thái và phiên bản kết quả. & Khớp dữ liệu; nêu trạng thái công bố và thời điểm xuất. \\
+\bottomrule
+\end{longtable}
+
+\subsubsection{Ma trận tác nhân -- yêu cầu chức năng}
+
+\begin{table}[H]
+\centering
+\caption{Các FR liên quan đến từng tác nhân}
+\label{tab:ma-tran-fr}
+\small
+\begin{tabular}{L{4cm} L{10.4cm}}
+\toprule
+\textbf{Tác nhân} & \textbf{Yêu cầu chức năng liên quan} \\
+\midrule
+Ban tổ chức (Organizer) & FR-01--FR-06, FR-07, FR-08--FR-10, FR-11, FR-12, FR-14--FR-17, FR-20--FR-26 \\
+Phụ trách chuyên môn & FR-01, FR-11 (xem bảng điều hành), FR-14, FR-15, FR-17 (xác minh), FR-21, FR-25 (xử lý) \\
+Nhân viên phát kit/check-in & FR-01, FR-09, FR-10 \\
+Nhân viên checkpoint/đích & FR-01, FR-12 (ghi tay dự phòng), FR-13 \\
+Vận động viên (Runner) & FR-01, FR-02, FR-07, FR-18, FR-19, FR-24--FR-26 \\
+Người xem & FR-18, FR-19 \\
+Quản trị hệ thống & FR-01 theo UC01.2. Quyền FR-03 thuộc Organizer trong API-33 đến API-37. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Đối chiếu UC07 với API-56 đến API-60 cho thấy PTCM có thể xem bảng điều hành nếu được cấp quyền. Chỉ Organizer của giải được phát súng, sửa giờ súng và đóng cự ly. Nhân viên trạm lập phiếu dự phòng qua API-63. Việc ghi nhận tự động dùng danh tính trạm, tách biệt với phiên của nhân viên \cite{api}.
+
+\subsubsection{Dữ liệu hồ sơ đăng ký}
+
+Hồ sơ tài khoản được cập nhật qua API-10. Khi tạo đơn, API-38 lấy ngày sinh và giới tính từ hồ sơ, kiểm tra thông tin bổ sung và lưu các giá trị phân hạng tại thời điểm đăng ký. Nếu hồ sơ có giới tính OTHER, VĐV phải chọn nhóm thi đấu qua trường \texttt{nhomThiDau}.
+
+\begin{longtable}{L{4.2cm} L{3.8cm} L{6.4cm}}
+\caption{Thông tin đăng ký và mục đích sử dụng}\label{tab:ho-so-dang-ky}\\
+\toprule
+\textbf{Thông tin} & \textbf{Mức yêu cầu} & \textbf{Sử dụng} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Thông tin} & \textbf{Mức yêu cầu} & \textbf{Sử dụng} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Họ tên, ngày sinh & Bắt buộc & Đối chiếu, tính tuổi và nhóm tuổi; ngày sinh hợp lệ, không ở tương lai. \\
+Giới tính phân hạng, quốc tịch & Giới tính bắt buộc, quốc tịch tùy chọn & Phân hạng và mô tả hồ sơ; không suy giới tính từ họ tên. \\
+Email & Bắt buộc, đã xác minh & Tài khoản, thông báo; không công khai. \\
+Điện thoại VĐV & Bắt buộc, không OTP & Liên hệ; kiểm tra định dạng, không coi là đã xác thực danh tính. \\
+Họ tên, quan hệ, điện thoại liên hệ khẩn cấp & Tùy chọn trong hồ sơ & Liên hệ khi cần; chỉ nhân sự có nhiệm vụ được xem. \\
+Cự ly và đồng ý điều lệ & Bắt buộc & Gắn đăng ký với cự ly, phiên bản điều lệ và thời điểm xác nhận. \\
+Đơn vị/câu lạc bộ & Tùy chọn & Mô tả hoặc thống kê, không tự tạo quyền quản lý. \\
+Kích cỡ áo & Bắt buộc ở API-38 & Chuẩn bị và đối chiếu bàn giao. \\
+Giám hộ và kiểm tra phiếu ký & Khi người tham gia dưới 18 tuổi & Họ tên, quan hệ, điện thoại; kiểm tra tại bước gán chip. \\
+\end{longtable}
+
+\subsubsection{Quy tắc nghiệp vụ chính}
+
+Các quy tắc BR-01 đến BR-23 được tóm lược từ mục 7 của đặc tả hệ thống v4 \cite{pt}. Các trường hợp cần đối chiếu nhiều trạng thái được trình bày ở Mục~\ref{subsec:trangthai}.
+
+\begin{longtable}{L{1.5cm} L{3.4cm} L{9.5cm}}
+\caption{Tóm tắt quy tắc nghiệp vụ}\label{tab:quy-tac-nghiep-vu}\\
+\toprule
+\textbf{Mã} & \textbf{Nội dung} & \textbf{Quy tắc} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Nội dung} & \textbf{Quy tắc} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+BR-01 & Đăng ký và BIB & Mỗi VĐV có một đơn trên mỗi cự ly. BIB duy nhất trong giải. Đơn PENDING hoặc APPROVED cản phân công PTCM cùng giải. Chỉ VĐV hoặc đại diện nộp gần nhất được nhận lại suất hết hạn. Gửi lại cùng khóa và nội dung trả kết quả đã lưu. \\
+BR-02 & Giới hạn xác minh & Email xác minh chỉ chứng minh quyền kiểm soát email, không bảo đảm một người một tài khoản; trùng họ tên/ngày sinh là dấu hiệu đối chiếu, không tự chặn. \\
+BR-03 & Tuổi & Tính tuổi tròn vào ngày thi đấu theo UTC+7. Nhóm tuổi đã được tham chiếu chỉ được đổi tên. Chặn dời ngày thi đấu nếu làm lệch tuổi đã lưu. \\
+BR-04 & Dưới 18 tuổi & Khai tên, quan hệ, số điện thoại giám hộ và kiểm tra tại quầy. Thay giám hộ khi nhận lại suất làm mất hiệu lực xác nhận trước. \\
+BR-05 & Thay đổi & Chỉ chủ giải duyệt, từ chối và đổi BIB hoặc wave trước phát súng đầu tiên. BIB phải thuộc dải cự ly, không tự đệm số 0 hay làm tăng thiếu hụt toàn giải. Lưu lý do và lịch sử. Chuyển chủ hoặc đổi cự ly theo yêu cầu chưa có API. \\
+BR-06 & Bàn giao & Kiểm tra đăng ký, thanh toán, cự ly, đã nhận chưa; gán chip với BIB (chống trùng chip); ghi RACE\_KIT\_COLLECTED; không suy ra check-in hoặc xuất phát. \\
+BR-07 & Thời gian & Gun Time tính từ giờ súng của wave. Chip Time tính từ START cá nhân. Thiếu START hợp lệ thì chỉ ước tính để xác minh, chặn FINISHED, trả null cho thành tích chính thức và hiển thị dấu gạch ngang trong PDF. \\
+BR-08 & COT & Hạn trạm bằng giờ súng của wave cộng COT. API dùng phút, CSDL lưu giây. So mốc gốc trước làm tròn. Đúng hạn đạt, trễ 1 ms đã vượt. \\
+BR-09 & Chuỗi điểm & Thiếu CP bắt buộc, sai thứ tự, mốc tranh chấp hoặc thiếu căn cứ phải xác minh. Vượt COT khi đang chạy tạo cảnh báo. Chỉ đề xuất DNF sau khi đóng cự ly và đủ bằng chứng. \\
+BR-10 & Nguồn thời gian & Lưu giờ gốc và giờ nhận. Bridge đo sai lệch qua TCP, máy chủ dùng bốn mốc HTTP để quy đồng thời gian. Mốc kỹ thuật theo UTC. Lưu mẫu đo và độ bất định theo trạm, đầu đọc và hộp tham chiếu. \\
+BR-11 & Độ chính xác & Làm tròn lên giây trước khi xếp hạng. Theo BR-11 bản 4, pace hiển thị cắt phần lẻ giây. Chương 5 đối chiếu với phép làm tròn trong mã hiện hành. \\
+BR-12 & Trạng thái thi đấu & Sau khi đóng, chỉ đề xuất DNS nếu wave có giờ súng và VĐV không có lượt đọc nào. Wave bị hủy trước súng, không có dấu tham gia thì ghi WAVE\_\allowbreak{}CANCELED, không lưu thời gian hay hạng. Nếu dữ liệu mâu thuẫn, mở lại xác minh. \\
+BR-13 & Hoàn thành hợp lệ & Chỉ FINISHED được xếp hạng. Phải có giờ súng, START cá nhân, FINISH và chuỗi CP bắt buộc hợp lệ, đạt COT. Xung đột thảm chung hoặc nghi lệch giờ chặn xác nhận hoàn thành ở API-68 và API-77. \\
+BR-14 & Phân hạng và pace & Hai bảng: chung cuộc (cự ly + giới tính) theo Gun Time; nhóm tuổi (cự ly + giới tính + nhóm tuổi) theo Chip Time; đồng hạng 1, 2, 2, 4; các wave cùng cự ly xếp chung bảng; pace = thời gian/quãng đường (phút/km). \\
+BR-15 & Thẩm quyền & PTCM được cấp quyền có thể xử lý bất thường, xác nhận DNS, DNF, DSQ hoặc wave hủy, sửa mốc và xử lý khiếu nại. Nhân viên trạm chỉ cung cấp bằng chứng. Chỉ chủ giải chốt, công bố và hiệu chỉnh sau chốt. \\
+BR-16 & Công bố và khiếu nại & Bảng đi từ PROVISIONAL qua VERIFIED, FINAL đến PUBLISHED. Bằng chứng mới làm thay đổi kết quả buộc xác minh lại trước khi chốt. Sau chốt, tạo phiên bản mới, giữ bản cũ và thời điểm công bố đầu tiên. Luôn kiểm tra lại quyền khi phát lại API-77. \\
+BR-17 & Tuyến & Mỗi cự ly có GPX và danh sách trạm theo khoảng cách cộng dồn. START ở km 0, FINISH ở cuối cự ly. Hai trạm vẫn khác nhau khi cùng tọa độ. \\
+BR-18 & Tiến trình & Tiến trình bằng quãng đường tới mốc hợp lệ liên tục cuối cùng chia chiều dài cự ly, nhân 100\%. Cho phép bỏ CP tùy chọn. Thiếu CP bắt buộc, tranh chấp hoặc đảo thứ tự thì dừng tại mốc trước và bật cờ chờ xác minh. Pace cần START và khoảng cách dương. \\
+BR-19 & Công khai và riêng tư & Theo dõi tạm mặc định tắt. Tra cứu theo giải và BIB chỉ trả thông tin cho phép. Bảng theo cự ly chỉ trả phiên bản công bố. Bảo vệ email, điện thoại, giám hộ, chip, lượt thô và ghi chú nội bộ. \\
+BR-20 & Lưu vết và thống kê & Lưu người, thời điểm, lý do và thay đổi. Nhóm theo cự ly, giới tính, mã nhóm tuổi. Tỷ lệ hoàn thành bằng số FINISHED chia số đã xuất phát hợp lệ, loại DNS và wave hủy. Không tính khi mẫu số bằng 0. \\
+BR-21 & Thanh toán và duyệt & Tách thu tiền, giữ suất và duyệt. Kiểm tra tiền và tiền tệ trước khi phân loại. Phát súng đầu tiên khóa API-49 đến API-51 và giải phóng đơn đã tất toán hoặc miễn phí đủ chứng cứ còn chờ duyệt. Chỉ lập yêu cầu hoàn khi còn tiền phải hoàn. \\
+BR-22 & Lượt đọc và đối soát & Tách lượt gốc duy nhất và mốc theo chip, trạm. Giữ lịch sử đầu đọc đã ngừng, loại khỏi điều hành và đối soát. Lượt muộn có thể thay đổi bảng tạm. Sau chốt hoặc công bố phải qua API-77. \\
+BR-23 & Chứng nhận & Ghim mẫu theo phiên bản. BTC tạo lô ở FINAL hoặc PUBLISHED. VĐV tải sau công bố. Giữ chứng nhận còn hiệu lực nếu nội dung in không đổi. Phân biệt bản đã thu hồi với kết quả chưa từng được cấp. \\
+\end{longtable}
+
+% ------------------------------------------------------------
+\subsection{Yêu cầu phi chức năng}
+\label{subsec:yeu-cau-phi-chuc-nang}
+
+Các tiêu chí theo mục 8.1 của đặc tả v4 \cite{pt} hướng dẫn đánh giá chất lượng. Kết quả đã ghi nhận và giới hạn kiểm chứng được trình bày ở Chương 5. Các bất biến về dữ liệu và quyền có thể kiểm tra đúng/sai ngay; các ngưỡng hiệu năng và sai số cần được xác định cùng thiết bị, mạng và mật độ vận động viên. Với tổng khoảng 100 người đăng ký, chưa thể suy ra số yêu cầu mỗi giây hoặc số phiên đồng thời.
+
+\subsubsection{Tính khả dụng (UI/UX, responsive, khả năng tiếp cận)}
+
+\begin{longtable}{L{1.7cm} L{6.2cm} L{6.5cm}}
+\caption{Khả dụng và tương thích}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Bằng chứng cần có} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Bằng chứng cần có} \\
+\midrule
+\endhead
+NFR-06 & Tương thích và khả năng tiếp cận. & Thử trình duyệt mục tiêu; bàn phím, nhãn trường, lỗi rõ, phóng to chữ; không chỉ phân biệt bằng màu. \\
+\bottomrule
+\end{longtable}
+
+Thiết bị kiểm tra đề xuất: Chrome/Edge trên máy tính, Chrome trên Android và Safari trên iPhone; ghi phiên bản cụ thể trong biên bản. Tại quầy nhận kit, khi camera không khả dụng vẫn nhập được BIB; khi bản đồ không tải được vẫn đọc được nhật ký và kết quả dạng chữ. Giao diện máy tính ưu tiên cho ban tổ chức, giao diện điện thoại ưu tiên cho nhân viên hiện trường.
+
+\subsubsection{Bảo mật và riêng tư}
+
+\begin{longtable}{L{1.7cm} L{6.2cm} L{6.5cm}}
+\caption{Bảo vệ thông tin}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Bằng chứng cần có} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Bằng chứng cần có} \\
+\midrule
+\endhead
+NFR-02 & Kiểm soát quyền ở nơi thực thi nghiệp vụ. & Từ chối chéo giải/\allowbreak{}điểm/\allowbreak{}tài khoản, sau thu hồi quyền; không chỉ ẩn nút. \\
+NFR-03 & Bảo vệ dữ liệu riêng tư và truy vết. & Kiểm tra giao diện, dữ liệu trả về, Excel; truy lại bản gốc và mọi sửa kết quả. \\
+\bottomrule
+\end{longtable}
+
+Khi đăng ký, máy chủ giới hạn mật khẩu từ 12 đến 128 ký tự và dùng scrypt với salt ngẫu nhiên. Các luồng xác minh email, đặt lại mật khẩu và làm mới phiên dùng mã riêng. Khi kiểm thử phải kiểm tra việc dùng lại mã cũ, thu hồi phiên và truy cập chéo giải. Cần xác nhận HTTPS tại môi trường triển khai và loại token, khóa trạm, số điện thoại khỏi ảnh minh chứng \cite{src}.
+
+\subsubsection{Hiệu năng và chất lượng thời gian đo}
+
+\begin{longtable}{L{1.7cm} L{6.2cm} L{6.5cm}}
+\caption{Hiệu năng và độ chính xác}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Bằng chứng cần có} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Bằng chứng cần có} \\
+\midrule
+\endhead
+NFR-05 & Ghi nhận ổn định tại hiện trường. & Đo tỷ lệ sót lượt đọc khi nhiều VĐV qua cùng lúc; thử quy trình ghi tay dự phòng. Thao tác quét QR chỉ còn ở quầy nhận kit. \\
+NFR-07 & Hiệu năng và độ mới thông tin. & Ghi môi trường, số nhân viên/\allowbreak{}người xem, P95 phản hồi, lỗi và thời gian cập nhật trang. \\
+NFR-08 & Đánh giá chất lượng thời gian đo. & Thử tại các ngưỡng 500 và 2.000 ms, cả trước và sau xuất phát. So với đồng hồ độc lập, video hoặc ghi tay. Ghi tác động lên hạng và COT. \\
+\bottomrule
+\end{longtable}
+
+Đề xuất chạy hai lượt 50 và 100 VĐV với cùng chuỗi START, CP1, FINISH. Ghi riêng thời gian từ lúc đọc đến lúc máy chủ xác nhận và từ lúc xác nhận đến lúc tra cứu được. Báo cáo trung vị, P95, số lượt mất và số mốc trùng sau khi gửi bù. Ngưỡng cho phép xuất phát ở Chương 3 kiểm soát sai số đồng hồ, không thay thế số đo độ trễ này.
+
+\subsubsection{Toàn vẹn dữ liệu, tin cậy và khả năng khôi phục}
+
+\begin{longtable}{L{1.7cm} L{6.2cm} L{6.5cm}}
+\caption{Toàn vẹn và khôi phục}\\
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Bằng chứng cần có} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Bằng chứng cần có} \\
+\midrule
+\endhead
+NFR-01 & Toàn vẹn khi đăng ký, thanh toán, quét/\allowbreak{}đồng bộ lặp. & Không vượt sức chứa/\allowbreak{}trùng BIB hoặc nhân giao dịch; đúng giới hạn đăng ký đã chốt. \\
+NFR-04 & Khôi phục sau mất mạng hoặc khởi động lại Bridge. & Ngắt riêng TCP và HTTP, thử mất ACK, mở lại SQLite và đổi phạm vi tệp. Đối chiếu số lượt, số vòng, hàng chờ và mốc chính thức ở từng nguồn. \\
+NFR-09 & Khôi phục và bảo trì. & Hướng dẫn chạy kiểm tra; thử khôi phục dữ liệu có BIB, ghi nhận và lịch sử; đối chiếu quan hệ. \\
+\bottomrule
+\end{longtable}
+
+Ưu tiên duy trì ghi nhận từ lúc mở trạm đến khi đối soát xong sau đóng cự ly. Khi thử khôi phục, đối chiếu tập mã lượt đọc, thứ tự tệp và phiên bản kết quả trước và sau sự cố. Ghi thời gian phục hồi, lượng dữ liệu mất và thời gian giữ bằng chứng để BTC xác lập chỉ tiêu vận hành.
+
+\subsubsection{Tình huống kiểm chứng trọng tâm}
+
+\begin{longtable}{L{1.4cm} L{5.7cm} L{7.7cm}}
+\caption{Kịch bản và kết quả mong đợi theo đặc tả hệ thống v4}\label{tab:kich-ban-kiem-chung}\\
+\toprule
+\textbf{Mã} & \textbf{Tình huống} & \textbf{Kết quả mong đợi} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mã} & \textbf{Tình huống} & \textbf{Kết quả mong đợi} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+KT-01 & Đăng ký cùng cự ly; tranh suất cuối; gửi lặp cùng yêu cầu đăng ký. & Một đơn/\allowbreak{}VĐV/\allowbreak{}cự ly, giữ 30 phút với đơn có phí. Khóa đồng thời nhất quán theo thứ tự bảng liên quan (users bằng FOR NO KEY UPDATE $\rightarrow$ races $\rightarrow$ race\_\allowbreak{}distances) trên PostgreSQL chống vượt sức chứa/\allowbreak{}trùng BIB/\allowbreak{}BR-01; giao dịch bọc retry\allowbreak{}Transaction thử tối đa 3 lần thực thi (2 lần thử lại). Gửi lại cùng khóa và nội dung trả kết quả đã lưu. \\
+KT-02 & Tuổi/\allowbreak{}giám hộ; nhận kit chưa check-in. & Thiếu khai báo giám hộ thì chưa đủ điều kiện đăng ký. Chưa kiểm tra tại quầy thì chưa đủ điều kiện gán chip. \\
+KT-03 & Đổi BIB hoặc wave của đơn đã duyệt. & BIB duy nhất trong giải. Ghi số cũ/\allowbreak{}mới, lý do và người thao tác. \\
+KT-04 & Gửi lại lượt đã ghi rồi gửi lượt mới bị lọc dội sau khi đối soát. & Lượt lặp giữ xác nhận. Lượt mới được lưu và yêu cầu trạm Bridge đối soát lại. Chỉ một mốc được chọn cho cặp chip và trạm. \\
+KT-05 & Thiếu Start, thiếu CP hoặc Finish, còn trạm chưa gửi xong. & Chỉ có FINISH thì cần xác minh. Wave có súng, không có bất kỳ lượt đọc nào sau khi đóng mới đề xuất DNS. Chốt bất chấp chỉ áp dụng với trạm chưa đồng bộ. \\
+KT-06 & Đúng COT và vượt COT; DNS, bỏ cuộc, DSQ. & Đúng hạn đạt. Trễ 1 ms có cờ, đề xuất DNF chỉ sau đóng và đủ căn cứ. Mất lượt do wave hủy tách khỏi DNS. \\
+KT-07 & Hai wave cùng cự ly; đồng hạng; sửa sau công bố. & Hai wave xếp chung bảng: chung cuộc theo Gun Time, nhóm tuổi theo Chip Time; đồng hạng 1, 2, 2, 4; sửa sau công bố tạo phiên bản mới, bảng vẫn PUBLISHED, giữ phiên bản cũ. \\
+KT-08 & Checkpoint không chia đều; đầu/\allowbreak{}cuối cùng tọa độ; đủ tuyến nhưng quá COT. & Dừng ở mốc liên tục cuối, bật chờ xác minh khi thiếu CP bắt buộc. Tra tạm cần chủ giải bật. Sau công bố trả phiên bản chính thức. \\
+KT-09 & Sai quyền, lỗi email/\allowbreak{}bản đồ, Excel/\allowbreak{}PDF. & Không lộ dữ liệu; nghiệp vụ giữ nguyên; tệp khớp bộ lọc/\allowbreak{}quyền. \\
+KT-10 & Giả lập 50 rồi 100 VĐV qua trạm dày đặc. & Đo độ trễ xử lý lượt đọc và tỷ lệ gộp đúng. \\
+KT-11 & Mất kết nối, khởi động lại, đọc bù và gửi lại các lượt chưa có ACK. & Không nhân bản lượt. Giữ nguyên giờ gốc. Lượt lỗi được giữ để kiểm tra, đối chiếu riêng hàng chờ tại Bridge với dữ liệu máy chủ. \\
+KT-12 & Gửi lại IPN. Gửi IPN mới sai số tiền hoặc tiền tệ cho giao dịch chưa thu và giao dịch đã SUCCESS. Từ chối biên lai khi có khoản khác chờ hoàn sau khóa đăng ký, trước phát súng. & IPN lặp không ghi tiền lần hai. Sai số tiền hoặc tiền tệ trả 04, không tạo hoàn mới. Giao dịch chưa thu chuyển AMOUNT\_\allowbreak{}MISMATCH\_\allowbreak{}HOLD, giao dịch SUCCESS giữ nguyên. Nếu cự ly chưa đóng, đơn ở nhánh từ chối biên lai chuyển PAID\_\allowbreak{}WAITLIST\_\allowbreak{}OR\_\allowbreak{}REFUND /\allowbreak{} PENDING /\allowbreak{} WAITLIST. \\
+KT-13 & Xuất file Word hồ sơ giải (PENDING); nộp minh chứng ngay hoặc nộp bổ sung; thử bấm xác nhận khi chưa tích ô cam kết 100\%; khiếu nại; chứng nhận, khiếu nại quá hạn, NEED\_\allowbreak{}INFO quá hạn, chứng nhận bị vô hiệu sau hiệu chỉnh. & Đúng quyền/\allowbreak{}chuyển trạng thái; giữ lịch sử; chứng nhận gắn kết quả hợp lệ. \\
+KT-14 & Sai khóa, sai trạm hoặc sai mã đầu đọc đã gán. & Từ chối đúng phạm vi. Lô sai đầu đọc không được ghi. Chủ giải có thể nhập tệp dự phòng kèm lý do. \\
+KT-15 & Trước giờ súng, thiếu ăng-ten hoặc ánh xạ. Thử sai số đầu đọc 500 ms và 501 ms. & Chỉ cho xuất phát khi đủ khả năng ghi. Cận 500 ms đạt nếu các điều kiện khác đạt. 501 ms chặn dù chỉ ở mức cảnh báo. \\
+KT-16 & Đúng đầu đọc START, sớm 500 ms hoặc 501 ms. Gửi thêm mốc hợp lệ sau súng. & Giữ cả hai lượt sớm làm bằng chứng. Chỉ trường hợp 500 ms có thể tạo mốc tạm. Chọn lại mốc hợp lệ khi chưa duyệt thủ công. \\
+KT-17 & Đã xác minh bảng nhưng trạm còn thiếu ACK hoặc báo sai mốc đóng. & Chốt thường bị chặn cho đến khi đủ bằng chứng. Vượt điều kiện đồng bộ phải đúng chủ giải và có lý do. \\
+KT-18 & Hai cự ly dùng chung thảm. Mất hộp chính, sau đó khôi phục và đọc bù. & Hộp dự phòng tiếp tục ghi. Mỗi lần qua theo lộ trình có checkpoint riêng. Đối soát mọi nguồn và từng mốc đóng trước khi chốt. \\
+KT-19 & Hai hộp trên cùng thảm ghi một chip trước và sau ranh giới UTC 5 ms. Đảo thứ tự nhận. & Giữ hai lượt gốc và một mốc chờ xác minh. Không tạo thành tích 10 ms hoặc xếp hạng. Chặn duyệt và chốt. \\
+KT-20 & Sau súng, đồng hồ FINISH chậm 1.400 ms. Thử cảnh báo đến muộn và đọc bù sau hồi phục. & Giữ thời gian gốc. Mốc bị ảnh hưởng cần xác minh và VĐV mất hạng. Nếu đã duyệt, bảng trở về PROVISIONAL. Sự cố đã hết trước súng không ảnh hưởng wave. \\
+KT-21 & CP1 còn một lượt chưa ánh xạ ở tệp 8. Đổi tệp đầu sang 9 và mở lại cùng kho. & Bridge từ chối cấu hình mới. Vẫn còn một lượt chờ. Trạm chưa đồng bộ, chốt thông thường bị chặn. \\
+KT-22 & Quét khởi động trước súng 30 giây, rồi qua START sau súng 120 ms. Khoảng tối thiểu giữa hai vòng là 25 giây. & Lượt sớm chỉ làm bằng chứng. START ở +120 ms, kể cả khi mất ACK và mở lại kho. Nếu đóng khi chưa có FINISH, hệ thống đề xuất DNF. \\
+KT-23 & (a) Khôi phục START S1 của VĐV A sau khi lùi giờ súng. Đồng bộ S0 sớm hơn mốc khôi phục 14 giây và S2 sau S0 100 ms. Cửa sổ 10 giây. Gọi API-65, đóng cự ly, xác nhận đồng bộ rồi gọi API-66, 69 và 70. (b) Thử riêng với chênh lệch 10.000 và 10.001 ms. (c) Khi cự ly còn mở, dời súng qua mốc cũ, nhận START mới, lùi lại và chọn giữ START mới qua ma\allowbreak{}Luot\allowbreak{}Doc\allowbreak{}Start\allowbreak{}Da\allowbreak{}Chon rồi gửi lượt dội. & (a) API-62 báo MULTIPLE\_\allowbreak{}PASSAGES rồi DEBOUNCED. A vắng trong bang\allowbreak{}Gioi\allowbreak{}Tinh và bang\allowbreak{}Nhom\allowbreak{}Tuoi của API-65. API-66 trả tt\allowbreak{}Thi\allowbreak{}Dau = NEEDS\_\allowbreak{}VERIFICATION và cờ AMBIGUOUS\_\allowbreak{}PASSAGE trong timing\allowbreak{}Evidence.flags. Kiểm tra gender\allowbreak{}Rank và age\allowbreak{}Group\allowbreak{}Rank đều null trong CSDL. API-69 và 70 lần lượt trả 409 UNRESOLVED\_\allowbreak{}ANOMALIES\_\allowbreak{}REMAIN và 409 RESULT\_\allowbreak{}BOARD\_\allowbreak{}NOT\_\allowbreak{}VERIFIED. (b) Đúng 10.000 ms vẫn gộp. Chênh 10.001 ms cần xác minh. (c) Ghi KEEP\_\allowbreak{}SELECTED. Lượt dội không thay mốc đã chọn. \\
+KT-24 & Phát súng đầu tiên khi còn đơn thu phí và đơn miễn phí ở PAID + PENDING; thử API-49/\allowbreak{}50/\allowbreak{}51 sau phát súng; đảo hai thứ tự IPN trễ và từ chối biên lai giữ suất; kiểm tra 5 nhóm API-47 và ly\allowbreak{}Do\allowbreak{}Hoan. & API-49/\allowbreak{}50/\allowbreak{}51 trả 409 RACE\_\allowbreak{}OPERATIONS\_\allowbreak{}CLOSED. Đơn đã tất toán tự chuyển REJECTED/\allowbreak{}RELEASED vào REFUND\_\allowbreak{}PENDING; đơn miễn phí chuyển REJECTED/\allowbreak{}RELEASED có thông báo, không tạo hoàn. Khi IPN trễ đến trước, đơn tạm giữ PAYMENT\_\allowbreak{}PENDING /\allowbreak{} PENDING /\allowbreak{} CONFIRMED cùng manual\allowbreak{}Hold\allowbreak{}Transaction\allowbreak{}Id cho tới khi BTC từ chối biên lai mới hội tụ về PAID\_\allowbreak{}WAITLIST\_\allowbreak{}OR\_\allowbreak{}REFUND /\allowbreak{} REJECTED /\allowbreak{} RELEASED (cùng kết quả cuối và đúng 1 khoản chờ hoàn với thứ tự đảo ngược). \\
+KT-25 & (a) PostgreSQL 17.12 đa kết nối, gồm BR-01, sức chứa, BIB, hiệu chỉnh, giờ súng, cấu hình cự ly và heartbeat. Chốt và công bố ở UTC và Asia/\allowbreak{}Ho\_\allowbreak{}Chi\_\allowbreak{}Minh. (b) PGlite và kiểm tra cấu hình riêng sau 23 migration. (c) E2E phát lại API-77 và tự đóng NEED\_\allowbreak{}INFO. Thử thêm quyền PTCM. & (a) Bảo toàn BR-01, sức chứa và BIB. Không có deadlock trong các ca đã dựng. Mốc chốt và công bố khớp UTC. (b) Kiểm tra thanh toán, BIB, chốt, công bố và idempotency ở hai múi giờ. Kiểm tra riêng 8 mặc định UTC và 4 hàm đặt Time\allowbreak{}Zone=UTC. (c) Chủ cũ mất phân công nhận 404, PTCM nhận 403. NEED\_\allowbreak{}INFO chỉ tự đóng sau hạn UTC. \\
+KT-26 & Gửi lô sai khung rồi lượt có ngày 2026-02-31. Thay chip trên thảm tính vòng tương đối, nạp ánh xạ v2 và thử đổi chủ. Giữ khóa SQLite quá 3 giây khi gọi \texttt{-{}-pending}, \texttt{-{}-show}, \texttt{-{}-mapping-status}, \texttt{-{}-exclude} và \texttt{-{}-review}. & bridge\_\allowbreak{}quarantine lưu riêng BATCH và PASSING. \texttt{-{}-exclude} ghi sprinthub\_\allowbreak{}reviews, cập nhật sprinthub\_\allowbreak{}deliveries và giữ dấu vết INVALID\_\allowbreak{}PASSING. Lượt cũ giữ lap\allowbreak{}Plan hoặc được đối soát qua \texttt{-{}-review} kèm \texttt{-{}-evidence} trong sprinthub\_\allowbreak{}review\_\allowbreak{}history. Chặn đổi mã và chủ thẻ. Khi hết thời gian chờ khóa, cả 5 lệnh thoát với mã 1. \texttt{-{}-review} báo “database is locked”, 4 lệnh còn lại báo SQLite vẫn bận sau 3 giây. \\
+\end{longtable}
+
+\paragraph{Ví dụ đối chiếu.} Một wave của cự ly 10\,km có Gun Start 06:00:00; CP1 tại km 2 (COT 30 phút), CP2 tại km 5 (COT 60 phút), CP3 tại km 8 (COT 90 phút), đích (COT 120 phút). VĐV A qua thảm Start lúc 06:00:20, qua các CP lúc 06:20, 06:50, 07:20 và về đích 07:50:00: chuỗi đủ và trong hạn; Gun Time $= 01{:}50{:}00$, Chip Time $= 01{:}49{:}40$; tiến trình 50\% khi qua CP2 và 80\% khi qua CP3. VĐV B qua CP1 đúng 06:30:00 vẫn đạt; 06:30:00,001 đã vượt hạn. Nếu chip của B không được đọc tại CP1 nhưng ghi tay hoặc video cho thấy B qua trước hạn, Organizer hoặc Phụ trách chuyên môn nhập bổ sung mốc kèm lý do.
+
+% ------------------------------------------------------------
+\subsection{Ràng buộc, giả định và các điểm cần xác nhận}
+\label{subsec:rang-buoc}
+
+\paragraph{Ràng buộc.} Đề bài của học phần, nhóm ba thành viên, nền tảng web, mô hình một ban tổ chức, quy mô mô phỏng 50--100 VĐV/giải và các giới hạn về phạm vi. Các lựa chọn kỹ thuật trình bày ở Chương 4. Môi trường triển khai chính thức chưa được xác nhận.
+
+\paragraph{Giả định.} Ban tổ chức chuẩn bị được tuyến GPX, bố trí nhân viên và kết nối tại điểm, có hướng dẫn tác nghiệp và cách ghi dự phòng. Phần mềm không tự bảo đảm nhân viên ghi đủ dữ liệu hoặc tuyến phù hợp chỉ vì tệp hợp lệ. Dữ liệu thử ưu tiên mô phỏng, chưa có đối tác hoặc thử nghiệm thực tế.
+
+\paragraph{Rủi ro chính.}
+\begin{itemize}[noitemsep]
+  \item \textbf{Thiết bị thật:} chương trình giả lập hỗ trợ kiểm tra giao thức, chưa đo được tác động của vị trí ăng-ten và mật độ VĐV.
+  \item \textbf{Sót lượt đọc, đồng hồ đầu đọc lệch, trạm mất kết nối:} đặt thảm/ăng-ten đúng vị trí, ghi tay dự phòng, đồng bộ đồng hồ với máy chủ, lưu tạm và gửi lại có chống trùng.
+  \item \textbf{Sai hồ sơ hoặc nhiều tài khoản một người; GPX sai tuyến; lộ dữ liệu hoặc vượt quyền; mở rộng phạm vi} (thanh toán, hồ sơ, offline, chứng nhận): xem các biện pháp giảm thiểu ở Mục~\ref{subsec:yeu-cau-phi-chuc-nang}.
+\end{itemize}
+
+\paragraph{Đối chiếu các điểm mở với hợp đồng v4 \cite{api}.}
+\begin{itemize}
+\item \textbf{P-01.} Organizer có thể duyệt trước rồi gán wave qua API-51. Khả năng ghi ngoài hiện trường còn cần thử với phần cứng.
+\item \textbf{P-02.} API-38 chốt giá, giữ suất có phí 30 phút. Trả tiền và duyệt là hai quyết định. Phát súng đầu tiên khóa duyệt, từ chối và đổi BIB hoặc wave toàn giải. Việc chuyển tiền hoàn, bù phí hủy wave và chênh lệch phí còn phụ thuộc chính sách BTC. Chưa có luồng tự chuyển chủ đơn.
+\item \textbf{P-03.} API-52 đến API-55 tách tra cứu, gán hoặc thay chip và bàn giao. Lịch mở quầy và thủ tục check-in riêng do BTC xác định.
+\item \textbf{P-04.} Organizer có thể xuất Word rồi nộp minh chứng hoặc nộp trực tiếp từ bản nháp. Hệ thống kiểm tra cấu hình, tệp và cam kết. Cơ quan cấp phép xử lý bên ngoài.
+\item \textbf{P-05.} Đã có xác minh email, phân công nhân sự và dữ liệu tiến trình. Thư có thể gửi qua Brevo hoặc hộp thư cục bộ. Cần kiểm chứng chi phí, tải, phần cứng, thời hạn lưu và phương án khôi phục.
+\end{itemize}

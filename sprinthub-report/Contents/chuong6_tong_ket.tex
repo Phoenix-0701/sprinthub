@@ -1,0 +1,94 @@
+\section{Tổng kết và hướng phát triển}
+\label{sec:tong-ket}
+
+\subsection{Đánh giá kết quả}
+\label{subsec:danh-gia}
+
+\subsubsection{Các hạng mục đã hoàn thành}
+
+Qua giai đoạn tìm hiểu và phân tích, nhóm đã hoàn thành:
+
+\begin{itemize}[noitemsep]
+  \item Phân tích bối cảnh, vấn đề, mục tiêu và phát biểu bài toán; xác định phạm vi giai đoạn 1 theo 22 ca sử dụng trong 13 nhóm UC01--UC13.
+  \item Khảo sát các hệ thống tương tự (quốc tế và 13 website đăng ký giải chạy trong nước), rút ra hướng cải tiến.
+  \item Xác định các bên liên quan, tác nhân và nguyên tắc phân quyền.
+  \item Phân tích quy trình nghiệp vụ từ thiết lập giải đến chứng nhận.
+  \item Đặc tả 26 yêu cầu chức năng (FR-01--FR-26), 23 quy tắc nghiệp vụ (BR-01--BR-23), 9 yêu cầu phi chức năng (NFR-01--NFR-09) và 26 kịch bản kiểm chứng (KT-01--KT-26), có truy vết đến UC và đến yêu cầu của đề bài.
+  \item Nhận diện ràng buộc, rủi ro và các điểm cần thống nhất (P-01--P-05).
+\end{itemize}
+
+Truy vết giữa yêu cầu của đề bài và nội dung phân tích:
+
+\begin{table}[H]
+\centering
+\caption{Truy vết yêu cầu đề bài}
+\label{tab:truy-vet-de-bai}
+\small
+\begin{tabular}{L{4.2cm} L{5.4cm} L{4.6cm}}
+\toprule
+\textbf{Yêu cầu của đề bài} & \textbf{Nội dung đáp ứng trong phân tích} & \textbf{Căn cứ kiểm chứng} \\
+\midrule
+Giải, cự ly, nhóm tuổi, lịch & FR-04--FR-06; BR-03, BR-07--BR-09 & Cấu hình và kiểm tra tuổi/nhóm/COT. \\
+VĐV, đăng ký, BIB & FR-01--FR-02, FR-07--FR-10 & KT-01--KT-03, KT-12, KT-24, KT-25. \\
+Checkpoint, thành tích, kết quả & FR-11--FR-17; BR-07--BR-16, BR-22 & KT-04--KT-07, KT-10, KT-11, KT-14--KT-26. \\
+Tiến trình công khai & FR-18--FR-19; BR-17--BR-19 & KT-08. \\
+Phân quyền, thông báo, thống kê & FR-03, FR-20--FR-22 & KT-09, NFR-02--NFR-04. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsubsection{Đánh giá mức hoàn thành}
+Máy chủ có mã cho cả tám phân hệ của hợp đồng v4. Mục~\ref{subsec:kiemthu-v4} tổng hợp kết quả 422/422 ca do nhóm báo cáo \cite{pt}. Danh sách KT dưới đây mô tả 26 tình huống nghiệp vụ, không tương ứng một đối một với số ca tự động. Phần RFID đã có bộ mô phỏng chạy độc lập và các phép thử cho mất mạng, khởi động lại và gửi lặp. Phần giao diện nghiệp vụ vẫn cần triển khai. Mức hoàn thành được đánh giá theo từng loại bằng chứng để tránh gộp kết quả kiểm thử mô-đun với nghiệm thu một luồng đầy đủ.
+
+\begin{longtable}{L{2cm}L{4.3cm}L{8.3cm}}
+\caption{Truy vết 26 kịch bản và các điểm cần đối chiếu khi kiểm thử lại}\\
+\toprule Mã & Căn cứ & Điểm đối chiếu khi kiểm thử lại\\\midrule\endfirsthead
+\toprule Mã & Căn cứ & Điểm đối chiếu khi kiểm thử lại\\\midrule\endhead
+\bottomrule\endfoot
+KT-01 & RegistrationService, AT-26 & Lặp lại tranh suất cuối trên PostgreSQL, đối chiếu số đơn và số suất.\\
+KT-02 & RaceKitService & Dùng tài khoản giả có giám hộ, đối chiếu thời điểm gán và giao.\\
+KT-03 & API-51 & Khi chỉ đổi wave, giữ BIB, lưu lý do và kiểm điều kiện wave mới muộn hơn.\\
+KT-04 & TAP 10, 64 và AT-17 & Kiểm tra số dòng gốc và mốc đã chọn trong PostgreSQL.\\
+KT-05 & AT-02, 15, 16 & Đóng cự ly khi thiếu START, đối chiếu cờ sau đồng bộ muộn.\\
+KT-06 & AT-07, 09 & So sánh mốc đúng hạn và trễ 1 ms, kiểm tra quyền xác nhận trạng thái.\\
+KT-07 & AT-01a, 01b, 05 & So hai bảng hạng, phiên bản sau sửa và hiệu lực chứng nhận.\\
+KT-08 & API-90, AT-08 & Kiểm tra tiến trình ở hai giải trùng BIB, đối chiếu dữ liệu với bản đồ khi có UI.\\
+KT-09 & API-78--83 & Đối chiếu quyền xem và xuất, kiểm tra khi thư lỗi và khi bản đồ không tải được.\\
+KT-10 & Kế hoạch 50 và 100 VĐV & Chưa có số đo P95, tỷ lệ bỏ sót và sai số đồng hồ trên tải mục tiêu.\\
+KT-11 & TAP 5, 8, 64, 68 & Đo đồng hồ thật và đối chiếu hàng chờ, ACK, thời gian gốc cùng số vòng sau khi kết nối lại.\\
+KT-12 & AT-04, 10, 11, 25 & Chạy phản hồi VNPay Sandbox lặp, muộn và khoản thu dư. Kiểm tra yêu cầu hoàn.\\
+KT-13 & API-20--21, AT-03, 05 & So tệp hồ sơ, lịch sử duyệt, hạn khiếu nại và kết quả sau hiệu chỉnh.\\
+KT-14 & API-57, 61--64, AT-12 & Phân biệt khóa bị thu hồi, sai mã đầu đọc và đầu đọc đã ngừng. Kiểm tra quyền nhập tệp dự phòng.\\
+KT-15 & AT-13, AT-14 & Đo lại ranh giới sai số 500 và 501 ms khi đủ hoặc thiếu điều kiện sẵn sàng.\\
+KT-16 & AT-15 & Phân biệt lượt trước súng chỉ làm bằng chứng với START hợp lệ đến sau.\\
+KT-17 & AT-16, API-70 & Kiểm lại số xác nhận và mốc đóng khi xuất hiện thêm lượt sau đối soát.\\
+KT-18 & AT-18 & Ngắt hộp chính rồi khôi phục. Đối chiếu từng nguồn trên thảm dùng chung.\\
+KT-19 & AT-20 & Đảo thứ tự nhận hai lượt cách ranh giới UTC 5 ms mỗi phía. Không tạo hạng từ mốc tranh chấp.\\
+KT-20 & AT-21 & Thử lệch giờ FINISH sau súng, kiểm tra thu hồi hạng và xác minh lại.\\
+KT-21 & AT-22 & Không cho đổi phạm vi tệp làm mất lượt đang chờ ánh xạ.\\
+KT-22 & AT-23 & Thử quét khởi động, mất ACK và mở lại kho. Kiểm tra START và số vòng.\\
+KT-23 & AT-24 & Thử ngưỡng 10.000 và 10.001 ms, giữ quyết định thủ công và cờ xung đột sau lượt dội.\\
+KT-24 & AT-25 & Đảo thứ tự IPN và từ chối biên lai. Đơn có phí chỉ tạo một khoản hoàn khi cần. Đơn miễn phí không tạo hoàn.\\
+KT-25 & AT-26 & Lặp lại thử đồng thời, múi giờ và phát lại yêu cầu hiệu chỉnh khi đổi quyền.\\
+KT-26 & AT-27 & Phân loại lỗi lô và lỗi lượt, giữ lịch sử thẻ và kiểm tra năm lệnh khi SQLite bị khóa.\\
+\end{longtable}
+Các mã AT thuộc ma trận chấp nhận trong đặc tả API \cite{api}. Dòng TAP dẫn đến phép thử đã thực thi \cite{test}. Việc dẫn mã AT chỉ xác định kịch bản cần kiểm tra.
+
+Ưu tiên chạy lại KT-19 đến KT-22 bằng đầu đọc thật để đo sai lệch đồng hồ, tỷ lệ mất lượt và khả năng đọc bù khi nhiều VĐV qua thảm. Các hạng mục chưa được xác nhận gồm thanh toán và gửi thư thật, triển khai Supabase, tải ngoài hiện trường và giao diện nghiệp vụ hoàn chỉnh. Cần thống nhất quy tắc hiển thị pace ở BR-11 trước khi so sánh kết quả giữa màn hình và tệp xuất.
+
+\subsection{Kế hoạch phát triển đề xuất}\label{subsec:ke-hoach}
+Mốc tuần tính từ đầu giai đoạn tiếp theo và chưa phải lịch cam kết của nhóm.
+\begin{table}[H]\centering\small
+\caption{Kế hoạch tám tuần theo đầu ra có thể kiểm tra}
+\begin{tabularx}{\linewidth}{L{1.7cm}XX}\toprule
+Tuần & Hạng mục & Điều kiện đánh giá\\\midrule
+1--2 & Tích hợp phiên, hồ sơ và tra cứu giải trên Next.js. Chuẩn bị bộ dữ liệu giả. & Người dùng đăng nhập, đổi giải và chỉ đọc được thông tin đúng phạm vi.\\
+3--4 & Hoàn thiện cấu hình, đăng ký, thanh toán thử, duyệt và phát kit. & Truy từ đơn đến BIB và chip, có bằng chứng cho trường hợp trùng, hết suất và thanh toán muộn.\\
+5--6 & Nối ba thảm với máy chủ, xây dựng giao diện điều hành và xử lý cờ. & Tái hiện mất mạng, xác nhận từng lượt sau khôi phục, kiểm tra bảng chưa đủ điều kiện chốt.\\
+7 & Hoàn tất tra cứu, khiếu nại, hiệu chỉnh và chứng nhận. & Đối chiếu bản trước và sau sửa, giữ đúng hạn khiếu nại.\\
+8 & Chạy kiểm thử tích hợp, tải và khôi phục. Tổng hợp ảnh cùng nhật ký. & Công bố môi trường, số liệu đo và lỗi còn mở. Thử thiết bị thật khi có điều kiện.\\
+\bottomrule\end{tabularx}\end{table}
+
+\subsection{Kết luận}
+Giá trị của thiết kế nằm ở khả năng giải thích một kết quả từ hồ sơ ban đầu đến phiên bản đã công bố. Một lượt đọc có thể được bảo toàn làm chứng cứ mà vẫn chưa đủ điều kiện tính hạng. Việc tiếp theo cần ưu tiên là chạy trọn một giải mô phỏng, bao gồm cả trường hợp mất kết nối và khiếu nại sau công bố, để kiểm tra tính nhất quán giữa các phân hệ.

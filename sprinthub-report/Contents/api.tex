@@ -1,0 +1,120 @@
+\section{Đối chiếu hợp đồng HTTP}\label{app:api}
+Các đường dẫn dưới đây có tiền tố \texttt{/api/v1/}. Mã UC giữ theo hợp đồng v4 \cite{api}. API-39 là phần mở rộng đăng ký nhóm. API-43 nhận cả GET và POST nên có hai dòng. Có đủ 91 cặp phương thức và đường dẫn trong controller. Năm đường dẫn GET khác phục vụ trang gốc, ba phép kiểm tra sức khỏe và tải minh chứng khiếu nại. Phép đối chiếu tĩnh chỉ xác nhận phương thức và đường dẫn, chưa kiểm tra phản hồi, phân quyền hoặc giao dịch.
+\subsection{Các thay đổi trong mô tả nghiệp vụ}
+Đối chiếu từng dòng trong danh mục của hai bản hợp đồng cho thấy 24 mã có thay đổi nội dung. API-43 xuất hiện ở hai dòng, tương ứng GET và POST. Bảng này tóm tắt các điểm ảnh hưởng đến xử lý hoặc kiểm thử theo bản 4 \cite{api}. Các mã ở cột trái đều mang tiền tố API-.
+
+\begin{table}[H]\centering\small
+\caption{Đối chiếu mô tả thao tác HTTP giữa bản 3 và bản 4}
+\begin{tabularx}{\linewidth}{@{}L{2.4cm}X@{}}\toprule
+Mã API & Điểm cần kiểm tra khi tích hợp\\\midrule
+16, 20, 21 & Tạo giải bằng JSON. Nếu đã có dấu, có thể bỏ bước xuất Word. Bước nộp nhận đúng một tệp tối đa 15 MiB.\\
+43, 47, 48 & Đối chiếu số tiền, tiền tệ trước phân loại. Tách năm nhóm giao dịch, số dư chờ hoàn và số tiền cổng thông báo. Phân biệt hạn cấp suất với giờ xuất phát.\\
+49--51, 58 & Phát súng đầu khóa duyệt, từ chối và đổi BIB hoặc wave trên toàn giải. Khi chỉ đổi wave, vẫn phải gửi BIB hiện hành.\\
+52--55 & Tra đúng một mã QR hoặc BIB trong giải. Phục vụ wave còn chờ dù giải đang chạy. Chỉ cho bàn giao khi đã gán chip.\\
+59, 61, 62 & Giữ quyết định chọn START khi lùi giờ súng. Phân biệt gửi lại, lượt dội và nhiều lần qua. Đối soát lại nếu có lượt gốc mới sau đóng.\\
+65, 66, 68 & Đọc hạng ở API-65 và cờ ở API-66. Kiểm tra quyền quyết định và cách thay mốc không hợp lệ ở API-68.\\
+70 & Phân biệt lỗi bảng chưa xác minh, cự ly chưa đóng, dữ liệu bất nhất và thiếu đối soát theo thứ tự kiểm tra.\\
+76, 77 & Khi nhiều lượt START cùng thỏa sau sửa giờ súng, đối chiếu danh sách ứng viên. Kiểm tra quyền hiện hành trước phản hồi phát lại và chỉ báo thiếu mẫu nếu cần sinh PDF.\\
+88 & Phân biệt chứng nhận còn hiệu lực, bị thu hồi, chưa từng cấp, thiếu mẫu hoặc đang xử lý.\\\bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Danh mục phương thức và đường dẫn}
+\begingroup\footnotesize\renewcommand{\arraystretch}{1.08}
+\begin{longtable}{L{1.5cm}L{2.05cm}L{1.6cm}L{9.2cm}}
+\caption{Danh mục thao tác theo hợp đồng v4}\\
+\toprule \textbf{Mã} & \textbf{Ca sử dụng} & \textbf{HTTP} & \textbf{Đường dẫn}\\\midrule\endfirsthead
+\toprule \textbf{Mã} & \textbf{Ca sử dụng} & \textbf{HTTP} & \textbf{Đường dẫn}\\\midrule\endhead
+\bottomrule\endfoot
+API-01 & UC01.1 & POST & \texttt{auth/\allowbreak{}register}\\
+API-02 & UC01.1 & POST & \texttt{auth/\allowbreak{}verify-email}\\
+API-03 & UC01.1 & POST & \texttt{auth/\allowbreak{}resend-verification}\\
+API-04 & UC01.2 & POST & \texttt{auth/\allowbreak{}login}\\
+API-05 & UC01.2 & POST & \texttt{auth/\allowbreak{}refresh}\\
+API-06 & UC01.2 & POST & \texttt{auth/\allowbreak{}logout}\\
+API-07 & UC01.2 & POST & \texttt{auth/\allowbreak{}forgot-password}\\
+API-08 & UC01.2 & POST & \texttt{auth/\allowbreak{}reset-password}\\
+API-09 & UC01.2 & GET & \texttt{users/\allowbreak{}me/\allowbreak{}profile}\\
+API-10 & UC01.2 & PUT & \texttt{users/\allowbreak{}me/\allowbreak{}profile}\\
+API-11 & UC04.2 & POST & \texttt{auth/\allowbreak{}accept-invitation}\\
+API-12 & UC05/13 & GET & \texttt{public/\allowbreak{}races}\\
+API-13 & UC05/13 & GET & \texttt{public/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}}\\
+API-14 & UC02 & GET & \texttt{organizer/\allowbreak{}races}\\
+API-15 & UC02/04 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}}\\
+API-16 & UC02 & POST & \texttt{organizer/\allowbreak{}races}\\
+API-17 & UC02 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}clone}\\
+API-18 & UC02 & PUT & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}}\\
+API-19 & UC02 & PATCH & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}cancel}\\
+API-20 & UC03 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}dossier/\allowbreak{}pending-word}\\
+API-21 & UC03 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}dossier/\allowbreak{}submit-proof}\\
+API-22 & UC04.1 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}distances}\\
+API-23 & UC04.1 & PUT & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}}\\
+API-24 & UC04.1 & DELETE & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}}\\
+API-25 & UC04.1 & PUT & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}age-groups}\\
+API-26 & UC04.1 & DELETE & \texttt{organizer/\allowbreak{}age-groups/\allowbreak{}\{ma\allowbreak{}Nhom\allowbreak{}Tuoi\}}\\
+API-27 & UC04.1 & PUT & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}route-checkpoints}\\
+API-28 & UC04.1 & PUT & \texttt{organizer/\allowbreak{}checkpoints/\allowbreak{}\{ma\allowbreak{}Tram\}}\\
+API-29 & UC04.1 & DELETE & \texttt{organizer/\allowbreak{}checkpoints/\allowbreak{}\{ma\allowbreak{}Tram\}}\\
+API-30 & UC04.1 & POST & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}waves}\\
+API-31 & UC04.1 & PUT & \texttt{organizer/\allowbreak{}waves/\allowbreak{}\{ma\allowbreak{}Wave\}}\\
+API-32 & UC04.1 & DELETE & \texttt{organizer/\allowbreak{}waves/\allowbreak{}\{ma\allowbreak{}Wave\}}\\
+API-33 & UC04.2 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}personnel}\\
+API-34 & UC04.2 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}personnel/\allowbreak{}ptcm}\\
+API-35 & UC04.2 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}personnel/\allowbreak{}staff}\\
+API-36 & UC04.2 & PUT & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}personnel/\allowbreak{}\{ma\allowbreak{}Nhan\allowbreak{}Su\}}\\
+API-37 & UC04.2 & DELETE & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}personnel/\allowbreak{}\{ma\allowbreak{}Nhan\allowbreak{}Su\}}\\
+API-38 & UC05 & POST & \texttt{registrations}\\
+API-39 & Mở rộng & POST & \texttt{registrations/\allowbreak{}group-excel}\\
+API-40 & UC05/06 & GET & \texttt{runner/\allowbreak{}registrations}\\
+API-41 & UC05/06 & GET & \texttt{runner/\allowbreak{}registrations/\allowbreak{}\{ma\allowbreak{}Dang\allowbreak{}Ky\}}\\
+API-42 & UC05 & POST & \texttt{payments/\allowbreak{}online/\allowbreak{}create}\\
+API-43 & UC05 & GET & \texttt{payments/\allowbreak{}online/\allowbreak{}webhook}\\
+API-43 & UC05 & POST & \texttt{payments/\allowbreak{}online/\allowbreak{}webhook}\\
+API-44 & UC05 & POST & \texttt{payments/\allowbreak{}manual-transfer}\\
+API-45 & UC06.1 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}registrations}\\
+API-46 & UC06.1 & GET & \texttt{organizer/\allowbreak{}registrations/\allowbreak{}\{ma\allowbreak{}Dang\allowbreak{}Ky\}}\\
+API-47 & UC06.1 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}payments/\allowbreak{}pending-reconciliation}\\
+API-48 & UC06.1 & PATCH & \texttt{organizer/\allowbreak{}payments/\allowbreak{}\{ma\allowbreak{}Giao\allowbreak{}Dich\}/\allowbreak{}reconcile}\\
+API-49 & UC06.1 & POST & \texttt{organizer/\allowbreak{}registrations/\allowbreak{}\{ma\allowbreak{}Dang\allowbreak{}Ky\}/\allowbreak{}approve}\\
+API-50 & UC06.1 & POST & \texttt{organizer/\allowbreak{}registrations/\allowbreak{}\{ma\allowbreak{}Dang\allowbreak{}Ky\}/\allowbreak{}reject}\\
+API-51 & UC06.1 & PUT & \texttt{organizer/\allowbreak{}registrations/\allowbreak{}\{ma\allowbreak{}Dang\allowbreak{}Ky\}/\allowbreak{}change-bib}\\
+API-52 & UC06.2 & GET & \texttt{staff/\allowbreak{}race-kit/\allowbreak{}lookup}\\
+API-53 & UC06.2 & POST & \texttt{staff/\allowbreak{}race-kit/\allowbreak{}bind-chip}\\
+API-54 & UC06.2 & PUT & \texttt{staff/\allowbreak{}race-kit/\allowbreak{}replace-chip}\\
+API-55 & UC06.2 & POST & \texttt{staff/\allowbreak{}race-kit/\allowbreak{}confirm-handover}\\
+API-56 & UC07/08 & GET & \texttt{operator/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}dashboard}\\
+API-57 & UC07/08 & POST & \texttt{rfid/\allowbreak{}stations/\allowbreak{}\{ma\allowbreak{}Tram\}/\allowbreak{}heartbeat}\\
+API-58 & UC07 & POST & \texttt{operator/\allowbreak{}waves/\allowbreak{}\{ma\allowbreak{}Wave\}/\allowbreak{}gun-start}\\
+API-59 & UC07 & PUT & \texttt{operator/\allowbreak{}waves/\allowbreak{}\{ma\allowbreak{}Wave\}/\allowbreak{}adjust-gun-start}\\
+API-60 & UC07/09 & POST & \texttt{operator/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}close}\\
+API-61 & UC08 & POST & \texttt{rfid/\allowbreak{}reads}\\
+API-62 & UC08 & POST & \texttt{rfid/\allowbreak{}reads/\allowbreak{}batch-sync}\\
+API-63 & UC08 & POST & \texttt{rfid/\allowbreak{}station-backup-note}\\
+API-64 & UC08 & POST & \texttt{operator/\allowbreak{}rfid/\allowbreak{}import-backup-file}\\
+API-65 & UC09 & POST & \texttt{operator/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}recalculate}\\
+API-66 & UC10.1 & GET & \texttt{operator/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}anomalies}\\
+API-67 & UC10.1 & GET & \texttt{operator/\allowbreak{}registrations/\allowbreak{}\{ma\allowbreak{}Dang\allowbreak{}Ky\}/\allowbreak{}read-logs}\\
+API-68 & UC10.1 & PUT & \texttt{operator/\allowbreak{}results/\allowbreak{}\{ma\allowbreak{}KQ\_\allowbreak{}VDV\}/\allowbreak{}resolve-anomaly}\\
+API-69 & UC10.1 & POST & \texttt{operator/\allowbreak{}result-boards/\allowbreak{}\{ma\allowbreak{}Phien\allowbreak{}Ban\}/\allowbreak{}verify}\\
+API-70 & UC10.1 & POST & \texttt{organizer/\allowbreak{}result-boards/\allowbreak{}\{ma\allowbreak{}Phien\allowbreak{}Ban\}/\allowbreak{}finalize}\\
+API-71 & UC10.1 & POST & \texttt{organizer/\allowbreak{}result-boards/\allowbreak{}\{ma\allowbreak{}Phien\allowbreak{}Ban\}/\allowbreak{}publish}\\
+API-72 & UC10.2 & POST & \texttt{runner/\allowbreak{}disputes}\\
+API-73 & UC10.2 & POST & \texttt{runner/\allowbreak{}disputes/\allowbreak{}\{ma\allowbreak{}Khieu\allowbreak{}Nai\}/\allowbreak{}supplement}\\
+API-74 & UC10.2/3 & GET & \texttt{disputes}\\
+API-75 & UC10.2/3 & GET & \texttt{disputes/\allowbreak{}\{ma\allowbreak{}Khieu\allowbreak{}Nai\}}\\
+API-76 & UC10.3 & POST & \texttt{operator/\allowbreak{}disputes/\allowbreak{}\{ma\allowbreak{}Khieu\allowbreak{}Nai\}/\allowbreak{}resolve}\\
+API-77 & UC10.4 & POST & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}corrections}\\
+API-78 & UC11.1 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}notifications}\\
+API-79 & UC11.2 & GET & \texttt{users/\allowbreak{}me/\allowbreak{}notifications}\\
+API-80 & UC11.2 & PATCH & \texttt{users/\allowbreak{}me/\allowbreak{}notifications/\allowbreak{}\{ma\allowbreak{}Thong\allowbreak{}Bao\}/\allowbreak{}read}\\
+API-81 & UC11.2 & PATCH & \texttt{users/\allowbreak{}me/\allowbreak{}notifications/\allowbreak{}read-all}\\
+API-82 & UC12.1 & GET & \texttt{operator/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}statistics}\\
+API-83 & UC12.1 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}reports/\allowbreak{}export}\\
+API-84 & UC12.2 & PUT & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}certificate-template}\\
+API-85 & UC12.2 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}certificate-template/\allowbreak{}preview}\\
+API-86 & UC12.2 & POST & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}certificates/\allowbreak{}generate-batch}\\
+API-87 & UC12.2 & GET & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}certificates/\allowbreak{}batch-status}\\
+API-88 & UC12.3 & GET & \texttt{runner/\allowbreak{}results/\allowbreak{}\{ma\allowbreak{}KQ\_\allowbreak{}VDV\}/\allowbreak{}certificate}\\
+API-89 & UC10/13 & GET & \texttt{public/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}result-versions}\\
+API-90 & UC13 & GET & \texttt{public/\allowbreak{}\{scope\}/\allowbreak{}\{id\}/\allowbreak{}leaderboard}\\
+\end{longtable}
+\endgroup

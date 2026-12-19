@@ -1,0 +1,103 @@
+\section{Hiện thực hệ thống}\label{sec:hien-thuc-he-thong}
+\subsection{Phạm vi đã hiện thực}
+Tại mốc 18/12/2026, mã nguồn gồm ba phần. Máy chủ cung cấp các thao tác nghiệp vụ. Thư mục RFID có trình mô phỏng, dịch vụ TCP, Bridge và giao diện điều khiển. Trong client, \texttt{app/page.tsx} vẫn là trang mẫu Next.js. Vì vậy các bản phác thảo dưới đây thể hiện yêu cầu giao diện. Ảnh trình mô phỏng và nhật ký kiểm thử là bằng chứng thực thi riêng của mô-đun RFID \cite{src,test}.
+
+\subsection{Luồng chuyển trang dự kiến}\label{subsec:wireframe}
+\sodo{Luồng màn hình theo vai trò sau khi chọn giải}{
+\foreach \y/\a/\b/\c in {0/Người xem/Tìm giải và BIB/Tiến trình và hạng,1/Runner/Đăng ký và trả phí/Đơn và kết quả,2/Organizer/Cấu hình và duyệt/Điều hành và chốt,3/PTCM/Bất thường/Xử lý và xác minh,4/Quầy kit/Tra cứu QR hoặc BIB/Gán chip và giao kit,5/Nhân viên trạm/Chọn trạm/Ghi phiếu dự phòng}{
+\node[box] (a\y) at (0,-1.38*\y) {\a};
+\node[box,text width=4cm] (b\y) at (5,-1.38*\y) {\b};
+\node[box,text width=4.3cm] (c\y) at (10.6,-1.38*\y) {\c};
+\draw[link] (a\y)--(b\y);\draw[link] (b\y)--(c\y);}}
+Khách có thể tra cứu công khai trước khi đăng nhập. Các luồng còn lại cần phiên hợp lệ. Sau khi chọn giải, giao diện phải tải lại phạm vi quyền. Vai trò Admin trong UC01.2 chưa có hợp đồng chức năng riêng nên chưa có luồng quản trị độc lập.
+\begin{longtable}{L{3.4cm} L{8.4cm} L{2.6cm}}
+\caption{Phạm vi màn hình theo vai trò}\\\toprule
+\textbf{Vai trò / giao diện} & \textbf{Màn hình dự kiến} & \textbf{FR liên quan} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Vai trò / giao diện} & \textbf{Màn hình dự kiến} & \textbf{FR liên quan} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Chung & Đăng nhập, đăng ký tài khoản, xác minh email, khôi phục mật khẩu, hồ sơ cá nhân. & FR-01, FR-02 \\
+Người xem (máy tính, điện thoại) & Danh sách giải, thông tin giải, tra cứu theo BIB, bản đồ tiến trình và nhật ký, bảng kết quả công khai. & FR-18, FR-19 \\
+Runner (máy tính, điện thoại) & Đăng ký giải/chọn cự ly, thanh toán/tải chứng từ, hồ sơ đăng ký và trạng thái, kết quả của tôi, khiếu nại, tải chứng nhận. & FR-07, FR-24--FR-26 \\
+Organizer (máy tính) & Quản lý giải, cấu hình cự ly/nhóm tuổi/checkpoint/wave, tải GPX và xem trước, hồ sơ phê duyệt giải (xuất Word, nộp minh chứng), duyệt đăng ký và đối soát thanh toán, cấp/đổi BIB, kích hoạt Start Wave, phân quyền nhân sự, thống kê và xuất báo cáo, thông báo. & FR-03--FR-08, FR-11, FR-20--FR-24 \\
+Phụ trách chuyên môn (máy tính) & Danh sách bất thường cần xác minh, xác nhận DNS/DNF/DSQ, nhập bổ sung mốc thời gian, xử lý khiếu nại, xem thống kê. & FR-14, FR-15, FR-25 \\
+Chốt và công bố kết quả (máy tính, Organizer) & Bảng kết quả PROVISIONAL/VERIFIED/FINAL/PUBLISHED, chốt, công bố, hiệu chỉnh sau khi chốt, tạo chứng nhận hàng loạt. & FR-16, FR-17, FR-26 \\
+Nhân viên phát kit (điện thoại) & Quét QR/nhập BIB, kiểm tra điều kiện, gán chip RFID, xác nhận bàn giao. & FR-09, FR-10 \\
+Nhân viên checkpoint/đích (điện thoại) & Ghi phiếu dự phòng theo BIB và thời điểm, báo sự cố tại trạm. & FR-12, FR-13 \\
+Công cụ giả lập đầu đọc & Chọn thảm, đổi chế độ, tạo lượt và tra cứu lịch sử. & FR-12 \\
+\end{longtable}
+
+\subsection{Hiện thực và kiểm chứng}\label{subsec:xay-dung-ung-dung}
+\subsubsection{Phạm vi hợp đồng}
+Tại cùng phiên bản \texttt{e67701f}, bản 4 điều chỉnh mô tả của 24 mã API, trong đó API-43 có hai phương thức. Tập phương thức và đường dẫn không thay đổi. Đối chiếu tiền tố \texttt{/api/v1}, đường dẫn controller và phương thức HTTP cho thấy đủ 91 thao tác của 90 mã API. Phụ lục~\ref{app:api} liệt kê từng cặp. Khi bật Swagger, có thể xem tài liệu ở \texttt{/docs}. Phép so khớp đường dẫn chưa xác nhận tính đúng của phản hồi.
+\minhhoa{swagger}{Chụp Swagger UI với các nhóm API, thu gọn các vùng xác thực và ẩn thông tin máy chủ.}{Danh mục API khi chạy máy chủ}
+
+\subsubsection{Bàn điều khiển mô phỏng ba thảm}
+\minhhoa{rfid}{Chụp ba thảm, bản ghi TCP và lịch sử START.}{Trình mô phỏng RFID với ba lượt ghi tại START}
+Hình~\ref{fig:rfid} ghi lại ba thẻ 0125, 0126 và 0127 qua START ở chế độ OPERATION. CP1 và FINISH vẫn ở TEST. Chọn một dòng trong lịch sử để đối chiếu chuỗi TCP và số lượt trong tệp. Ảnh chụp khi chưa có kho Bridge, nên chưa thể xác nhận từ ảnh này rằng máy chủ đã nhận lượt.
+
+\subsubsection{Đồng bộ và xử lý sự cố}
+Bridge lưu hàng đợi và các bản ghi cần cách ly trong SQLite. Với API-57, máy chủ dùng nhịp trạm có thời hạn 60 giây và kiểm tra từng đầu đọc còn hoạt động. Theo AT-14, khi kiểm tra khác đều đạt, tổng trị tuyệt đối của độ lệch decoder và độ bất định bằng 500 ms còn được phép xuất phát, 501 ms phải chặn. Phép kiểm tra phía HTTP có cận riêng 2\,000 ms \cite{api}.
+
+Nếu mất mạng sau khi máy chủ đã nhận lượt, gửi lại cùng mã và nội dung trả về \texttt{ALREADY\_\allowbreak{}RECORDED}. Nếu một lượt thô khác mã được gộp do chống dội, trạng thái \texttt{DEBOUNCED} vẫn đi kèm bằng chứng mới và yêu cầu đối soát lại. Hai trường hợp này đều không sinh mốc thứ hai. Khi hai nguồn gán cùng lần qua thảm cho hai trạm, hồ sơ cần xác minh trước khi có hạng.
+\minhhoa{dong-bo}{Chụp trước và sau nối lại LAN tại CP1, thể hiện số lượt chờ và phản hồi API-62.}{Đối chiếu dữ liệu trạm với xác nhận máy chủ}
+
+\subsubsection{Đối chiếu một lô đọc bù}
+API-62 nhận từ 1 đến 500 lượt trong một lô và xử lý tối đa 20 lượt mỗi giao dịch. Nếu trạng thái đổi giữa các giao dịch, phần đã ghi vẫn được giữ. Bridge cần kiểm tra phản hồi theo từng mã lượt đọc. Khóa trạm đã thu hồi trả 401. Đầu đọc đã ngừng dùng trả 409 ở API-57, API-61 và API-62. Trong trường hợp này API-62 không có danh sách \texttt{items}. Ví dụ dưới đây là tình huống kiểm tra được xây dựng từ AT-17 và AT-20 của hợp đồng v4 \cite{api}. Giả sử trạm đã đối soát và máy chủ đã lưu lượt A ở CP1. Thử từng trường hợp độc lập từ cùng trạng thái ban đầu.
+\begin{table}[H]\centering\small
+\caption{Kỳ vọng khi gửi lại dữ liệu ở CP1}
+\begin{tabularx}{\linewidth}{L{4cm}XX}\toprule
+Dữ liệu gửi & Bằng chứng sau xử lý & Ảnh hưởng đến kết quả\\\midrule
+Cùng mã A và cùng nội dung & Không thêm lượt gốc. Giữ xác nhận trước đó. & Không nhân đôi mốc CP1.\\
+Mã B khác A, cùng thẻ tại CP1 trong cửa sổ chống dội & Lưu B làm lượt gốc mới. Hủy xác nhận đối soát cũ. & Vẫn chỉ một mốc qua CP1. Cần đối soát lại.\\
+Hai đầu đọc gán cùng lần qua thảm vào hai trạm khác nhau & Giữ cả hai bằng chứng. Đánh dấu xung đột thảm chung. & Chưa xếp hạng. Xác minh và chốt bị chặn đến khi giải quyết xung đột.\\\bottomrule
+\end{tabularx}\end{table}
+Khi kiểm chứng cần so sánh ba đại lượng riêng gồm số dòng thô, số mốc thi đấu và số xác nhận còn hiệu lực. Chỉ đếm số lượt máy chủ tiếp nhận sẽ bỏ sót sai lệch ở hai đại lượng sau.
+
+\subsubsection{Ví dụ tính hạng và hiển thị}
+Giả sử hai VĐV cùng giới tính, nhóm tuổi và cự ly 10 km đều hoàn thành hợp lệ. A có Gun Time 3\,600\,010 ms và Chip Time 3\,580\,010 ms. B ở wave sau có Gun Time 3\,600\,900 ms và Chip Time 3\,570\,900 ms. Sau khi làm tròn lên, cả hai cùng đạt 3\,601 giây trên bảng giới tính. B đứng trước A trên bảng nhóm tuổi vì 3\,571 nhỏ hơn 3\,581. Thứ tự BIB chỉ ổn định thứ tự hiển thị khi bằng hạng.
+
+\paragraph{Chênh lệch cần thống nhất ở BR-11.} Đặc tả hệ thống v4 quy định cắt phần lẻ giây khi hiển thị pace \cite{pt}. Hàm \texttt{publicPace} trong \texttt{reporting/durations.ts} tại \texttt{e67701f} dùng \texttt{Math.round} \cite{src}. Với 3\,579 giây trên 10 km, pace bằng 357,9 giây/km. Theo BR-11, kết quả là 5:57/km. Hàm hiện hành trả 5:58/km. Cần thống nhất cách hiển thị giữa giao diện và tệp xuất trước nghiệm thu. Thời gian dùng để xếp hạng vẫn làm tròn lên giây nguyên. COT được xét trên mốc gốc.
+
+\subsubsection{Kết quả chạy bộ kiểm thử RFID}
+Ngày 18/12/2026, bộ kiểm thử được chạy trên bản sao độc lập của \texttt{sprinthub-rfid} bằng Node.js 22.20.0 trên Windows với lệnh \texttt{node --test --test-reporter=tap}. Nhật ký ghi 71 phép thử đạt, 0 lỗi, 0 bỏ qua trong khoảng 7,63 giây \cite{test}. Đây là thời gian chạy cả bộ kiểm thử, không phải độ trễ xử lý lượt đọc.
+
+\begin{table}[H]\centering\small
+\caption{Một số tình huống đã chạy trong mô-đun RFID}
+\begin{tabularx}{\linewidth}{L{2cm}XL{2cm}}\toprule
+Dòng TAP & Quan sát kiểm tra & Kết quả\\\midrule
+5 & Hai địa chỉ cùng cổng, mất một liên kết và đọc bù đúng phần thiếu sau khởi động lại. & Đạt\\
+8 & Tách lỗi lô khỏi lỗi ở lượt đầu và bảo toàn bản ghi cách ly. & Đạt\\
+10 & Đọc lại cùng dữ liệu không nhân bản, hoàn tác khi xung đột. & Đạt\\
+64 & Xác nhận riêng theo lượt và nơi nhận khi chỉ có phản hồi một phần. & Đạt\\
+68 & Giao diện web và kết nối TCP đọc cùng lịch sử của ba decoder. & Đạt\\\bottomrule
+\end{tabularx}\end{table}
+\subsubsection{Kết quả tổng hợp tại phiên bản e67701f}\label{subsec:kiemthu-v4}
+Theo mục 9.4 của đặc tả hệ thống v4, nhóm ghi nhận 422 ca tự động duy nhất đều đạt ngày 18/12/2026 \cite{pt}. Nhật ký TAP đính kèm chỉ bao phủ nhóm RFID. Không cộng 71 ca này lần thứ hai.
+
+\begin{table}[H]\centering\small
+\caption{Phạm vi kiểm thử tự động theo đặc tả hệ thống bản 4}
+\begin{tabularx}{\linewidth}{@{}L{4.4cm}rX@{}}\toprule
+Nhóm kiểm thử & Số ca đạt & Phạm vi\\\midrule
+Đơn vị backend & 81 & Các hàm và dịch vụ riêng lẻ.\\
+Ràng buộc và nâng cấp & 112 & Kiểm tra lược đồ, ràng buộc và chuyển đổi dữ liệu trên PGlite.\\
+Tích hợp đầu cuối & 158 & Luồng nghiệp vụ qua API máy chủ, gồm xác thực và xử lý kết quả.\\
+RFID Bridge và mô phỏng & 71 & Kết nối, ghi nhận, lưu bền, gửi lại và khôi phục.\\\midrule
+\textbf{Tổng cộng} & \textbf{422} & \textbf{422/422 ca đạt theo báo cáo của nhóm.}\\\bottomrule
+\end{tabularx}\end{table}
+Nhóm cũng ghi nhận TypeScript, Nest build và Prisma validate không phát sinh lỗi, kiểm tra lint trên 140 tệp không có cảnh báo. Các phép kiểm tra bổ sung dưới đây được ghi riêng khỏi tổng số ca tự động \cite{pt}.
+
+\paragraph{Giao dịch đồng thời.} Trên PostgreSQL 17.12 với đủ 23 migration, nhóm thử đăng ký đồng thời với phân công PTCM, giảm sức chứa khi có đơn, đổi dải BIB khi duyệt, hiệu chỉnh đồng thời với phát súng và nhận lượt khi có heartbeat. Không ghi nhận bế tắc trong các tình huống đã dựng. Kết quả chưa cho biết sức chịu tải ở một giải thật.
+
+\paragraph{Múi giờ và phân quyền.} Thời điểm chốt, công bố và công bố lần đầu khớp UTC ở cả phiên UTC và \texttt{Asia/Ho\_Chi\_Minh}. Tám biểu thức mặc định dùng UTC tường minh và bốn hàm bảo vệ đặt múi giờ UTC. Trong 26 biểu thức mặc định cho cột thời gian không kèm múi giờ, 18 biểu thức còn lại vẫn phụ thuộc múi giờ phiên khi ghi trực tiếp bằng SQL. Tính tuổi thi đấu dùng ngày Việt Nam. Trường hợp chờ bổ sung khiếu nại chỉ tự đóng sau hạn UTC. Phát lại API-77 khi đã mất quyền cho kết quả khác nhau giữa chủ cũ không còn phân công (404) và PTCM còn hoạt động nhưng thiếu quyền chủ giải (403).
+
+\paragraph{Vận hành trạm.} Ba kịch bản T09 gồm vận hành bình thường, gián đoạn LAN và lỗi HTTP đều đạt theo tài liệu nhóm. Phép thử bổ sung giữ khóa SQLite quá 3 giây cho thấy cả năm lệnh tra cứu và đối soát thoát với mã 1. Lệnh \texttt{-{}-review} báo khóa cơ sở dữ liệu, bốn lệnh còn lại báo SQLite vẫn bận. Các phép thử này chưa xác lập độ chính xác của đầu đọc vật lý.
+
+\minhhoa{kiem-thu-v4}{Chụp tổng kết các bộ kiểm thử backend, PGlite, E2E và RFID tại e67701f. Ghi rõ số ca mỗi bộ, che đường dẫn cá nhân và biến môi trường.}{Minh chứng kiểm thử tự động tại e67701f}
+\minhhoa{dong-thoi-v4}{Chụp kết quả kiểm tra đa kết nối PostgreSQL 17.12 và mốc UTC ở hai múi giờ. Che chuỗi kết nối.}{Đối chiếu giao dịch đồng thời và múi giờ}
+\input{Contents/giao_dien}

@@ -1,0 +1,43 @@
+@startuml seq_UC13
+' Sơ đồ tuần tự UC13, mỗi số ứng với đúng một bước trong đặc tả UC13
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+
+title UC13 - Tra cứu thông tin giải, tiến trình và kết quả công khai
+
+actor "Người xem" as NX
+participant "Hệ thống" as SYS
+database "Cơ sở dữ liệu\n(Database)" as DB
+
+NX -> SYS : 1. Chọn giải chạy trên cổng thông tin công khai
+SYS -> DB : 2. Lấy thông tin công khai của giải,\ndanh sách cự ly và tuyến đường
+DB --> SYS : Thông tin giải, cự ly, tuyến đường
+SYS --> NX : 3. Hiển thị thông tin giải, danh sách cự ly, bản đồ tuyến
+
+alt Bước 4 - 8: Tra cứu theo BIB
+  NX -> SYS : 4. Nhập số BIB
+  SYS -> DB : 5. Tìm VĐV theo BIB trong giải đã chọn
+  DB --> SYS : VĐV (nếu có)
+  alt EF5a: BIB không tồn tại trong giải
+    SYS --> NX : 5a1. "Không tìm thấy vận động viên mang số BIB này trong giải chạy"
+  else Có VĐV
+    SYS -> DB : 6. Lấy thông tin công khai của VĐV (BIB, họ tên, cự ly,\nnhóm tuổi, giới tính), lượt đọc hợp lệ tại các trạm,\ntrạng thái và phiên bản Bảng kết quả cự ly
+    DB --> SYS : Thông tin VĐV, lượt đọc, trạng thái bảng
+    SYS -> SYS : 7. Tính % quãng đường theo khoảng cách đến Checkpoint\ncuối của chuỗi hợp lệ liên tục, tô màu tiến trình
+    opt EF7a: Chuỗi Checkpoint không liên tục
+      SYS -> SYS : 7a1. Chỉ tô đến điểm hợp lệ liên tục gần nhất,\nghi chú "Đang chờ xác minh dữ liệu trạm"
+    end
+    alt EF8a: Không tải được bản đồ (lỗi mạng phía người xem)
+      SYS --> NX : 8a1. Hiển thị nhật ký qua trạm và kết quả dạng bảng chữ
+    else Bản đồ tải được
+      SYS --> NX : 8. Hiển thị bản đồ tiến trình, nhật ký qua trạm, Pace,\nChip Time (chính thức) và Gun Time nếu đã về đích,\nnhãn "Tạm thời" / "Chính thức" / "Đã cập nhật lúc..."
+    end
+  end
+else AF4a: Xem bảng xếp hạng công khai
+  NX -> SYS : 4a1. Chọn "Bảng xếp hạng", lọc theo cự ly, giới tính, nhóm tuổi
+  SYS -> DB : 4a2. Lấy bảng xếp hạng công khai theo bộ lọc
+  DB --> SYS : Bảng xếp hạng, trạng thái và phiên bản bảng
+  SYS --> NX : 4a3. Hiển thị bảng xếp hạng theo Chip Time,\nkèm nhãn trạng thái kết quả
+end
+
+@enduml

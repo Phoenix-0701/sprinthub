@@ -1,0 +1,14 @@
+# LaTeX build files
+*.aux
+*.log
+*.lof
+*.lot
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# Report documents
+!main.pdf
+!Images/README.md

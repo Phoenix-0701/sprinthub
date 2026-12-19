@@ -1,0 +1,302 @@
+\section{Thiết kế hệ thống}\label{sec:thiet-ke-he-thong}
+\subsection{Tổng hợp ca sử dụng}\label{subsec:use-case}
+Tài liệu UC chia 13 nhóm thành 22 ca sử dụng \cite{ref10}. Bảng dưới dùng mã API để nối mục tiêu của tác nhân với thao tác có thể kiểm tra được ở Phụ lục~\ref{app:api}. Một thao tác có thể phục vụ nhiều luồng, chẳng hạn tra cứu giải trước khi đăng ký.
+\begingroup\small
+\begin{longtable}{L{1.85cm}L{6.4cm}L{4.4cm}L{1.8cm}}
+\caption{Ca sử dụng, tác nhân và mã API}\\
+\toprule \textbf{Mã UC} & \textbf{Mục tiêu} & \textbf{Tác nhân} & \textbf{API}\\\midrule\endfirsthead
+\toprule \textbf{Mã UC} & \textbf{Mục tiêu} & \textbf{Tác nhân} & \textbf{API}\\\midrule\endhead
+\bottomrule\endfoot
+UC01.1 & Đăng ký tài khoản và xác minh Email & Người mới, dịch vụ thư & 01--03\\
+UC01.2 & Đăng nhập và quản lý tài khoản & Người dùng, dịch vụ thư & 04--10\\
+UC02 & Quản lý giải chạy & Organizer & 14--19\\
+UC03 & Quản lý hồ sơ và xác nhận phê duyệt tổ chức giải & Organizer & 20--21\\
+UC04.1 & Cấu hình cự ly, nhóm tuổi, tuyến đường, checkpoint, lịch trình và thời hạn khiếu nại & Organizer & 22--32\\
+UC04.2 & Phân quyền Phụ trách chuyên môn và nhân sự giải chạy & Organizer, PTCM, Staff & 11, 33--37\\
+UC05 & Đăng ký tham gia và thanh toán & Runner, đại diện nhóm, VNPay & 12--13, 38--44\\
+UC06.1 & Đối soát thanh toán, duyệt đăng ký và cấp BIB & Organizer & 45--51\\
+UC06.2 & Check-in, gán chip RFID với BIB và phát Race-kit tại sự kiện & Nhân viên quầy, Organizer, VĐV & 52--55\\
+UC07 & Điều hành giải và kích hoạt Start Wave & Organizer, PTCM xem theo quyền & 56--60\\
+UC08 & Ghi nhận thời gian bằng RFID tại Start / Checkpoint / Finish & Trạm RFID, nhân viên trạm & 57, 61--64\\
+UC09 & Tính thành tích, Pace và xếp hạng vận động viên & Organizer, PTCM có quyền & 60, 65\\
+UC10.1 & Xác minh, chốt và công bố kết quả của một cự ly & Organizer, PTCM xác minh & 66--71\\
+UC10.2 & Gửi khiếu nại kết quả & Runner & 72--75\\
+UC10.3 & Xử lý khiếu nại kết quả & Organizer, PTCM được giao & 74--76\\
+UC10.4 & Hiệu chỉnh kết quả sau khi chốt (Correction) & Organizer & 77\\
+UC11.1 & Gửi thông báo liên quan đến giải & Organizer, dịch vụ thư & 78\\
+UC11.2 & Xem thông báo & Người dùng đăng nhập & 79--81\\
+UC12.1 & Xem thống kê và xuất báo cáo giải chạy & Organizer, PTCM chỉ xem & 82--83\\
+UC12.2 & Quản lý mẫu và tạo chứng nhận điện tử & Organizer & 84--87\\
+UC12.3 & Xem và tải chứng nhận điện tử & Runner & 88\\
+UC13 & Tra cứu thông tin giải, tiến trình và kết quả công khai & Người xem, Runner & 12--13, 89--90\\
+\end{longtable}
+\endgroup
+\clearpage
+\subsubsection{Phạm vi tương tác}
+Sơ đồ tổng quát thể hiện các tác nhân và quan hệ giữa 13 nhóm ca sử dụng. Các sơ đồ phân rã tiếp theo tách UC06.1 tại bàn duyệt đơn khỏi UC06.2 tại quầy phát kit. Các bảng đặc tả ở Mục~\ref{subsec:dactauc} nêu điều kiện và quyền thực hiện từng thao tác.
+\hinhtk{.77}{UC_Diagram/DACN_261_UCdiagram-UC tổng.drawio.png}{Sơ đồ ca sử dụng tổng thể của SprintHub}{uc-tong}
+\clearpage\subsubsection{Tài khoản và thiết lập giải}
+\hinhtk{.373}{UC_Diagram/DACN_261_UCdiagram-UC1.drawio.png}{UC01 --- Tài khoản và xác thực}{uc-1}
+\hinhtk{.373}{UC_Diagram/DACN_261_UCdiagram-UC2.drawio.png}{UC02 --- Quản lý giải chạy}{uc-2}
+\clearpage\subsubsection{Hồ sơ, cấu hình và nhân sự}
+\hinhtk{.373}{UC_Diagram/DACN_261_UCdiagram-UC3.drawio.png}{UC03 --- Hồ sơ tổ chức và phê duyệt giải}{uc-3}
+\hinhtk{.373}{UC_Diagram/DACN_261_UCdiagram-UC4.drawio.png}{UC04 --- Cấu hình cự ly và phân quyền nhân sự}{uc-4}
+\clearpage\subsubsection{Đăng ký, cấp BIB và bàn giao vật phẩm}
+\hinhtk{.227}{UC_Diagram/DACN_261_UCdiagram-UC5.drawio.png}{UC05 --- Đăng ký và thanh toán}{uc-5}
+\hinhtk{.227}{UC_Diagram/DACN_261_UCdiagram-UC6.1.drawio.png}{UC06.1 --- Đối soát, duyệt đơn và cấp BIB}{uc-6.1}
+\hinhtk{.227}{UC_Diagram/DACN_261_UCdiagram-UC6.2.drawio.png}{UC06.2 --- Gán chip và bàn giao race kit}{uc-6.2}
+\clearpage\subsubsection{Điều hành và ghi nhận tại trạm}
+\hinhtk{.227}{UC_Diagram/DACN_261_UCdiagram-UC7.drawio.png}{UC07 --- Điều hành giải và kích hoạt wave}{uc-7}
+\hinhtk{.227}{UC_Diagram/DACN_261_UCdiagram-UC8.drawio.png}{UC08 --- Ghi nhận thời gian bằng RFID}{uc-8}
+\hinhtk{.262}{UC_Diagram/DACN_261_UCdiagram-UC9.drawio.png}{UC09 --- Tính thành tích và xếp hạng}{uc-9}
+\clearpage\subsubsection{Kết quả và thông báo}
+\hinhtk{.373}{UC_Diagram/DACN_261_UCdiagram-UC10.drawio.png}{UC10 --- Xác minh, khiếu nại và hiệu chỉnh kết quả}{uc-10}
+\hinhtk{.373}{UC_Diagram/DACN_261_UCdiagram-UC11.drawio.png}{UC11 --- Gửi và xem thông báo}{uc-11}
+\clearpage\subsubsection{Báo cáo, chứng nhận và thông tin công khai}
+\hinhtk{.373}{UC_Diagram/DACN_261_UCdiagram-UC12.drawio.png}{UC12 --- Thống kê, báo cáo và chứng nhận}{uc-12}
+\hinhtk{.373}{UC_Diagram/DACN_261_UCdiagram-UC13.drawio.png}{UC13 --- Tra cứu thông tin giải và kết quả}{uc-13}
+\clearpage
+\subsection{Đặc tả chi tiết các ca sử dụng}\label{subsec:dactauc}
+Các bảng sau tóm lược luồng chính, nhánh thay thế và ngoại lệ theo UC v3. Khi đặc tả mô tả rộng hơn quyền thực thi, bảng sử dụng phạm vi của đặc tả hệ thống và hợp đồng API v4 \cite{ref10,pt,api}. Chẳng hạn, UC07 mô tả phối hợp điều hành nhưng API-58 chỉ cho chủ giải phát súng. API-39 là phần mở rộng của luồng đăng ký.
+\begin{table}[H]\centering\small
+\caption{UC01.1 --- Đăng ký tài khoản và xác minh Email}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Người mới, dịch vụ thư\\
+\textbf{Mã API} & 01--03\\
+\textbf{Tiền điều kiện} & Địa chỉ nhận thư còn sử dụng được\\
+\textbf{Luồng chính} & Gửi họ tên, email, điện thoại và mật khẩu. Máy chủ tạo tài khoản chờ xác minh, xếp thư vào hàng đợi. Người dùng mở liên kết để kích hoạt.\\
+\textbf{Luồng phụ} & Gửi lại thư tối đa ba lần trong 15 phút.\\
+\textbf{Ngoại lệ} & Từ chối email đã đăng ký hoặc mã hết hạn. Mã đã dùng không kích hoạt lần hai.\\
+\textbf{Hậu điều kiện} & Email đã xác minh, tài khoản hoạt động.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC01.2 --- Đăng nhập và quản lý tài khoản}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Người dùng, dịch vụ thư\\
+\textbf{Mã API} & 04--10\\
+\textbf{Tiền điều kiện} & Tài khoản hợp lệ\\
+\textbf{Luồng chính} & Đăng nhập, nhận phiên, đọc hồ sơ của chính mình và cập nhật các trường được phép. Đăng xuất khi hoàn tất.\\
+\textbf{Luồng phụ} & Làm mới phiên hoặc yêu cầu đặt lại mật khẩu qua email.\\
+\textbf{Ngoại lệ} & Phiên đã thu hồi hoặc mã làm mới không hợp lệ buộc xác thực lại.\\
+\textbf{Hậu điều kiện} & Thay đổi hồ sơ không ghi đè phân hạng đã chốt trên đơn.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC02 --- Quản lý giải chạy}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer\\
+\textbf{Mã API} & 14--19\\
+\textbf{Tiền điều kiện} & Đã đăng nhập với vai trò tổ chức\\
+\textbf{Luồng chính} & API-16 chỉ nhận JSON để tạo bản nháp, mặc định tắt theo dõi và đặt hạn khiếu nại 48 giờ. Tra lại bằng mã giải.\\
+\textbf{Luồng phụ} & Bản sao chỉ giữ cấu hình và tắt theo dõi tạm. Chủ giải đổi chế độ theo API-18.\\
+\textbf{Ngoại lệ} & Từ chối thao tác ngoài phạm vi sở hữu hoặc lịch mâu thuẫn.\\
+\textbf{Hậu điều kiện} & Có hồ sơ giải độc lập, chưa tự mở đăng ký.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC03 --- Quản lý hồ sơ và xác nhận phê duyệt tổ chức giải}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer\\
+\textbf{Mã API} & 20--21\\
+\textbf{Tiền điều kiện} & Có giải thuộc quyền quản lý\\
+\textbf{Luồng chính} & Xuất hồ sơ Word, chuyển sang chờ duyệt. Xin dấu bên ngoài, nộp tệp kèm cam kết và kiểm tra cấu hình các cự ly.\\
+\textbf{Luồng phụ} & Khi đã có dấu, có thể bỏ qua API-20. API-21 nhận đúng một tệp DOCX, PDF, JPG, JPEG hoặc PNG tối đa 15 MiB và cam kết 100\%.\\
+\textbf{Ngoại lệ} & Thiếu cam kết, tệp hoặc cấu hình chưa đủ thì không phê duyệt.\\
+\textbf{Hậu điều kiện} & Giải được duyệt, lưu vết người xác nhận và cấu hình.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC04.1 --- Cấu hình cự ly, nhóm tuổi, tuyến đường, checkpoint, lịch trình và thời hạn khiếu nại}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer\\
+\textbf{Mã API} & 22--32\\
+\textbf{Tiền điều kiện} & Có giải được phép chỉnh sửa\\
+\textbf{Luồng chính} & Nhập cự ly, phí, sức chứa, dải BIB và tuổi. Thiết lập nhóm tuổi, GPX, các trạm, COT và wave. Kiểm tra tính sẵn sàng.\\
+\textbf{Luồng phụ} & Cập nhật lịch, đặt số giờ khiếu nại ở cấp giải.\\
+\textbf{Ngoại lệ} & Nhóm tuổi chồng lấn, tuyến không hợp lệ hoặc thiếu dải số phải được xử lý trước khi duyệt.\\
+\textbf{Hậu điều kiện} & Có cơ sở đối chiếu điều kiện đăng ký và thi đấu.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC04.2 --- Phân quyền Phụ trách chuyên môn và nhân sự giải chạy}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer, PTCM, Staff\\
+\textbf{Mã API} & 11, 33--37\\
+\textbf{Tiền điều kiện} & Organizer sở hữu giải\\
+\textbf{Luồng chính} & Chọn email, nhiệm vụ và phạm vi trạm hoặc quyền chuyên môn. Ghi phân công và kiểm tra danh sách.\\
+\textbf{Luồng phụ} & Mời người chưa có tài khoản, sửa hoặc thu hồi phân công.\\
+\textbf{Ngoại lệ} & Chặn phân công nếu có đơn đang chờ hoặc đã duyệt cùng giải. Giải đã hủy chỉ cho thu hồi quyền.\\
+\textbf{Hậu điều kiện} & Quyền gắn với đúng giải và nhiệm vụ.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC05 --- Đăng ký tham gia và thanh toán}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Runner, đại diện nhóm, VNPay\\
+\textbf{Mã API} & 12--13, 38--44\\
+\textbf{Tiền điều kiện} & Email đã xác minh, cự ly mở, có ngày sinh và giới tính\\
+\textbf{Luồng chính} & Chọn cự ly, cỡ áo và đồng ý phiên bản điều lệ. Chốt phân hạng và phí. Tạo giao dịch và nhận xác nhận từ cổng.\\
+\textbf{Luồng phụ} & Tệp Excel cần quyền đại diện và tối đa 12 MiB sau giải nén. Có thể chuyển khoản và gửi biên lai. Đơn miễn phí chuyển PAID ngay.\\
+\textbf{Ngoại lệ} & Không tạo trùng, không vượt sức chứa. Tiền đến sau khóa chuyển đối soát hoàn.\\
+\textbf{Hậu điều kiện} & Theo dõi đơn riêng với trạng thái duyệt.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC06.1 --- Đối soát thanh toán, duyệt đăng ký và cấp BIB}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer\\
+\textbf{Mã API} & 45--51\\
+\textbf{Tiền điều kiện} & Còn trong thời gian duyệt\\
+\textbf{Luồng chính} & Xem đơn và giao dịch, đối chiếu chứng từ nếu có. Duyệt đơn đủ điều kiện, cấp BIB, QR và có thể gán wave.\\
+\textbf{Luồng phụ} & Từ chối có lý do hoặc đổi BIB hợp lệ trước giờ khóa.\\
+\textbf{Ngoại lệ} & Phát súng đầu tiên khóa duyệt, từ chối và đổi BIB hoặc wave toàn giải. Các lệnh này trả 409 khi giải đang chạy, đã xong hoặc đã hủy.\\
+\textbf{Hậu điều kiện} & Đơn được duyệt có BIB phân biệt trong giải.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC06.2 --- Check-in, gán chip RFID với BIB và phát Race-kit tại sự kiện}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Nhân viên quầy, Organizer, VĐV\\
+\textbf{Mã API} & 52--55\\
+\textbf{Tiền điều kiện} & Có đơn đã duyệt và đủ điều kiện nhận kit\\
+\textbf{Luồng chính} & Gửi mã giải và đúng một trong QR hoặc BIB. Xác minh giám hộ khi cần. Quét chip, gán cho đơn rồi xác nhận giao vật phẩm.\\
+\textbf{Luồng phụ} & Có thể thao tác sau phát súng đầu nếu wave còn chờ và đủ điều kiện. Sau gán hoặc thay chip, xuất lại danh mục cho Bridge.\\
+\textbf{Ngoại lệ} & Chặn chip đã gán, wave không hợp lệ và bàn giao lặp.\\
+\textbf{Hậu điều kiện} & Lưu người giao và thời điểm. Chưa thể kết luận VĐV đã xuất phát.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC07 --- Điều hành giải và kích hoạt Start Wave}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer, PTCM xem theo quyền\\
+\textbf{Mã API} & 56--60\\
+\textbf{Tiền điều kiện} & Có wave chờ và trạm được phân công\\
+\textbf{Luồng chính} & Xem tình trạng thiết bị và đồng hồ. Organizer phát súng. Máy chủ ghi mốc, khóa duyệt toàn giải từ wave đầu. Đóng cự ly sau thi đấu.\\
+\textbf{Luồng phụ} & Khi lùi giờ súng, rà lại các lượt START. Nếu có nhiều ứng viên, chủ giải chọn mốc và ghi lý do.\\
+\textbf{Ngoại lệ} & Đầu đọc bắt buộc chưa sẵn sàng hoặc lệch giờ vượt ngưỡng làm lệnh xuất phát bị từ chối.\\
+\textbf{Hậu điều kiện} & Mỗi wave xuất phát có một giờ súng để tính thời gian.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC08 --- Ghi nhận thời gian bằng RFID tại Start / Checkpoint / Finish}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Trạm RFID, nhân viên trạm\\
+\textbf{Mã API} & 57, 61--64\\
+\textbf{Tiền điều kiện} & Ánh xạ trạm, đầu đọc và thẻ đã thiết lập\\
+\textbf{Luồng chính} & Decoder ghi mã và giờ. Bridge đọc qua TCP, lưu cục bộ và gửi. Máy chủ kiểm tra nguồn, lưu bằng chứng và chọn mốc hợp lệ.\\
+\textbf{Luồng phụ} & API-62 nhận lô 1--500 lượt, tối đa 20 lượt mỗi giao dịch. Nhân viên ghi phiếu hoặc chủ giải nhập tệp dự phòng.\\
+\textbf{Ngoại lệ} & Mã trùng khác nội dung hoặc hai trạm tranh cùng lượt phải được đối chiếu.\\
+\textbf{Hậu điều kiện} & Theo dõi xác nhận riêng cho từng lượt, giữ dữ liệu gốc.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC09 --- Tính thành tích, Pace và xếp hạng vận động viên}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer, PTCM có quyền\\
+\textbf{Mã API} & 60, 65\\
+\textbf{Tiền điều kiện} & Có danh sách thi đấu và dữ liệu thời gian\\
+\textbf{Luồng chính} & Đối chiếu wave, START, CP bắt buộc, FINISH và COT. Tính thời gian, pace và hai bảng hạng cho người hoàn thành hợp lệ.\\
+\textbf{Luồng phụ} & Tính lại sau khi bổ sung bằng chứng.\\
+\textbf{Ngoại lệ} & Thiếu START nhưng có lượt sau thì chuyển xác minh. Không có bằng chứng khi đóng có thể đề xuất DNS.\\
+\textbf{Hậu điều kiện} & Bảng tạm kèm trạng thái, hạng và cờ bất thường.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC10.1 --- Xác minh, chốt và công bố kết quả của một cự ly}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer, PTCM xác minh\\
+\textbf{Mã API} & 66--71\\
+\textbf{Tiền điều kiện} & Có bảng kết quả cự ly\\
+\textbf{Luồng chính} & Xem cờ và lượt gốc, ghi quyết định rồi xác minh. Organizer chốt sau khi đóng và đối soát, sau đó công bố.\\
+\textbf{Luồng phụ} & Cho phép chốt khi thiếu đồng bộ nếu ghi rõ lý do.\\
+\textbf{Ngoại lệ} & API-69 kiểm tra danh sách hai chiều. Lượt mới gây bất thường đưa bảng đã xác minh về trạng thái tạm.\\
+\textbf{Hậu điều kiện} & Lưu phiên bản công bố và mốc công bố đầu tiên.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC10.2 --- Gửi khiếu nại kết quả}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Runner\\
+\textbf{Mã API} & 72--75\\
+\textbf{Tiền điều kiện} & Có kết quả của chính mình và còn hạn\\
+\textbf{Luồng chính} & Chọn kết quả, nhập loại, mô tả, đính kèm chứng cứ và gửi. Theo dõi phiên bản được khiếu nại.\\
+\textbf{Luồng phụ} & Bổ sung bằng chứng khi được yêu cầu.\\
+\textbf{Ngoại lệ} & Từ chối hồ sơ quá hạn, sai chủ hoặc đã có hồ sơ đang mở cùng cự ly.\\
+\textbf{Hậu điều kiện} & Hồ sơ gắn với đúng VĐV và phiên bản.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC10.3 --- Xử lý khiếu nại kết quả}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer, PTCM được giao\\
+\textbf{Mã API} & 74--76\\
+\textbf{Tiền điều kiện} & Có khiếu nại thuộc phạm vi phụ trách\\
+\textbf{Luồng chính} & Đọc minh chứng, đối chiếu phiên bản hiện tại và dữ liệu trạm, ghi quyết định kèm lý do.\\
+\textbf{Luồng phụ} & Yêu cầu bổ sung có hạn riêng theo UTC. Nếu đề xuất sửa giờ súng có nhiều ứng viên START, gửi mảng mã lượt đọc đã chọn trong đề xuất của API-76. Sau chốt, chuyển cho Organizer.\\
+\textbf{Ngoại lệ} & Nếu phiên bản đã thay đổi, phải đối chiếu lại trước khi quyết định.\\
+\textbf{Hậu điều kiện} & Có lịch sử xử lý và thông tin phản hồi tới VĐV.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC10.4 --- Hiệu chỉnh kết quả sau khi chốt (Correction)}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer\\
+\textbf{Mã API} & 77\\
+\textbf{Tiền điều kiện} & Bảng FINAL hoặc PUBLISHED\\
+\textbf{Luồng chính} & Chọn phiên bản, ghi lý do và các thay đổi. Tính lại theo bản chụp phân hạng, kiểm tra toàn bảng và tạo phiên bản mới.\\
+\textbf{Luồng phụ} & Sửa giờ súng của wave, đối chiếu lại các lượt sớm.\\
+\textbf{Ngoại lệ} & Kiểm tra lại quyền cả khi gửi lại cùng khóa. Chủ cũ mất phân công nhận 404. PTCM đang được giao việc nhưng thiếu quyền chủ giải nhận 403.\\
+\textbf{Hậu điều kiện} & Giữ bản cũ và hạn khiếu nại. Xếp lịch cập nhật chứng nhận liên quan.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC11.1 --- Gửi thông báo liên quan đến giải}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer, dịch vụ thư\\
+\textbf{Mã API} & 78\\
+\textbf{Tiền điều kiện} & Có giải và nhóm nhận hợp lệ\\
+\textbf{Luồng chính} & Chọn phạm vi, nhập tiêu đề và nội dung, gửi thông báo đến người nhận của giải.\\
+\textbf{Luồng phụ} & Các sự kiện đăng ký hoặc kết quả phát sinh thông báo tự động.\\
+\textbf{Ngoại lệ} & Lỗi chuyển thư cần được xử lý riêng, không đảo ngược nghiệp vụ.\\
+\textbf{Hậu điều kiện} & Thông báo gắn với người nhận.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC11.2 --- Xem thông báo}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Người dùng đăng nhập\\
+\textbf{Mã API} & 79--81\\
+\textbf{Tiền điều kiện} & Có phiên hợp lệ\\
+\textbf{Luồng chính} & Mở hộp thư, đọc nội dung và đánh dấu đã đọc.\\
+\textbf{Luồng phụ} & Đánh dấu tất cả thông báo của mình đã đọc.\\
+\textbf{Ngoại lệ} & Không cập nhật hộp thư của người khác.\\
+\textbf{Hậu điều kiện} & Trạng thái đọc được lưu theo tài khoản.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC12.1 --- Xem thống kê và xuất báo cáo giải chạy}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer, PTCM chỉ xem\\
+\textbf{Mã API} & 82--83\\
+\textbf{Tiền điều kiện} & Có quyền trên giải\\
+\textbf{Luồng chính} & Lọc theo cự ly, wave, nhóm tuổi hoặc giới tính. Xem tổng, thời điểm và phiên bản. Organizer chọn định dạng để xuất.\\
+\textbf{Luồng phụ} & Khi không có người xuất phát, hiển thị tỷ lệ chưa xác định.\\
+\textbf{Ngoại lệ} & Từ chối xuất tệp bằng quyền chỉ xem.\\
+\textbf{Hậu điều kiện} & Có thống kê hoặc tệp tương ứng với bộ lọc.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC12.2 --- Quản lý mẫu và tạo chứng nhận điện tử}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Organizer\\
+\textbf{Mã API} & 84--87\\
+\textbf{Tiền điều kiện} & Có giải, có bảng đã chốt để tạo lô\\
+\textbf{Luồng chính} & Cấu hình mẫu, xem trước, yêu cầu tạo chứng nhận cho cự ly, nhận mã công việc và theo dõi tiến độ.\\
+\textbf{Luồng phụ} & Tạo lại theo phiên bản hiệu chỉnh.\\
+\textbf{Ngoại lệ} & Thiếu mẫu hoặc chưa chốt thì không tạo lô.\\
+\textbf{Hậu điều kiện} & Lô gắn với phiên bản kết quả và mẫu tại thời điểm tạo.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC12.3 --- Xem và tải chứng nhận điện tử}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Runner\\
+\textbf{Mã API} & 88\\
+\textbf{Tiền điều kiện} & Có kết quả FINISHED của mình đã công bố\\
+\textbf{Luồng chính} & Chọn kết quả, kiểm tra hiệu lực chứng nhận, mở và tải tệp PDF.\\
+\textbf{Luồng phụ} & Chứng nhận cũ còn hiệu lực nếu dữ liệu in không đổi. Khi thu hồi, kiểm tra thông tin thay thế.\\
+\textbf{Ngoại lệ} & Mã kết quả có chứng nhận bị thu hồi do mất điều kiện trả 410. Kết quả chưa từng được cấp trả 404 nếu không đủ điều kiện.\\
+\textbf{Hậu điều kiện} & VĐV nhận chứng nhận ứng với phiên bản hợp lệ.\\
+\bottomrule\end{tabularx}\end{table}
+\begin{table}[H]\centering\small
+\caption{UC13 --- Tra cứu thông tin giải, tiến trình và kết quả công khai}
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
+\textbf{Tác nhân} & Người xem, Runner\\
+\textbf{Mã API} & 12--13, 89--90\\
+\textbf{Tiền điều kiện} & Có thông tin được phép công khai\\
+\textbf{Luồng chính} & Tìm giải và nhập BIB để theo dõi mốc. Chọn cự ly, bảng hạng và phiên bản để xem kết quả công bố.\\
+\textbf{Luồng phụ} & Theo dõi tạm mặc định tắt. Khi bật, hiển thị đến mốc hợp lệ liên tục cuối. Ưu tiên bản công khai khi có.\\
+\textbf{Ngoại lệ} & BIB không thuộc giải hoặc bộ lọc sai phạm vi không được trả dữ liệu ngoài quyền.\\
+\textbf{Hậu điều kiện} & Phân biệt tiến trình, kết quả chính thức và bản cập nhật.\\
+\bottomrule\end{tabularx}\end{table}

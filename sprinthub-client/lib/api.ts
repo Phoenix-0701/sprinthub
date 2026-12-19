@@ -76,13 +76,23 @@ function friendly(status: number) {
   return "Có lỗi xảy ra, hãy thử lại.";
 }
 
-// Chỉ một lời gọi làm mới token chạy tại một thời điểm.
+// Chỉ một lời gọi làm mới token chạy tại một thời điểm, trên mọi tab: server thu hồi cả phiên nếu một refresh token bị gửi hai lần.
 let refreshing: Promise<Session | null> | null = null;
 
+function acrossTabs<T>(fn: () => Promise<T>): Promise<T> {
+  // navigator.locks chỉ có trong secure context (https hoặc localhost).
+  return typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("sprinthub-refresh", fn)
+    : fn();
+}
+
 async function refreshSession(): Promise<Session | null> {
-  const current = session.get();
-  if (!current) return null;
-  refreshing ??= (async () => {
+  const stale = session.get()?.refreshToken;
+  if (!stale) return null;
+  refreshing ??= acrossTabs(async () => {
+    // Tab khác có thể vừa làm mới xong trong lúc chờ lock: dùng luôn phiên đó.
+    const current = session.reload();
+    if (!current || current.refreshToken !== stale) return current;
     try {
       const res = await send("/auth/refresh", { method: "POST", body: { refreshToken: current.refreshToken } });
       if (!res.ok) {
@@ -95,10 +105,8 @@ async function refreshSession(): Promise<Session | null> {
       return next;
     } catch {
       return null;
-    } finally {
-      setTimeout(() => (refreshing = null), 0);
     }
-  })();
+  }).finally(() => setTimeout(() => (refreshing = null), 0));
   return refreshing;
 }
 

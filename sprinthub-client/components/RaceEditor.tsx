@@ -94,7 +94,7 @@ function infoFrom(r?: OrgRaceDetail): InfoState {
     donViToChuc: r?.donViToChuc ?? "",
     thongTinLienHe: r?.thongTinLienHe ?? "",
     quyMo: r?.quyMoDuKien ? String(r.quyMoDuKien) : "",
-    hanKhieuNai: String(r?.hanKhieuNai ?? 3),
+    hanKhieuNai: String(r?.hanKhieuNai ?? 48),
     runD: isoToDay(r?.thoiGianToChuc), runT: isoToClock(r?.thoiGianToChuc) || "05:00",
     openD: isoToDay(r?.hanMoDangKy), openT: isoToClock(r?.hanMoDangKy) || "08:00",
     closeD: isoToDay(r?.hanDongDangKy), closeT: isoToClock(r?.hanDongDangKy) || "23:59",
@@ -108,7 +108,7 @@ function checkInfo(f: InfoState) {
   (["tenGiai", "donViToChuc", "diaDiem", "thongTinLienHe", "moTa", "phienBanDieuLe"] as const).forEach((k) => { if (!f[k].trim()) e[k] = need; });
   if (!/^https?:\/\/\S+\.\S+/.test(f.dieuLeUrl.trim())) e.dieuLeUrl = "Dán đường dẫn http(s) tới bản điều lệ.";
   if (!(Number(f.quyMo) >= 1)) e.quyMo = "Quy mô phải là số người, ít nhất 1.";
-  if (!(Number(f.hanKhieuNai) >= 1)) e.hanKhieuNai = "Ít nhất 1 ngày.";
+  if (!(Number(f.hanKhieuNai) >= 1)) e.hanKhieuNai = "Ít nhất 1 giờ.";
   if (!f.runD) e.runD = "Chọn ngày chạy.";
   if (!f.openD) e.openD = "Chọn ngày mở đăng ký.";
   if (!f.closeD) e.closeD = "Chọn ngày đóng đăng ký.";
@@ -184,7 +184,7 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
         <Field id="f-lh" label="Thông tin liên hệ" hint="Email hoặc số điện thoại VĐV dùng để hỏi Ban tổ chức." err={bad("thongTinLienHe")}>
           <input id="f-lh" value={f.thongTinLienHe} onChange={set("thongTinLienHe")} disabled={ro} style={inp(!!bad("thongTinLienHe"))} />
         </Field>
-        <Field id="f-kn" label="Hạn khiếu nại (ngày sau giải)" err={bad("hanKhieuNai")}>
+        <Field id="f-kn" label="Hạn khiếu nại (giờ sau khi công bố)" err={bad("hanKhieuNai")}>
           <input id="f-kn" inputMode="numeric" value={f.hanKhieuNai} onChange={set("hanKhieuNai")} disabled={ro} style={inp(!!bad("hanKhieuNai"))} />
         </Field>
         <Field id="f-dl" label="Đường dẫn điều lệ giải" hint="Trang hoặc tệp PDF công khai, VĐV đọc trước khi đăng ký." err={bad("dieuLeUrl")}>
@@ -229,6 +229,8 @@ function checkDist(x: DistDraft) {
   if (!/^\d+$/.test(x.fee.trim())) return "Lệ phí là số đồng, không có dấu chấm.";
   if (!(Number(x.cap) >= 1)) return "Sức chứa ít nhất 1 người.";
   if (!/^\d+$/.test(x.age.trim())) return "Tuổi tối thiểu là số nguyên.";
+  // Nhóm tuổi mặc định chạy tới 99 tuổi, nên tuổi tối thiểu phải nhỏ hơn 99.
+  if (Number(x.age) > 98) return "Tuổi tối thiểu phải từ 0 đến 98.";
   if ((x.from || x.to) && !(Number(x.from) >= 1 && Number(x.to) >= Number(x.from))) return "Dải BIB: số đầu ít nhất 1 và nhỏ hơn số cuối.";
   return "";
 }
@@ -607,7 +609,7 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
 /* ---------- 4. Lịch xuất phát (API-30..32) ---------- */
 
 const WAVE_LOOK: Record<string, [string, string, string]> = {
-  WAITING: ["CHỜ", "#EEF2F7", "#3A4663"], READY: ["SẴN SÀNG", "#D6F5F0", "#00695E"], RUNNING: ["ĐANG CHẠY", "#FF5A1F", "#0F1A36"],
+  WAITING: ["CHỜ", "#EEF2F7", "#3A4663"], SCHEDULED: ["CHỜ", "#EEF2F7", "#3A4663"], READY: ["SẴN SÀNG", "#D6F5F0", "#00695E"], RUNNING: ["ĐANG CHẠY", "#FF5A1F", "#0F1A36"],
   STARTED: ["ĐANG CHẠY", "#FF5A1F", "#0F1A36"], CLOSED: ["ĐÃ XONG", "#0F1A36", "#fff"], COMPLETED: ["ĐÃ XONG", "#0F1A36", "#fff"], CANCELED: ["ĐÃ HỦY", "#FFE9E1", "#A8340A"],
 };
 
@@ -661,7 +663,7 @@ function WaveRow({ race, w }: { race: OrgRaceDetail; w: Distance["wave"][number]
   const b = useBusy();
   const refresh = useRefreshRace();
   const look = WAVE_LOOK[w.status] ?? [w.status, "#EEF2F7", "#3A4663"];
-  const editable = ["WAITING", "READY"].includes(w.status) && !["FINISHED", "CANCELLED"].includes(race.status);
+  const editable = ["SCHEDULED", "WAITING", "READY"].includes(w.status) && !["FINISHED", "CANCELLED"].includes(race.status);
   const running = race.status === "RUNNING";
   const changed = name !== w.name || vnToIso(day, clock) !== (w.scheduledStartTime ? new Date(w.scheduledStartTime).toISOString() : "");
 

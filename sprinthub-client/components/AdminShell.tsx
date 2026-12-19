@@ -146,7 +146,12 @@ export default function AdminShell({ maGiai, active, children }: { maGiai?: stri
         </nav>
       </div>
       <main key={path} className="page-in" style={sx("flex:999 1 560px;min-width:0;padding:clamp(20px,3vw,40px) clamp(16px,3.2vw,48px) 64px")}>
-        {isPtcm && !["home", "ops", "res", "disp", "stat"].includes(active) ? (
+        {isPtcm && maGiai && !assigned.some((a) => a.maGiai === maGiai) ? (
+          <div style={sx("max-width:60ch")}>
+            <h1 style={H1}>Không có quyền</h1>
+            <p style={sx("margin:8px 0 0;color:#3A4663")}>Bạn không được phân công ở giải này. Chọn giải được phân công ở menu bên trái.</p>
+          </div>
+        ) : isPtcm && !["home", "ops", "res", "disp", "stat"].includes(active) ? (
           <div style={sx("max-width:60ch")}>
             <h1 style={H1}>Chỉ Organizer</h1>
             <p style={sx("margin:8px 0 0;color:#3A4663")}>Mục này dành cho Ban tổ chức. Với vai trò Phụ trách chuyên môn, bạn dùng các mục ở menu bên trái.</p>

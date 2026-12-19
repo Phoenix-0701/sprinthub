@@ -132,9 +132,13 @@ function Races({ items }: { items: Item[] }) {
   );
 }
 
+/** Giải đã kết thúc thì không còn nhận race-kit hay hẹn xuất phát nữa. */
+const DONE_NOTE = "Giải đã kết thúc. Xem kết quả ở mục Kết quả và chứng nhận.";
+
 function Ticket({ it }: { it: Item }) {
   const { o, d, race } = it;
-  const qr = o.ttDuyet === "APPROVED" ? d?.maQR : null;
+  const done = race?.status === "FINISHED";
+  const qr = o.ttDuyet === "APPROVED" && !done ? d?.maQR : null;
   return (
     <article style={sx("flex:1 1 360px;min-width:0;max-width:560px;align-self:flex-start;position:relative;background:#fff;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden")}>
       <div style={sx("display:flex;justify-content:space-between;gap:12px;padding:14px 28px;background:#FF5A1F;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;text-transform:uppercase")}>
@@ -149,12 +153,12 @@ function Ticket({ it }: { it: Item }) {
             <QRCodeSVG value={qr} size={126} fgColor="#0F1A36" level="M" />
           </div>
         ) : (
-          <div aria-hidden="true" style={sx("width:144px;height:144px;flex:none;display:grid;place-items:center;border:1px dashed #CBD5E1;color:#8391A8;font-weight:700;font-size:13px;text-align:center")}>QR hiện sau<br />khi duyệt</div>
+          <div aria-hidden="true" style={sx("width:144px;height:144px;flex:none;display:grid;place-items:center;border:1px dashed #CBD5E1;color:#8391A8;font-weight:700;font-size:13px;text-align:center")}>{done ? "Giải đã kết thúc" : <>QR hiện sau<br />khi duyệt</>}</div>
         )}
         <div style={sx("flex:1 1 180px")}>
           <div style={sx("font-weight:700")}>QR nhận race-kit</div>
           <div style={sx("color:#3A4663;font-size:15px;text-wrap:pretty")}>
-            {qr ? "Đưa mã này cho Staff tại quầy, kèm giấy tờ tùy thân. Không chia sẻ mã cho người lạ." : orderState(o)[3]}
+            {qr ? "Đưa mã này cho Staff tại quầy, kèm giấy tờ tùy thân. Không chia sẻ mã cho người lạ." : done ? DONE_NOTE : orderState(o)[3]}
           </div>
         </div>
       </div>
@@ -220,7 +224,7 @@ function OrderRow({ it }: { it: Item }) {
         <span style={chip(bg, fg)}>{code}</span>
       </div>
       <p style={sx("margin:6px 0 0;color:#3A4663;font-size:15px")}>
-        {body}
+        {race?.status === "FINISHED" && o.ttDuyet === "APPROVED" ? DONE_NOTE : body}
         {race?.thoiGianToChuc ? ` Ngày chạy ${fmtDate(race.thoiGianToChuc)}.` : ""}
       </p>
       {canPay(o) && (

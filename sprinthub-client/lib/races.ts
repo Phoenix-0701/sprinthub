@@ -132,10 +132,10 @@ export function feeText(r: RaceListItem | RaceDetail) {
   return `Từ ${fmtMoney(f)}`;
 }
 
-/** Tỉnh, thành: phần cuối của địa điểm sau dấu phẩy. */
+/** Tỉnh, thành: phần cuối của địa điểm sau dấu phẩy, bỏ ghi chú trong ngoặc. */
 export function provinceOf(place: string | null) {
   if (!place) return "";
-  const p = place.split(",");
+  const p = place.replace(/\([^)]*\)/g, "").split(",");
   return p[p.length - 1].trim();
 }
 

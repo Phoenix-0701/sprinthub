@@ -60,6 +60,11 @@ function emit() {
 
 export const session = {
   get: read,
+  /** Đọc lại từ localStorage, bỏ qua bản nhớ tạm (tab khác có thể vừa ghi). */
+  reload() {
+    cached = undefined;
+    return read();
+  },
   set(s: Session) {
     cached = s;
     window.localStorage.setItem(KEY, JSON.stringify(s));

@@ -430,7 +430,8 @@ function TxBox({ r, t }: { r: OrgRaceDetail; t: Tx }) {
 
 function Actions({ r, x }: { r: OrgRaceDetail; x: Detail }) {
   const dist = r.cuLy.find((c) => c.maCuLy === x.maCuLy);
-  const waves = (dist?.wave ?? []).filter((w) => ["WAITING", "READY"].includes(w.status));
+  // /organizer/races trả trạng thái wave gốc (SCHEDULED), API vận hành trả WAITING.
+  const waves = (dist?.wave ?? []).filter((w) => ["SCHEDULED", "WAITING", "READY"].includes(w.status));
   const [mode, setMode] = useState<"" | "reject" | "bib">("");
   const [wave, setWave] = useState("");
   const [why, setWhy] = useState("");

@@ -184,10 +184,11 @@ function Timeline({ r }: { r: OrgRaceDetail }) {
   const [now] = useState(() => Date.now());
   if (pts.length < 2) return null;
   const times = pts.map((p) => new Date(p[1]).getTime());
-  const lo = Math.min(...times, now) - 3 * 864e5;
-  const hi = Math.max(...times, now) + 3 * 864e5;
+  // Trục chỉ theo các mốc; hôm nay xa các mốc (giải cũ) thì ghim ở mép để mốc không dồn vào nhau.
+  const lo = Math.min(...times) - 3 * 864e5;
+  const hi = Math.max(...times) + 3 * 864e5;
   const x = (t: number) => 4 + ((t - lo) / (hi - lo)) * 92;
-  const today = x(now);
+  const today = Math.min(99, Math.max(1, x(now)));
   return (
     <section aria-labelledby="vongdoi" style={sx("margin-top:32px")}>
       <h2 id="vongdoi" className="sr-only">Vòng đời giải</h2>

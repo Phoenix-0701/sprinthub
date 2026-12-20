@@ -53,8 +53,8 @@ KT-04 & TAP 10, 64 và AT-17 & Kiểm tra số dòng gốc và mốc đã chọn
 KT-05 & AT-02, 15, 16 & Đóng cự ly khi thiếu START, đối chiếu cờ sau đồng bộ muộn.\\
 KT-06 & AT-07, 09 & So sánh mốc đúng hạn và trễ 1 ms, kiểm tra quyền xác nhận trạng thái.\\
 KT-07 & AT-01a, 01b, 05 & So hai bảng hạng, phiên bản sau sửa và hiệu lực chứng nhận.\\
-KT-08 & API-90, AT-08 & Kiểm tra tiến trình ở hai giải trùng BIB, đối chiếu dữ liệu với bản đồ khi có UI.\\
-KT-09 & API-78--83 & Đối chiếu quyền xem và xuất, kiểm tra khi thư lỗi và khi bản đồ không tải được.\\
+KT-08 & API-90, AT-08 & Kiểm tra tiến trình ở hai giải trùng BIB; đối chiếu dữ liệu API với thanh tiến trình và nhật ký trạm trên trang tra cứu (Mục~\ref{subsec:giao-dien-thuc-te}).\\
+KT-09 & API-78--83 & Đối chiếu quyền xem và xuất, kiểm tra khi thư lỗi và khi gửi thông báo không có người nhận.\\
 KT-10 & Kế hoạch 50 và 100 VĐV & Chưa có số đo P95, tỷ lệ bỏ sót và sai số đồng hồ trên tải mục tiêu.\\
 KT-11 & TAP 5, 8, 64, 68 & Đo đồng hồ thật và đối chiếu hàng chờ, ACK, thời gian gốc cùng số vòng sau khi kết nối lại.\\
 KT-12 & AT-04, 10, 11, 25 & Chạy phản hồi VNPay Sandbox lặp, muộn và khoản thu dư. Kiểm tra yêu cầu hoàn.\\
@@ -77,22 +77,22 @@ Mã AT dẫn tới ma trận chấp nhận trong đặc tả API \cite{api}. S�
 
 Ưu tiên chạy lại KT-19 đến KT-22 bằng đầu đọc thật để đo độ lệch đồng hồ, tỷ lệ mất lượt và khả năng đọc bù khi nhiều VĐV qua thảm. Phạm vi kiểm chứng hiện tại chưa bao gồm giao dịch và gửi thư thật, triển khai Supabase, tải ngoài hiện trường và giao diện nghiệp vụ hoàn chỉnh.
 
-\textbf{Tiêu chí cần hoàn tất.} Với FR-06, cần xác định ngưỡng gián đoạn và thử cả tuyến hợp lệ có nhiều đoạn lẫn tuyến thực sự đứt quãng. Với FR-16 và BR-11, cần thống nhất cách hiển thị pace, kiểm tra từng đoạn có đủ hai mốc và quãng đường dương. Với FR-22, cần kiểm tra riêng đầu ra theo từng VĐV nếu bổ sung danh sách chi tiết. Tệp thống kê hiện tại được nghiệm thu theo tổng số và từng nhóm trên cùng bộ lọc.
+\textbf{Tiêu chí cần hoàn tất.} Với FR-06, cần xác định ngưỡng gián đoạn và thử cả tuyến hợp lệ có nhiều đoạn lẫn tuyến thực sự đứt quãng. Với FR-16 và BR-11, giao diện đã hiển thị pace từng đoạn; cần thống nhất cách làm tròn giữa giao diện và máy chủ, kiểm tra từng đoạn có đủ hai mốc và quãng đường dương. Với FR-22, cần kiểm tra riêng đầu ra theo từng VĐV nếu bổ sung danh sách chi tiết. Tệp thống kê hiện tại được nghiệm thu theo tổng số và từng nhóm trên cùng bộ lọc.
 
 \input{Contents/gioi_han}
 
 \subsection{Kế hoạch phát triển đề xuất}\label{subsec:ke-hoach}
-Mốc tuần tính từ đầu giai đoạn tiếp theo và chưa phải lịch cam kết của nhóm.
+Giao diện cho cả 22 ca sử dụng đã được hiện thực và chạy thử trọn vòng đời giải với dữ liệu mẫu (Mục~\ref{subsec:giao-dien-thuc-te}). Kế hoạch dưới đây tập trung vào các giới hạn ở Mục~\ref{subsec:gioi-han}. Mốc tuần tính từ đầu giai đoạn tiếp theo và chưa phải lịch cam kết của nhóm.
 \begin{table}[H]\centering\small
 \caption{Kế hoạch tám tuần theo đầu ra có thể kiểm tra}
 \begin{tabularx}{\linewidth}{L{1.7cm}XX}\toprule
 Tuần & Hạng mục & Điều kiện đánh giá\\\midrule
-1--2 & Tích hợp phiên, hồ sơ và tra cứu giải trên Next.js. Chuẩn bị bộ dữ liệu giả. & Người dùng đăng nhập, đổi giải và chỉ đọc được thông tin đúng phạm vi.\\
-3--4 & Hoàn thiện cấu hình, đăng ký, thanh toán thử, duyệt và phát kit. & Truy từ đơn đến BIB và chip, có bằng chứng cho trường hợp trùng, hết suất và thanh toán muộn.\\
-5--6 & Tích hợp ba thảm mô phỏng với giao diện điều hành, xử lý cờ. & Tái hiện mất mạng, xác nhận từng lượt sau khôi phục, kiểm tra bảng chưa đủ điều kiện chốt.\\
-7 & Hoàn tất tra cứu, khiếu nại, hiệu chỉnh và chứng nhận. & Đối chiếu bản trước và sau sửa, giữ đúng hạn khiếu nại.\\
-8 & Chạy kiểm thử tích hợp, tải và khôi phục. Tổng hợp ảnh cùng nhật ký. & Công bố môi trường, số liệu đo và lỗi còn mở. Thử thiết bị thật khi có điều kiện.\\
+1--2 & Triển khai lên môi trường thật (Vercel, Supabase, Brevo), cấu hình tên miền và sao lưu. & Chạy lại trọn vòng đời một giải mẫu trên môi trường triển khai, gửi thư thật, khôi phục được từ bản sao lưu.\\
+3--4 & Thuê hoặc mượn bộ đầu đọc RFID và chip qua một đơn vị tính giờ; viết bộ chuyển định dạng cho Bridge. & Đo tỷ lệ đọc sót, độ lệch đồng hồ và độ trễ đến trang tra cứu khi nhiều VĐV qua thảm cùng lúc (KT-10, KT-11, KT-19--KT-22).\\
+5--6 & Kiểm thử tải 50--100 VĐV đồng thời và kiểm thử khả dụng với ban tổ chức, nhân viên quầy, VĐV ngoài nhóm. & Có số đo P95 của các API chính và danh sách lỗi khả dụng đã sửa.\\
+7 & Bổ sung đối soát tự động với ngân hàng hoặc cổng thanh toán, chuyển nhượng BIB. & Đơn được xác nhận thanh toán không cần đối soát tay; chuyển nhượng giữ lịch sử đầy đủ.\\
+8 & Thử nghiệm tại một giải phong trào nhỏ có ban tổ chức thật. & Báo cáo số liệu thực tế, lỗi còn mở và phản hồi của người dùng.\\
 \bottomrule\end{tabularx}\end{table}
 
 \subsection{Kết luận}
-Giá trị của thiết kế nằm ở khả năng giải thích một kết quả từ hồ sơ ban đầu đến phiên bản đã công bố. Một lượt đọc có thể được bảo toàn làm chứng cứ mà vẫn chưa đủ điều kiện tính hạng. Việc tiếp theo cần ưu tiên là chạy trọn một giải mô phỏng, bao gồm cả trường hợp mất kết nối và khiếu nại sau công bố, để kiểm tra tính nhất quán giữa các phân hệ.
+Giá trị của thiết kế nằm ở khả năng giải thích một kết quả từ hồ sơ ban đầu đến phiên bản đã công bố. Một lượt đọc có thể được bảo toàn làm chứng cứ mà vẫn chưa đủ điều kiện tính hạng. Nhóm đã chạy trọn một giải mô phỏng trên giao diện, từ đăng ký, đối soát, phát kit, ghi nhận RFID mô phỏng đến xác minh, công bố, khiếu nại và hiệu chỉnh sau công bố. Việc tiếp theo cần ưu tiên là lặp lại kịch bản này với đầu đọc RFID thật và trên môi trường triển khai để đo các chỉ số còn thiếu.

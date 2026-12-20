@@ -45,7 +45,7 @@ Xem [bảng đối chiếu UC](../docs/so-do-v4/DOI_CHIEU_22_UC.md) để tìm t
 
 ## Ảnh giao diện đã hiện thực (Mục 5, "Giao diện đã hiện thực theo ca sử dụng")
 
-Thư mục `giao-dien/` chứa 71 ảnh chụp ngày 20/12/2026 từ nhánh `Huy-frontend` chạy cục bộ. Tên tệp bắt đầu bằng mã ca sử dụng: `UC06-2-gan-chip.png` thuộc UC06.2 (dấu chấm trong mã UC đổi thành gạch ngang để LaTeX không nhầm phần mở rộng). Mỗi ca sử dụng có ít nhất một ảnh thao tác và một ảnh kết quả. Dữ liệu là hai giải mẫu "Giải chạy phong trào SprintHub 2026" và "Giải chạy SprintHub mùa 2 - 2027" với tài khoản thử `demo-bc-*@example.com`.
+Thư mục `giao-dien/` chứa 71 ảnh JPEG (rộng 1440 px, nén để PDF nhẹ hơn) chụp ngày 20/12/2026 từ nhánh `Huy-frontend` chạy cục bộ. Tên tệp bắt đầu bằng mã ca sử dụng: `UC06-2-gan-chip.jpg` thuộc UC06.2 (dấu chấm trong mã UC đổi thành gạch ngang để LaTeX không nhầm phần mở rộng). Mỗi ca sử dụng có ít nhất một ảnh thao tác và một ảnh kết quả. Dữ liệu là hai giải mẫu "Giải chạy phong trào SprintHub 2026" và "Giải chạy SprintHub mùa 2 - 2027" với tài khoản thử `demo-bc-*@example.com`.
 
 ## Ảnh khảo sát thị trường (Mục 2.1)
 

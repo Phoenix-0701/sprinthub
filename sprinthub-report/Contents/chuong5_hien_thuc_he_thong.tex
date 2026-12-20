@@ -13,7 +13,7 @@ FR-06\newline Tuyến GPX & API-27 kiểm tra XML, tọa độ và tối thiểu
 \addlinespace
 FR-07\newline Duyệt đơn & Phát súng đầu khóa API-49--51 toàn giải. Đơn chờ duyệt đã tất toán và đơn miễn phí đủ chứng cứ được xử lý theo BR-21. & Không thể suy ra cách xử lý chỉ từ trạng thái chờ duyệt. Cần kiểm tra riêng giao dịch, giá chốt, biên lai giữ suất và số dư như Mục~\ref{subsec:khoa-duyet}.\\
 \addlinespace
-FR-16\newline Pace & API-90 tính pace tích lũy từ START tới mốc liên tục cuối. Khi đã công bố, pace toàn chặng của người hoàn thành hợp lệ dựa trên Chip Time và chiều dài cự ly. & Các mốc qua trạm cho biết thời điểm và quãng đường cộng dồn. Phản hồi hiện chưa có pace riêng giữa từng cặp trạm như CP1 và CP2.\\
+FR-16\newline Pace & API-90 tính pace tích lũy từ START tới mốc liên tục cuối. Khi đã công bố, pace toàn chặng của người hoàn thành hợp lệ dựa trên Chip Time và chiều dài cự ly. & Trang tra cứu BIB tính thời gian và pace của từng đoạn (ví dụ CP1 đến FINISH) từ hai mốc liên tiếp và khoảng cách cộng dồn mà API-90 trả về (Hình~\ref{fig:UC13-tra-cuu-tien-trinh}). Máy chủ chưa trả pace từng đoạn, nên cần thống nhất cách làm tròn giữa giao diện và máy chủ.\\
 \addlinespace
 FR-22\newline Xuất tệp & API-83 xuất thống kê PDF hoặc Excel cùng bộ lọc với API-82. Excel có hai trang tính Tổng quan và Phân nhóm. Tệp ghi thời điểm xuất UTC và phiên bản, trạng thái nếu đã có bảng. & Mỗi dòng phân nhóm tổng hợp số liệu theo cự ly, giới tính và nhóm tuổi. Tệp chưa có danh sách chi tiết từng người kèm BIB và thành tích.\\
 \addlinespace
@@ -43,7 +43,7 @@ Khách có thể tra cứu công khai trước khi đăng nhập. Tác nghiệp 
 \bottomrule
 \endfoot
 Chung & Đăng nhập, đăng ký tài khoản, xác minh email, khôi phục mật khẩu, hồ sơ cá nhân. & FR-01, FR-02 \\
-Người xem (máy tính, điện thoại) & Danh sách giải, thông tin giải, tra cứu theo BIB, bản đồ tiến trình và nhật ký, bảng kết quả công khai. & FR-18, FR-19 \\
+Người xem (máy tính, điện thoại) & Danh sách giải, thông tin giải, tra cứu theo BIB, thanh tiến trình theo km và nhật ký qua trạm, bảng kết quả công khai. & FR-18, FR-19 \\
 Runner (máy tính, điện thoại) & Đăng ký giải/chọn cự ly, thanh toán/tải chứng từ, hồ sơ đăng ký và trạng thái, kết quả của tôi, khiếu nại, tải chứng nhận. & FR-07, FR-24--FR-26 \\
 Organizer (máy tính) & Quản lý giải, cấu hình cự ly/nhóm tuổi/checkpoint/wave, tải GPX và xem trước, hồ sơ phê duyệt giải (xuất Word, nộp minh chứng), duyệt đăng ký và đối soát thanh toán, cấp/đổi BIB, kích hoạt Start Wave, phân quyền nhân sự, thống kê và xuất báo cáo, thông báo. & FR-03--FR-08, FR-11, FR-20--FR-24 \\
 Phụ trách chuyên môn (máy tính) & Xem bảng điều hành, xác minh bất thường, xử lý mốc, trạng thái thi đấu và khiếu nại, xem thống kê theo từng quyền được cấp. & FR-03, FR-11, FR-14--FR-17, FR-21, FR-25 \\

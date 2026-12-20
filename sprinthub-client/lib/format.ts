@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 const TZ = "Asia/Ho_Chi_Minh";
 
 export const fmtNumber = (n: number | string | null | undefined) =>
@@ -5,7 +7,7 @@ export const fmtNumber = (n: number | string | null | undefined) =>
 
 export function fmtMoney(v: string | number | null | undefined) {
   const n = Number(v ?? 0);
-  return n === 0 ? "Miễn phí" : `${fmtNumber(n)} đ`;
+  return n === 0 ? tr("Miễn phí") : `${fmtNumber(n)} đ`;
 }
 
 function parts(iso: string) {
@@ -60,7 +62,8 @@ const WEEKDAY: Record<string, string> = {
 /** Chủ nhật, 17.01.2027 */
 export function fmtLongDate(iso?: string | null) {
   if (!iso) return "";
-  return `${WEEKDAY[parts(iso).weekday] ?? ""}, ${fmtDate(iso)}`;
+  const w = WEEKDAY[parts(iso).weekday];
+  return `${w ? tr(w) : ""}, ${fmtDate(iso)}`;
 }
 export function dateParts(iso: string) {
   const p = parts(iso);
@@ -83,8 +86,8 @@ export function fmtMinutes(min: number | string | null | undefined) {
   const m = Math.round(Number(min));
   const h = Math.floor(m / 60);
   const r = m % 60;
-  if (!h) return `${r} phút`;
-  return r ? `${h} giờ ${String(r).padStart(2, "0")}` : `${h} giờ`;
+  if (!h) return tr("{r} phút", { r });
+  return r ? tr("{h} giờ {m}", { h, m: String(r).padStart(2, "0") }) : tr("{h} giờ", { h });
 }
 
 /** Số ngày từ hôm nay (theo giờ VN) tới ngày đó. */

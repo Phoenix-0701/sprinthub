@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "./i18n";
 import { session, type Session } from "./session";
 import { translateMessage } from "./messages";
 
@@ -72,18 +73,18 @@ function safeJson(text: string) {
 }
 
 function friendly(status: number) {
-  if (status === 0 || status >= 502) return "Không kết nối được máy chủ. Hãy kiểm tra back-end đang chạy.";
-  if (status === 429) return "Bạn thao tác quá nhanh, hãy thử lại sau ít phút.";
-  return "Có lỗi xảy ra, hãy thử lại.";
+  if (status === 0 || status >= 502) return tr("Không kết nối được máy chủ. Hãy kiểm tra back-end đang chạy.");
+  if (status === 429) return tr("Bạn thao tác quá nhanh, hãy thử lại sau ít phút.");
+  return tr("Có lỗi xảy ra, hãy thử lại.");
 }
 
 // Chỉ một lời gọi làm mới token chạy tại một thời điểm, trên mọi tab: server thu hồi cả phiên nếu một refresh token bị gửi hai lần.
 let refreshing: Promise<Session | null> | null = null;
 
-function acrossTabs<T>(fn: () => Promise<T>): Promise<T> {
+async function acrossTabs<T>(fn: () => Promise<T>): Promise<T> {
   // navigator.locks chỉ có trong secure context (https hoặc localhost).
   return typeof navigator !== "undefined" && navigator.locks
-    ? (navigator.locks.request("sprinthub-refresh", fn) as Promise<T>)
+    ? await navigator.locks.request("sprinthub-refresh", fn)
     : fn();
 }
 
@@ -158,5 +159,5 @@ export function saveBlob(blob: Blob, filename: string) {
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) return e.message;
   if (e instanceof Error) return e.message;
-  return "Có lỗi xảy ra, hãy thử lại.";
+  return tr("Có lỗi xảy ra, hãy thử lại.");
 }

@@ -15,17 +15,19 @@ import {
 } from "@/lib/organizer";
 import type { Distance } from "@/lib/races";
 import { activeDistances, sortDistances } from "@/lib/races";
+import { tr, useT } from "@/lib/i18n";
 import { sx } from "@/lib/sx";
 
 /* ---------- Mảnh dùng chung ---------- */
 
 function Field({ id, label, hint, err, full, req, children }: { id: string; label: string; hint?: string; err?: string; full?: boolean; req?: boolean; children: React.ReactNode }) {
+  const { t } = useT();
   return (
     <div style={full ? sx("grid-column:1/-1") : undefined}>
-      <label data-req={req || undefined} htmlFor={id} style={lbl}>{label}</label>
+      <label data-req={req || undefined} htmlFor={id} style={lbl}>{t(label)}</label>
       {req && isValidElement(children) ? cloneElement(children as React.ReactElement<Record<string, unknown>>, { "aria-required": true }) : children}
-      {hint && !err && <p style={sx("margin:4px 0 0;font-size:13px;color:#56617A")}>{hint}</p>}
-      {err && <p role="alert" style={sx("margin:4px 0 0;color:#A8340A;font-size:14px;font-weight:600")}>{err}</p>}
+      {hint && !err && <p style={sx("margin:4px 0 0;font-size:13px;color:#56617A")}>{t(hint)}</p>}
+      {err && <p role="alert" style={sx("margin:4px 0 0;color:#A8340A;font-size:14px;font-weight:600")}>{t(err)}</p>}
     </div>
   );
 }
@@ -39,7 +41,7 @@ function useBusy() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
-  async function run(fn: () => Promise<unknown>, done = "Đã lưu.") {
+  async function run(fn: () => Promise<unknown>, done = tr("Đã lưu.")) {
     setBusy(true);
     setErr("");
     setOk("");
@@ -58,28 +60,30 @@ function useBusy() {
 }
 
 function Feedback({ err, ok }: { err: string; ok: string }) {
-  if (err) return <div style={sx("margin-top:12px")}><Notice tone="error">{err}</Notice></div>;
-  if (ok) return <p role="status" style={sx("margin:10px 0 0;color:#00695E;font-weight:700")}>{ok}</p>;
+  const { t } = useT();
+  if (err) return <div style={sx("margin-top:12px")}><Notice tone="error">{t(err)}</Notice></div>;
+  if (ok) return <p role="status" style={sx("margin:10px 0 0;color:#00695E;font-weight:700")}>{t(ok)}</p>;
   return null;
 }
 
 /** Ngày + giờ theo giờ Việt Nam, trả ISO. */
 function DateTime({ id, day, clock, onDay, onClock, disabled, bad }: { id: string; day: string; clock: string; onDay: (v: string) => void; onClock: (v: string) => void; disabled?: boolean; bad?: boolean }) {
+  const { t } = useT();
   return (
     <div style={sx("display:flex;gap:8px")}>
       <input id={id} type="date" value={day} disabled={disabled} onChange={(e) => onDay(e.target.value)} style={{ ...inp(bad), flex: "1 1 60%" }} />
-      <input aria-label="Giờ" type="time" value={clock} disabled={disabled} onChange={(e) => onClock(e.target.value)} style={{ ...inp(bad), flex: "1 1 40%" }} />
+      <input aria-label={t("Giờ")} type="time" value={clock} disabled={disabled} onChange={(e) => onClock(e.target.value)} style={{ ...inp(bad), flex: "1 1 40%" }} />
     </div>
   );
 }
 
 export const lockedNote = (r: OrgRaceDetail) =>
   r.status === "RUNNING"
-    ? "Giải đang chạy. Cự ly, tuyến đường và Start Wave đã khóa để bảo vệ dữ liệu thời gian. Dời giờ xuất phát cần ghi lý do."
+    ? tr("Giải đang chạy. Cự ly, tuyến đường và Start Wave đã khóa để bảo vệ dữ liệu thời gian. Dời giờ xuất phát cần ghi lý do.")
     : r.status === "FINISHED"
-      ? "Giải đã kết thúc, cấu hình chỉ còn để xem."
+      ? tr("Giải đã kết thúc, cấu hình chỉ còn để xem.")
       : r.status === "CANCELLED"
-        ? "Giải đã hủy, cấu hình chỉ còn để xem."
+        ? tr("Giải đã hủy, cấu hình chỉ còn để xem.")
         : "";
 
 /* ---------- 1. Thông tin chung (API-16, API-18) ---------- */
@@ -121,6 +125,7 @@ function checkInfo(f: InfoState) {
 }
 
 export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreated?: (id: string) => void }) {
+  const { t } = useT();
   const [f, setF] = useState<InfoState>(() => infoFrom(race));
   const [show, setShow] = useState(false);
   const b = useBusy();
@@ -154,7 +159,7 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
     const ok = await b.run(async () => {
       if (race) await saveRace(race.maGiai, body);
       else newId = (await createRace(body)).maGiai;
-    }, race ? "Đã lưu thông tin giải." : "Đã tạo bản nháp.");
+    }, race ? t("Đã lưu thông tin giải.") : t("Đã tạo bản nháp."));
     if (ok) {
       refresh(race?.maGiai ?? newId);
       if (newId) onCreated?.(newId);
@@ -163,16 +168,16 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
 
   return (
     <form onSubmit={submit} noValidate>
-      {locked && !ro && <p style={small}>Hồ sơ đã duyệt nên thông tin chung đã khóa. Bạn vẫn bật hoặc tắt được theo dõi trực tiếp.</p>}
+      {locked && !ro && <p style={small}>{t("Hồ sơ đã duyệt nên thông tin chung đã khóa. Bạn vẫn bật hoặc tắt được theo dõi trực tiếp.")}</p>}
       <div style={grid}>
         <Field req id="f-ten" label="Tên giải" err={bad("tenGiai")} full>
-          <input id="f-ten" value={f.tenGiai} onChange={set("tenGiai")} disabled={locked} placeholder="Ví dụ: Phố Biển Xuân 2027" style={inp(!!bad("tenGiai"))} />
+          <input id="f-ten" value={f.tenGiai} onChange={set("tenGiai")} disabled={locked} placeholder={t("Ví dụ: Phố Biển Xuân 2027")} style={inp(!!bad("tenGiai"))} />
         </Field>
         <Field req id="f-dv" label="Đơn vị tổ chức" err={bad("donViToChuc")}>
           <input id="f-dv" value={f.donViToChuc} onChange={set("donViToChuc")} disabled={locked} style={inp(!!bad("donViToChuc"))} />
         </Field>
         <Field req id="f-dd" label="Địa điểm" err={bad("diaDiem")}>
-          <input id="f-dd" value={f.diaDiem} onChange={set("diaDiem")} disabled={locked} placeholder="Công viên Biển Đông, Đà Nẵng" style={inp(!!bad("diaDiem"))} />
+          <input id="f-dd" value={f.diaDiem} onChange={set("diaDiem")} disabled={locked} placeholder={t("Công viên Biển Đông, Đà Nẵng")} style={inp(!!bad("diaDiem"))} />
         </Field>
         <Field req id="f-run" label="Ngày và giờ chạy" err={bad("runD")}>
           <DateTime id="f-run" day={f.runD} clock={f.runT} disabled={locked} bad={!!bad("runD")} onDay={(v) => setF({ ...f, runD: v })} onClock={(v) => setF({ ...f, runT: v })} />
@@ -204,14 +209,14 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
         <label style={sx("grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer")}>
           <input type="checkbox" checked={f.track} disabled={ro} onChange={(e) => setF({ ...f, track: e.target.checked })} style={sx("width:20px;height:20px;margin-top:2px;accent-color:#0F1A36")} />
           <span>
-            <span style={sx("font-weight:600")}>Cho phép theo dõi trực tiếp</span>
-            <span style={sx("display:block;font-size:14px;color:#56617A")}>Người xem thấy VĐV qua từng trạm trong ngày chạy.</span>
+            <span style={sx("font-weight:600")}>{t("Cho phép theo dõi trực tiếp")}</span>
+            <span style={sx("display:block;font-size:14px;color:#56617A")}>{t("Người xem thấy VĐV qua từng trạm trong ngày chạy.")}</span>
           </span>
         </label>
       </div>
       {!ro && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:10px;margin-top:20px")}>
-          <button type="submit" disabled={b.busy} style={btnO}>{b.busy ? "Đang lưu…" : race ? "Lưu thông tin" : "Tạo bản nháp và tiếp tục"}</button>
+          <button type="submit" disabled={b.busy} style={btnO}>{t(b.busy ? "Đang lưu…" : race ? "Lưu thông tin" : "Tạo bản nháp và tiếp tục")}</button>
         </div>
       )}
       <Feedback err={b.err} ok={b.ok} />
@@ -241,23 +246,25 @@ function checkDist(x: DistDraft) {
 }
 
 export function DistanceSection({ race }: { race: OrgRaceDetail }) {
+  const { t } = useT();
   const list = sortDistances(activeDistances(race.cuLy));
   const [adding, setAdding] = useState(list.length === 0);
   const editable = canEditCore(race.status);
   return (
     <div>
-      {list.length === 0 && !adding && <p style={small}>Chưa có cự ly nào.</p>}
+      {list.length === 0 && !adding && <p style={small}>{t("Chưa có cự ly nào.")}</p>}
       {list.map((d) => <DistanceCard key={d.maCuLy} race={race} d={d} editable={editable} />)}
       {editable && (adding ? (
         <DistanceCard race={race} editable onDone={() => setAdding(false)} />
       ) : (
-        <button type="button" onClick={() => setAdding(true)} style={{ ...btnL, marginTop: 16, borderStyle: "dashed" }}>+ Thêm cự ly</button>
+        <button type="button" onClick={() => setAdding(true)} style={{ ...btnL, marginTop: 16, borderStyle: "dashed" }}>+ {t("Thêm cự ly")}</button>
       ))}
     </div>
   );
 }
 
 function DistanceCard({ race, d, editable, onDone }: { race: OrgRaceDetail; d?: Distance; editable: boolean; onDone?: () => void }) {
+  const { t } = useT();
   const [x, setX] = useState(() => distFrom(d));
   const [ask, setAsk] = useState(false);
   const b = useBusy();
@@ -285,7 +292,7 @@ function DistanceCard({ race, d, editable, onDone }: { race: OrgRaceDetail; d?: 
         // Cự ly mới có sẵn bộ nhóm tuổi mặc định để không phải nhập tay.
         await saveAgeGroups(made.maCuLy, defaultAgeGroups(body.tuoiToiThieu)).catch(() => undefined);
       }
-    }, d ? "Đã lưu cự ly." : "Đã thêm cự ly.");
+    }, d ? t("Đã lưu cự ly.") : t("Đã thêm cự ly."));
     if (ok) {
       refresh(race.maGiai);
       onDone?.();
@@ -293,14 +300,14 @@ function DistanceCard({ race, d, editable, onDone }: { race: OrgRaceDetail; d?: 
   }
   async function remove() {
     if (!d) return;
-    const ok = await b.run(() => deleteDistance(d.maCuLy), "Đã xóa cự ly.");
+    const ok = await b.run(() => deleteDistance(d.maCuLy), t("Đã xóa cự ly."));
     if (ok) refresh(race.maGiai);
   }
 
   return (
-    <section aria-label={d ? `Cự ly ${d.tenCuLy}` : "Cự ly mới"} style={card}>
+    <section aria-label={d ? t("Cự ly {ten}", { ten: d.tenCuLy }) : t("Cự ly mới")} style={card}>
       <div style={sx("display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px")}>
-        <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>{d ? d.tenCuLy : "Cự ly mới"}</h3>
+        <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>{d ? d.tenCuLy : t("Cự ly mới")}</h3>
         {d && <span style={small}>{fmtMoney(d.lePhi)} · BIB {d.tienToBib ?? ""}{d.bibTu}–{d.tienToBib ?? ""}{d.bibDen}</span>}
       </div>
       <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px")}>
@@ -315,14 +322,14 @@ function DistanceCard({ race, d, editable, onDone }: { race: OrgRaceDetail; d?: 
       </div>
       {editable && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:14px")}>
-          <button type="button" onClick={save} disabled={b.busy} style={btnN}>{b.busy ? "Đang lưu…" : d ? "Lưu cự ly" : "Thêm cự ly"}</button>
-          {!d && <button type="button" onClick={onDone} style={btnL}>Bỏ</button>}
-          {d && !ask && <button type="button" onClick={() => setAsk(true)} style={btnD}>Xóa cự ly</button>}
+          <button type="button" onClick={save} disabled={b.busy} style={btnN}>{t(b.busy ? "Đang lưu…" : d ? "Lưu cự ly" : "Thêm cự ly")}</button>
+          {!d && <button type="button" onClick={onDone} style={btnL}>{t("Bỏ")}</button>}
+          {d && !ask && <button type="button" onClick={() => setAsk(true)} style={btnD}>{t("Xóa cự ly")}</button>}
           {d && ask && (
             <span style={sx("display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px")}>
-              <span style={sx("font-weight:600;color:#A8340A")}>Xóa {d.tenCuLy}? Cự ly đã có người đăng ký sẽ không xóa được.</span>
-              <button type="button" onClick={remove} style={btnD}>Xóa</button>
-              <button type="button" onClick={() => setAsk(false)} style={btnL}>Không</button>
+              <span style={sx("font-weight:600;color:#A8340A")}>{t("Xóa {ten}? Cự ly đã có người đăng ký sẽ không xóa được.", { ten: d.tenCuLy })}</span>
+              <button type="button" onClick={remove} style={btnD}>{t("Xóa")}</button>
+              <button type="button" onClick={() => setAsk(false)} style={btnL}>{t("Không")}</button>
             </span>
           )}
         </div>
@@ -344,11 +351,11 @@ function checkAges(rows: AgeRow[], minAge: number) {
   for (const g of ["MALE", "FEMALE"] as const) {
     const list = rows.filter((r) => r.gioiTinhPhanHang === g).sort((a, b) => a.tuoiMin - b.tuoiMin);
     if (!list.length) continue;
-    const who = g === "MALE" ? "Nam" : "Nữ";
-    if (list[0].tuoiMin !== minAge) return `${who}: nhóm đầu tiên phải bắt đầu từ ${minAge} tuổi (tuổi tối thiểu của cự ly).`;
+    const who = tr(g === "MALE" ? "Nam" : "Nữ");
+    if (list[0].tuoiMin !== minAge) return tr("{gioi}: nhóm đầu tiên phải bắt đầu từ {n} tuổi (tuổi tối thiểu của cự ly).", { gioi: who, n: minAge });
     for (let i = 0; i < list.length; i++) {
-      if (list[i].tuoiMax < list[i].tuoiMin) return `${who}: nhóm "${list[i].tenNhom}" có tuổi đến nhỏ hơn tuổi từ.`;
-      if (i && list[i].tuoiMin !== list[i - 1].tuoiMax + 1) return `${who}: các nhóm phải liền nhau, nhóm sau bắt đầu ngay sau tuổi cuối của nhóm trước.`;
+      if (list[i].tuoiMax < list[i].tuoiMin) return tr("{gioi}: nhóm \"{ten}\" có tuổi đến nhỏ hơn tuổi từ.", { gioi: who, ten: list[i].tenNhom });
+      if (i && list[i].tuoiMin !== list[i - 1].tuoiMax + 1) return tr("{gioi}: các nhóm phải liền nhau, nhóm sau bắt đầu ngay sau tuổi cuối của nhóm trước.", { gioi: who });
     }
   }
   if (rows.some((r) => !r.tenNhom.trim())) return "Đặt tên cho mọi nhóm tuổi.";
@@ -356,6 +363,7 @@ function checkAges(rows: AgeRow[], minAge: number) {
 }
 
 function AgeGroups({ race, d, editable }: { race: OrgRaceDetail; d: Distance; editable: boolean }) {
+  const { t } = useT();
   const [rows, setRows] = useState<AgeRow[]>(() => ageFrom(d));
   const [open, setOpen] = useState(false);
   const b = useBusy();
@@ -371,14 +379,14 @@ function AgeGroups({ race, d, editable }: { race: OrgRaceDetail; d: Distance; ed
   async function save() {
     const msg = checkAges(rows, minAge);
     if (msg) return b.setErr(msg);
-    const ok = await b.run(() => saveAgeGroups(d.maCuLy, rows.map((r) => ({ maNhomTuoi: r.maNhomTuoi, tenNhom: r.tenNhom, gioiTinhPhanHang: r.gioiTinhPhanHang, tuoiMin: r.tuoiMin, tuoiMax: r.tuoiMax }))), "Đã lưu nhóm tuổi.");
+    const ok = await b.run(() => saveAgeGroups(d.maCuLy, rows.map((r) => ({ maNhomTuoi: r.maNhomTuoi, tenNhom: r.tenNhom, gioiTinhPhanHang: r.gioiTinhPhanHang, tuoiMin: r.tuoiMin, tuoiMax: r.tuoiMax }))), t("Đã lưu nhóm tuổi."));
     if (ok) refresh(race.maGiai);
   }
 
   return (
     <div style={sx("margin-top:18px;border-top:1px solid #EEF2F7;padding-top:12px")}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={sx("display:flex;align-items:center;gap:8px;min-height:44px;padding:0;background:none;border:none;font:inherit;font-weight:700;color:#0F1A36;cursor:pointer")}>
-        <span aria-hidden="true">{open ? "▾" : "▸"}</span> Nhóm tuổi xếp hạng ({d.nhomTuoi.length})
+        <span aria-hidden="true">{open ? "▾" : "▸"}</span> {t("Nhóm tuổi xếp hạng")} ({d.nhomTuoi.length})
       </button>
       {!open && d.nhomTuoi.length > 0 && <p style={{ ...small, margin: 0 }}>{rows.map((r) => r.tenNhom).join(" · ")}</p>}
       {open && (
@@ -387,23 +395,23 @@ function AgeGroups({ race, d, editable }: { race: OrgRaceDetail; d: Distance; ed
             <table style={sx("width:100%;min-width:520px;border-collapse:collapse;font-size:14px")}>
               <thead>
                 <tr style={sx("text-align:left;color:#56617A")}>
-                  <th style={sx("padding:6px 8px 6px 0;font-weight:600")}>Tên nhóm</th><th style={sx("padding:6px 8px;font-weight:600")}>Giới</th>
-                  <th style={sx("padding:6px 8px;font-weight:600")}>Từ tuổi</th><th style={sx("padding:6px 8px;font-weight:600")}>Đến tuổi</th><th />
+                  <th style={sx("padding:6px 8px 6px 0;font-weight:600")}>{t("Tên nhóm")}</th><th style={sx("padding:6px 8px;font-weight:600")}>{t("Giới")}</th>
+                  <th style={sx("padding:6px 8px;font-weight:600")}>{t("Từ tuổi")}</th><th style={sx("padding:6px 8px;font-weight:600")}>{t("Đến tuổi")}</th><th />
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.key} style={sx("border-top:1px solid #EEF2F7")}>
-                    <td style={sx("padding:6px 8px 6px 0")}><input aria-label="Tên nhóm" value={r.tenNhom} disabled={!editable} onChange={(e) => upd(r.key, { tenNhom: e.target.value })} style={inp()} /></td>
+                    <td style={sx("padding:6px 8px 6px 0")}><input aria-label={t("Tên nhóm")} value={r.tenNhom} disabled={!editable} onChange={(e) => upd(r.key, { tenNhom: e.target.value })} style={inp()} /></td>
                     <td style={sx("padding:6px 8px;width:110px")}>
-                      <select aria-label="Giới" value={r.gioiTinhPhanHang} disabled={!editable} onChange={(e) => upd(r.key, { gioiTinhPhanHang: e.target.value as "MALE" | "FEMALE" })} style={inp()}>
-                        <option value="MALE">Nam</option><option value="FEMALE">Nữ</option>
+                      <select aria-label={t("Giới")} value={r.gioiTinhPhanHang} disabled={!editable} onChange={(e) => upd(r.key, { gioiTinhPhanHang: e.target.value as "MALE" | "FEMALE" })} style={inp()}>
+                        <option value="MALE">{t("Nam")}</option><option value="FEMALE">{t("Nữ")}</option>
                       </select>
                     </td>
-                    <td style={sx("padding:6px 8px;width:96px")}><input aria-label="Từ tuổi" inputMode="numeric" value={r.tuoiMin} disabled={!editable} onChange={(e) => upd(r.key, { tuoiMin: Number(e.target.value) || 0 })} style={inp()} /></td>
-                    <td style={sx("padding:6px 8px;width:96px")}><input aria-label="Đến tuổi" inputMode="numeric" value={r.tuoiMax} disabled={!editable} onChange={(e) => upd(r.key, { tuoiMax: Number(e.target.value) || 0 })} style={inp()} /></td>
+                    <td style={sx("padding:6px 8px;width:96px")}><input aria-label={t("Từ tuổi")} inputMode="numeric" value={r.tuoiMin} disabled={!editable} onChange={(e) => upd(r.key, { tuoiMin: Number(e.target.value) || 0 })} style={inp()} /></td>
+                    <td style={sx("padding:6px 8px;width:96px")}><input aria-label={t("Đến tuổi")} inputMode="numeric" value={r.tuoiMax} disabled={!editable} onChange={(e) => upd(r.key, { tuoiMax: Number(e.target.value) || 0 })} style={inp()} /></td>
                     <td style={sx("padding:6px 0;width:60px;text-align:right")}>
-                      {editable && <button type="button" aria-label={`Xóa nhóm ${r.tenNhom}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))} style={sx("min-width:44px;min-height:44px;background:none;border:none;color:#A8340A;font-size:20px;cursor:pointer")}>×</button>}
+                      {editable && <button type="button" aria-label={t("Xóa nhóm {ten}", { ten: r.tenNhom })} onClick={() => setRows(rows.filter((x) => x.key !== r.key))} style={sx("min-width:44px;min-height:44px;background:none;border:none;color:#A8340A;font-size:20px;cursor:pointer")}>×</button>}
                     </td>
                   </tr>
                 ))}
@@ -416,12 +424,12 @@ function AgeGroups({ race, d, editable }: { race: OrgRaceDetail; d: Distance; ed
                 const last = [...rows].sort((a, b) => b.tuoiMax - a.tuoiMax)[0];
                 const from = last ? Math.min(last.tuoiMax + 1, 99) : minAge;
                 setRows([...rows, { key: `n${Date.now()}`, tenNhom: "", gioiTinhPhanHang: "MALE", tuoiMin: from, tuoiMax: 99 }]);
-              }} style={btnL}>+ Thêm nhóm</button>
-              <button type="button" onClick={() => setRows(defaultAgeGroups(minAge).map((r, i) => ({ ...r, key: `d${i}` })))} style={btnL}>Dùng bộ mặc định</button>
-              <button type="button" onClick={save} disabled={b.busy} style={btnN}>{b.busy ? "Đang lưu…" : "Lưu nhóm tuổi"}</button>
+              }} style={btnL}>+ {t("Thêm nhóm")}</button>
+              <button type="button" onClick={() => setRows(defaultAgeGroups(minAge).map((r, i) => ({ ...r, key: `d${i}` })))} style={btnL}>{t("Dùng bộ mặc định")}</button>
+              <button type="button" onClick={save} disabled={b.busy} style={btnN}>{t(b.busy ? "Đang lưu…" : "Lưu nhóm tuổi")}</button>
             </div>
           )}
-          <p style={{ ...small, marginTop: 8 }}>Nhóm của mỗi giới bắt đầu từ tuổi tối thiểu ({minAge}) và nối liền nhau. Nhóm đã có VĐV thì không đổi được.</p>
+          <p style={{ ...small, marginTop: 8 }}>{t("Nhóm của mỗi giới bắt đầu từ tuổi tối thiểu ({n}) và nối liền nhau. Nhóm đã có VĐV thì không đổi được.", { n: minAge })}</p>
           <Feedback err={b.err} ok={b.ok} />
         </div>
       )}
@@ -478,13 +486,14 @@ async function gpxText(file: File | null, dataUrl: string | null) {
 }
 
 const freshStops = (km: number): Stop[] => [
-  { key: "s", ten: "Xuất phát", loai: "START", km: "0", cot: "" },
-  { key: "f", ten: "Về đích", loai: "FINISH", km: String(km), cot: "" },
+  { key: "s", ten: tr("Xuất phát"), loai: "START", km: "0", cot: "" },
+  { key: "f", ten: tr("Về đích"), loai: "FINISH", km: String(km), cot: "" },
 ];
 
 function DistTabs({ list, pick, on }: { list: Distance[]; pick: (i: number) => void; on: number }) {
+  const { t } = useT();
   return (
-    <div role="tablist" aria-label="Chọn cự ly" style={sx("display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px")}>
+    <div role="tablist" aria-label={t("Chọn cự ly")} style={sx("display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px")}>
       {list.map((d, i) => (
         <button key={d.maCuLy} role="tab" type="button" aria-selected={i === on} onClick={() => pick(i)}
           style={sx(`min-height:44px;min-width:64px;padding:0 16px;background:${i === on ? "#0F1A36" : "#fff"};color:${i === on ? "#fff" : "#0F1A36"};border:1.5px solid #0F1A36;border-radius:0;font:inherit;font-weight:700;cursor:pointer`)}>
@@ -496,9 +505,10 @@ function DistTabs({ list, pick, on }: { list: Distance[]; pick: (i: number) => v
 }
 
 export function RouteSection({ race }: { race: OrgRaceDetail }) {
+  const { t } = useT();
   const list = sortDistances(activeDistances(race.cuLy));
   const [on, setOn] = useState(0);
-  if (!list.length) return <p style={small}>Thêm cự ly trước, rồi quay lại vẽ tuyến đường.</p>;
+  if (!list.length) return <p style={small}>{t("Thêm cự ly trước, rồi quay lại vẽ tuyến đường.")}</p>;
   const d = list[Math.min(on, list.length - 1)];
   return (
     <div>
@@ -509,6 +519,7 @@ export function RouteSection({ race }: { race: OrgRaceDetail }) {
 }
 
 function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
+  const { t } = useT();
   const km = Number(d.chieuDaiKm);
   const [stops, setStops] = useState<Stop[]>(() => (d.tram.length ? stopsFrom(d) : freshStops(km)));
   const [file, setFile] = useState<File | null>(null);
@@ -525,7 +536,7 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
   function check() {
     if (stops.length < 2) return "Cần ít nhất trạm xuất phát và về đích.";
     if (stops[0].loai !== "START" || Number(stops[0].km) !== 0) return "Trạm đầu tiên là Xuất phát, ở km 0.";
-    if (stops[stops.length - 1].loai !== "FINISH" || Number(stops[stops.length - 1].km) !== km) return `Trạm cuối là Về đích, ở đúng km ${km}.`;
+    if (stops[stops.length - 1].loai !== "FINISH" || Number(stops[stops.length - 1].km) !== km) return t("Trạm cuối là Về đích, ở đúng km {km}.", { km });
     for (let i = 1; i < stops.length; i++) if (!(Number(stops[i].km) > Number(stops[i - 1].km))) return "Km của các trạm phải tăng dần.";
     if (stops.some((s) => !s.ten.trim())) return "Đặt tên cho mọi trạm.";
     if (stops.some((s) => !(Number(s.cot) >= 1))) return "Điền giờ cắt (COT) cho mọi trạm, kể cả Xuất phát: số phút từ lúc súng nổ, ít nhất 1.";
@@ -542,7 +553,7 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
     if (needFile && !file) return b.setErr(d.tram.length ? "Thêm trạm mới cần tải lại tệp GPX của tuyến." : "Chọn tệp GPX của tuyến trước khi lưu.");
     const ok = await b.run(async () => {
       const track = gpxTrack(await gpxText(file, d.tepGPX));
-      if (file && track.pts.length < 2) throw new Error("Tệp GPX cần ít nhất 2 điểm (trkpt hoặc rtept).");
+      if (file && track.pts.length < 2) throw new Error(t("Tệp GPX cần ít nhất 2 điểm (trkpt hoặc rtept)."));
       // Tọa độ từng trạm lấy theo vị trí km trên tuyến GPX; giữ tọa độ cũ nếu không đọc được tệp.
       const where = (s: Stop) => (track.pts.length >= 2 ? pointAt(track, Number(s.km), km) : { viDo: s.lat ?? 0, kinhDo: s.lng ?? 0 });
       if (file) await saveRoute(d.maCuLy, file, stops.map((s, i) => ({ ...form(s, i), ...where(s) })));
@@ -551,7 +562,7 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
         for (const old of d.tram) if (!keep.has(old.id)) await deleteStation(old.id);
         for (const [i, s] of stops.entries()) await editStation(s.id!, { ...form(s, i), ...where(s) });
       }
-    }, "Đã lưu tuyến đường.");
+    }, t("Đã lưu tuyến đường."));
     if (ok) {
       setFile(null);
       refresh(race.maGiai);
@@ -562,12 +573,12 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
     <div style={card}>
       <div style={sx("display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px")}>
         <div>
-          <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>Tuyến {d.tenCuLy}</h3>
-          <p style={{ ...small, margin: "2px 0 0" }}>{d.tepGPX ? "Đã có tệp GPX." : "Chưa có tệp GPX."} Dài {km} km.</p>
+          <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>{t("Tuyến {ten}", { ten: d.tenCuLy })}</h3>
+          <p style={{ ...small, margin: "2px 0 0" }}>{t(d.tepGPX ? "Đã có tệp GPX." : "Chưa có tệp GPX.")} {t("Dài {km} km.", { km })}</p>
         </div>
         {editable && (
           <label style={{ ...btnL, position: "relative" }}>
-            {file ? file.name : d.tepGPX ? "Thay tệp GPX" : "Chọn tệp GPX"}
+            {file ? file.name : t(d.tepGPX ? "Thay tệp GPX" : "Chọn tệp GPX")}
             <input type="file" accept=".gpx,application/gpx+xml" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
           </label>
         )}
@@ -578,17 +589,17 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
           return (
             <li key={s.key} style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #EEF2F7")}>
               <span aria-hidden="true" style={sx(`flex:none;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:${fixed ? "#0F1A36" : "#FF5A1F"};color:${fixed ? "#fff" : "#0F1A36"}`)}>{s.loai === "START" ? "S" : s.loai === "FINISH" ? "F" : i}</span>
-              <input aria-label={`Tên trạm ${i + 1}`} value={s.ten} disabled={!editable} onChange={(e) => upd(s.key, { ten: e.target.value })} style={{ ...inp(), flex: "1 1 150px", width: "auto", minWidth: 0 }} />
+              <input aria-label={t("Tên trạm {n}", { n: i + 1 })} value={s.ten} disabled={!editable} onChange={(e) => upd(s.key, { ten: e.target.value })} style={{ ...inp(), flex: "1 1 150px", width: "auto", minWidth: 0 }} />
               <label style={sx("flex:1 1 100px;display:flex;align-items:center;gap:4px")}>
-                <input aria-label={`Km của ${s.ten}`} inputMode="decimal" value={s.km} disabled={!editable || fixed} onChange={(e) => upd(s.key, { km: e.target.value })} style={inp()} />
+                <input aria-label={t("Km của {ten}", { ten: s.ten })} inputMode="decimal" value={s.km} disabled={!editable || fixed} onChange={(e) => upd(s.key, { km: e.target.value })} style={inp()} />
                 <span style={small}>km</span>
               </label>
               <label style={sx("flex:1 1 110px;display:flex;align-items:center;gap:4px")}>
-                <input aria-label={`COT của ${s.ten} (phút)`} inputMode="numeric" value={s.cot} disabled={!editable} onChange={(e) => upd(s.key, { cot: e.target.value })} placeholder="COT" style={inp()} />
-                <span style={small}>phút</span>
+                <input aria-label={t("COT của {ten} (phút)", { ten: s.ten })} inputMode="numeric" value={s.cot} disabled={!editable} onChange={(e) => upd(s.key, { cot: e.target.value })} placeholder="COT" style={inp()} />
+                <span style={small}>{t("phút")}</span>
               </label>
               {editable && !fixed ? (
-                <button type="button" aria-label={`Xóa ${s.ten}`} onClick={() => setStops(stops.filter((x) => x.key !== s.key))} style={sx("min-width:44px;min-height:44px;background:none;border:none;color:#A8340A;font-size:20px;cursor:pointer")}>×</button>
+                <button type="button" aria-label={t("Xóa {ten}", { ten: s.ten })} onClick={() => setStops(stops.filter((x) => x.key !== s.key))} style={sx("min-width:44px;min-height:44px;background:none;border:none;color:#A8340A;font-size:20px;cursor:pointer")}>×</button>
               ) : <span style={sx("width:44px")} />}
             </li>
           );
@@ -601,11 +612,11 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
             const prev = Number(stops[stops.length - 2]?.km ?? 0);
             const mid = Math.round(((prev + km) / 2) * 10) / 10;
             setStops([...stops.slice(0, -1), { key: `c${Date.now()}`, ten: `CP${n}`, loai: "CP", km: String(mid), cot: "" }, stops[stops.length - 1]]);
-          }} style={btnL}>+ Thêm trạm</button>
-          <button type="button" onClick={save} disabled={b.busy} style={btnN}>{b.busy ? "Đang lưu…" : "Lưu tuyến đường"}</button>
+          }} style={btnL}>+ {t("Thêm trạm")}</button>
+          <button type="button" onClick={save} disabled={b.busy} style={btnN}>{t(b.busy ? "Đang lưu…" : "Lưu tuyến đường")}</button>
         </div>
       )}
-      <p style={{ ...small, marginTop: 8 }}>COT là số phút tối đa từ lúc xuất phát tới trạm. Trạm mới cần tải lại tệp GPX để hệ thống tính tọa độ.</p>
+      <p style={{ ...small, marginTop: 8 }}>{t("COT là số phút tối đa từ lúc xuất phát tới trạm. Trạm mới cần tải lại tệp GPX để hệ thống tính tọa độ.")}</p>
       <Feedback err={b.err} ok={b.ok} />
     </div>
   );
@@ -619,12 +630,14 @@ const WAVE_LOOK: Record<string, [string, string, string]> = {
 };
 
 export function WaveSection({ race }: { race: OrgRaceDetail }) {
+  const { t } = useT();
   const list = sortDistances(activeDistances(race.cuLy));
-  if (!list.length) return <p style={small}>Thêm cự ly trước, rồi đặt giờ xuất phát cho từng đợt (wave).</p>;
+  if (!list.length) return <p style={small}>{t("Thêm cự ly trước, rồi đặt giờ xuất phát cho từng đợt (wave).")}</p>;
   return <div>{list.map((d) => <WaveCard key={d.maCuLy} race={race} d={d} />)}</div>;
 }
 
 function WaveCard({ race, d }: { race: OrgRaceDetail; d: Distance }) {
+  const { t } = useT();
   const waves = [...d.wave].sort((a, b) => (a.scheduledStartTime ?? "").localeCompare(b.scheduledStartTime ?? ""));
   const runDay = isoToDay(race.thoiGianToChuc);
   const [name, setName] = useState(`Wave ${String.fromCharCode(65 + waves.length)}`);
@@ -636,7 +649,7 @@ function WaveCard({ race, d }: { race: OrgRaceDetail; d: Distance }) {
 
   async function add() {
     if (!name.trim() || !day || !clock) return b.setErr("Đặt tên, ngày và giờ xuất phát.");
-    const ok = await b.run(() => addWave(d.maCuLy, name.trim(), vnToIso(day, clock)), "Đã thêm wave.");
+    const ok = await b.run(() => addWave(d.maCuLy, name.trim(), vnToIso(day, clock)), t("Đã thêm wave."));
     if (ok) {
       setName(`Wave ${String.fromCharCode(66 + waves.length)}`);
       refresh(race.maGiai);
@@ -644,15 +657,15 @@ function WaveCard({ race, d }: { race: OrgRaceDetail; d: Distance }) {
   }
 
   return (
-    <section aria-label={`Lịch xuất phát ${d.tenCuLy}`} style={card}>
+    <section aria-label={t("Lịch xuất phát {ten}", { ten: d.tenCuLy })} style={card}>
       <h3 style={sx("margin:0 0 8px;font-size:19px;font-weight:800")}>{d.tenCuLy}</h3>
-      {waves.length === 0 && <p style={{ ...small, margin: "0 0 8px" }}>Chưa có wave. Cần ít nhất một wave đang chờ để nộp hồ sơ.</p>}
+      {waves.length === 0 && <p style={{ ...small, margin: "0 0 8px" }}>{t("Chưa có wave. Cần ít nhất một wave đang chờ để nộp hồ sơ.")}</p>}
       {waves.map((w) => <WaveRow key={w.id} race={race} w={w} />)}
       {open && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px dashed #CBD5E1")}>
-          <div style={sx("flex:1 1 140px")}><label data-req htmlFor={`wn-${d.maCuLy}`} style={lbl}>Tên wave mới</label><input id={`wn-${d.maCuLy}`} value={name} onChange={(e) => setName(e.target.value)} style={inp()} /></div>
-          <div style={sx("flex:2 1 240px")}><label data-req htmlFor={`wt-${d.maCuLy}`} style={lbl}>Giờ xuất phát dự kiến</label><DateTime id={`wt-${d.maCuLy}`} day={day} clock={clock} onDay={setDay} onClock={setClock} /></div>
-          <button type="button" onClick={add} disabled={b.busy} style={btnN}>{b.busy ? "Đang thêm…" : "+ Thêm wave"}</button>
+          <div style={sx("flex:1 1 140px")}><label data-req htmlFor={`wn-${d.maCuLy}`} style={lbl}>{t("Tên wave mới")}</label><input id={`wn-${d.maCuLy}`} value={name} onChange={(e) => setName(e.target.value)} style={inp()} /></div>
+          <div style={sx("flex:2 1 240px")}><label data-req htmlFor={`wt-${d.maCuLy}`} style={lbl}>{t("Giờ xuất phát dự kiến")}</label><DateTime id={`wt-${d.maCuLy}`} day={day} clock={clock} onDay={setDay} onClock={setClock} /></div>
+          <button type="button" onClick={add} disabled={b.busy} style={btnN}>{b.busy ? t("Đang thêm…") : `+ ${t("Thêm wave")}`}</button>
         </div>
       )}
       <Feedback err={b.err} ok={b.ok} />
@@ -661,6 +674,7 @@ function WaveCard({ race, d }: { race: OrgRaceDetail; d: Distance }) {
 }
 
 function WaveRow({ race, w }: { race: OrgRaceDetail; w: Distance["wave"][number] }) {
+  const { t } = useT();
   const [name, setName] = useState(w.name);
   const [day, setDay] = useState(isoToDay(w.scheduledStartTime));
   const [clock, setClock] = useState(isoToClock(w.scheduledStartTime));
@@ -674,25 +688,25 @@ function WaveRow({ race, w }: { race: OrgRaceDetail; w: Distance["wave"][number]
 
   async function save() {
     if (running && !reason.trim()) return b.setErr("Giải đang chạy: ghi lý do dời giờ để lưu vào nhật ký.");
-    const ok = await b.run(() => moveWave(w.id, { gioDuKien: vnToIso(day, clock), tenWave: name.trim(), ...(reason.trim() ? { lyDo: reason.trim() } : {}) }), "Đã lưu wave.");
+    const ok = await b.run(() => moveWave(w.id, { gioDuKien: vnToIso(day, clock), tenWave: name.trim(), ...(reason.trim() ? { lyDo: reason.trim() } : {}) }), t("Đã lưu wave."));
     if (ok) refresh(race.maGiai);
   }
   async function remove() {
-    const ok = await b.run(() => deleteWave(w.id), "Đã xóa wave.");
+    const ok = await b.run(() => deleteWave(w.id), t("Đã xóa wave."));
     if (ok) refresh(race.maGiai);
   }
 
   return (
     <div style={sx("padding:8px 0;border-top:1px solid #EEF2F7")}>
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:center")}>
-        <input aria-label="Tên wave" value={name} disabled={!editable} onChange={(e) => setName(e.target.value)} style={{ ...inp(), flex: "1 1 140px", width: "auto" }} />
+        <input aria-label={t("Tên wave")} value={name} disabled={!editable} onChange={(e) => setName(e.target.value)} style={{ ...inp(), flex: "1 1 140px", width: "auto" }} />
         <div style={sx("flex:2 1 240px")}><DateTime id={`w-${w.id}`} day={day} clock={clock} disabled={!editable} onDay={setDay} onClock={setClock} /></div>
-        <span style={tag(look[1], look[2])}>{look[0]}</span>
-        {editable && changed && <button type="button" onClick={save} disabled={b.busy} style={btnN}>Lưu</button>}
-        {editable && !running && <button type="button" onClick={remove} disabled={b.busy} aria-label={`Xóa ${w.name}`} style={sx("min-width:44px;min-height:44px;background:none;border:none;color:#A8340A;font-size:20px;cursor:pointer")}>×</button>}
+        <span style={tag(look[1], look[2])}>{t(look[0])}</span>
+        {editable && changed && <button type="button" onClick={save} disabled={b.busy} style={btnN}>{t("Lưu")}</button>}
+        {editable && !running && <button type="button" onClick={remove} disabled={b.busy} aria-label={t("Xóa {ten}", { ten: w.name })} style={sx("min-width:44px;min-height:44px;background:none;border:none;color:#A8340A;font-size:20px;cursor:pointer")}>×</button>}
       </div>
       {editable && changed && running && (
-        <input aria-label="Lý do dời giờ" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do dời giờ (bắt buộc khi giải đang chạy)" style={{ ...inp(), marginTop: 8 }} />
+        <input aria-label={t("Lý do dời giờ")} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("Lý do dời giờ (bắt buộc khi giải đang chạy)")} style={{ ...inp(), marginTop: 8 }} />
       )}
       <Feedback err={b.err} ok={b.ok} />
     </div>
@@ -702,6 +716,7 @@ function WaveRow({ race, w }: { race: OrgRaceDetail; w: Distance["wave"][number]
 /* ---------- 5. Hồ sơ xin phép (API-20, API-21) ---------- */
 
 export function DossierSection({ race }: { race: OrgRaceDetail }) {
+  const { t } = useT();
   const [file, setFile] = useState<File | null>(null);
   const [agree, setAgree] = useState(false);
   const word = useBusy();
@@ -711,20 +726,20 @@ export function DossierSection({ race }: { race: OrgRaceDetail }) {
   const warn = race.canhBaoCauHinh;
 
   async function download() {
-    await word.run(async () => saveBlob(await apiBlob(`/organizer/races/${race.maGiai}/dossier/pending-word`, "POST"), "ho-so-giai.docx"), "Đã tải hồ sơ Word.");
+    await word.run(async () => saveBlob(await apiBlob(`/organizer/races/${race.maGiai}/dossier/pending-word`, "POST"), "ho-so-giai.docx"), t("Đã tải hồ sơ Word."));
   }
   async function submit() {
     if (!file) return send.setErr("Chọn bản hồ sơ đã đóng dấu (PDF, PNG hoặc JPG).");
     if (!agree) return send.setErr("Đánh dấu ô cam kết trước khi nộp.");
-    const ok = await send.run(() => submitProof(race.maGiai, file), "Đã nộp hồ sơ. Giải đã được duyệt và hiện trên trang công khai.");
+    const ok = await send.run(() => submitProof(race.maGiai, file), t("Đã nộp hồ sơ. Giải đã được duyệt và hiện trên trang công khai."));
     if (ok) refresh(race.maGiai);
   }
 
   if (approved && race.status !== "CANCELLED")
     return (
       <div style={card}>
-        <span style={tag("#D6F5F0", "#00695E")}>HỒ SƠ ĐÃ DUYỆT</span>
-        <p style={sx("margin:10px 0 0")}>Hồ sơ đã được duyệt{race.hoSo?.confirmedAt ? ` ngày ${fmtDate(race.hoSo.confirmedAt)}` : ""}. Giải hiện trên trang công khai và nhận đăng ký theo lịch đã đặt.</p>
+        <span style={tag("#D6F5F0", "#00695E")}>{t("HỒ SƠ ĐÃ DUYỆT")}</span>
+        <p style={sx("margin:10px 0 0")}>{race.hoSo?.confirmedAt ? t("Hồ sơ đã được duyệt ngày {ngay}.", { ngay: fmtDate(race.hoSo.confirmedAt) }) : t("Hồ sơ đã được duyệt.")} {t("Giải hiện trên trang công khai và nhận đăng ký theo lịch đã đặt.")}</p>
       </div>
     );
 
@@ -733,30 +748,30 @@ export function DossierSection({ race }: { race: OrgRaceDetail }) {
       {warn.length > 0 && (
         <div style={sx("margin-bottom:16px")}>
           <Notice tone="warn">
-            <strong>Cần sửa trước khi nộp:</strong>
+            <strong>{t("Cần sửa trước khi nộp:")}</strong>
             <ul style={sx("margin:6px 0 0;padding-left:18px")}>{warn.map((w, i) => <li key={i}>{w.message}</li>)}</ul>
           </Notice>
         </div>
       )}
       <ol style={sx("list-style:none;margin:0;padding:0;display:grid;gap:16px")}>
         <li style={card}>
-          <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>1. Tải hồ sơ Word</h3>
-          <p style={{ ...small, margin: "4px 0 12px" }}>Hệ thống điền sẵn thông tin giải, cự ly, tuyến đường và lịch xuất phát. In ra, ký và đóng dấu đơn vị tổ chức.</p>
-          <button type="button" onClick={download} disabled={word.busy} style={btnN}>{word.busy ? "Đang tạo…" : "Tải hồ sơ Word"}</button>
+          <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>1. {t("Tải hồ sơ Word")}</h3>
+          <p style={{ ...small, margin: "4px 0 12px" }}>{t("Hệ thống điền sẵn thông tin giải, cự ly, tuyến đường và lịch xuất phát. In ra, ký và đóng dấu đơn vị tổ chức.")}</p>
+          <button type="button" onClick={download} disabled={word.busy} style={btnN}>{t(word.busy ? "Đang tạo…" : "Tải hồ sơ Word")}</button>
           <Feedback err={word.err} ok={word.ok} />
         </li>
         <li style={card}>
-          <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>2. Nộp bản có dấu mộc</h3>
-          <p style={{ ...small, margin: "4px 0 12px" }}>Chụp hoặc quét bản đã đóng dấu. Nhận PDF, PNG hoặc JPG, tối đa 15 MB.</p>
+          <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>2. {t("Nộp bản có dấu mộc")}</h3>
+          <p style={{ ...small, margin: "4px 0 12px" }}>{t("Chụp hoặc quét bản đã đóng dấu. Nhận PDF, PNG hoặc JPG, tối đa 15 MB.")}</p>
           <label style={{ ...btnL, position: "relative" }}>
-            {file ? file.name : "Chọn tệp hồ sơ"}
+            {file ? file.name : t("Chọn tệp hồ sơ")}
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
           </label>
           <label style={sx("display:flex;gap:10px;align-items:flex-start;margin-top:14px;cursor:pointer")}>
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={sx("width:20px;height:20px;margin-top:2px;accent-color:#0F1A36")} />
-            <span>Tôi cam kết hồ sơ đúng 100% với thực tế tổ chức và chịu trách nhiệm về nội dung đã nộp.</span>
+            <span>{t("Tôi cam kết hồ sơ đúng 100% với thực tế tổ chức và chịu trách nhiệm về nội dung đã nộp.")}</span>
           </label>
-          <button type="button" onClick={submit} disabled={send.busy} style={{ ...btnO, marginTop: 14 }}>{send.busy ? "Đang nộp…" : "Nộp hồ sơ"}</button>
+          <button type="button" onClick={submit} disabled={send.busy} style={{ ...btnO, marginTop: 14 }}>{t(send.busy ? "Đang nộp…" : "Nộp hồ sơ")}</button>
           <Feedback err={send.err} ok={send.ok} />
         </li>
       </ol>
@@ -767,10 +782,11 @@ export function DossierSection({ race }: { race: OrgRaceDetail }) {
 /* ---------- 6. Sao chép và hủy giải (API-17, API-19) ---------- */
 
 export function CloneForm({ race, onClose }: { race: OrgRaceDetail; onClose: () => void }) {
+  const { t } = useT();
   const router = useRouter();
   const next = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 365 * 864e5).toISOString() : "");
-  const [name, setName] = useState(`${race.tenGiai} (bản sao)`);
-  const [t, setT] = useState(() => ({
+  const [name, setName] = useState(`${race.tenGiai} (${t("bản sao")})`);
+  const [dt, setDt] = useState(() => ({
     runD: isoToDay(next(race.thoiGianToChuc)), runT: isoToClock(race.thoiGianToChuc) || "05:00",
     openD: isoToDay(next(race.hanMoDangKy)), openT: isoToClock(race.hanMoDangKy) || "08:00",
     closeD: isoToDay(next(race.hanDongDangKy)), closeT: isoToClock(race.hanDongDangKy) || "23:59",
@@ -778,11 +794,11 @@ export function CloneForm({ race, onClose }: { race: OrgRaceDetail; onClose: () 
   const b = useBusy();
   const refresh = useRefreshRace();
   async function go() {
-    if (!name.trim() || !t.runD || !t.openD || !t.closeD) return b.setErr("Điền tên và đủ ba mốc ngày.");
+    if (!name.trim() || !dt.runD || !dt.openD || !dt.closeD) return b.setErr("Điền tên và đủ ba mốc ngày.");
     let id = "";
     const ok = await b.run(async () => {
-      id = (await cloneRace(race.maGiai, { tenGiaiMoi: name.trim(), thoiGianToChucMoi: vnToIso(t.runD, t.runT), hanMoDangKyMoi: vnToIso(t.openD, t.openT), hanDongDangKyMoi: vnToIso(t.closeD, t.closeT) })).maGiai;
-    }, "Đã tạo bản sao nháp.");
+      id = (await cloneRace(race.maGiai, { tenGiaiMoi: name.trim(), thoiGianToChucMoi: vnToIso(dt.runD, dt.runT), hanMoDangKyMoi: vnToIso(dt.openD, dt.openT), hanDongDangKyMoi: vnToIso(dt.closeD, dt.closeT) })).maGiai;
+    }, t("Đã tạo bản sao nháp."));
     if (ok && id) {
       refresh();
       router.push(`/quan-ly/giai/${id}/thong-tin`);
@@ -790,17 +806,17 @@ export function CloneForm({ race, onClose }: { race: OrgRaceDetail; onClose: () 
   }
   return (
     <div style={{ ...card, borderColor: "#0F1A36", borderWidth: 1.5 }}>
-      <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>Sao chép giải thành bản nháp mới</h3>
-      <p style={{ ...small, margin: "4px 0 12px" }}>Giữ cự ly, nhóm tuổi, tuyến đường và wave. Danh sách VĐV, kết quả và hồ sơ không được chép.</p>
+      <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>{t("Sao chép giải thành bản nháp mới")}</h3>
+      <p style={{ ...small, margin: "4px 0 12px" }}>{t("Giữ cự ly, nhóm tuổi, tuyến đường và wave. Danh sách VĐV, kết quả và hồ sơ không được chép.")}</p>
       <div style={grid}>
         <Field id="cl-ten" label="Tên giải mới" full><input id="cl-ten" value={name} onChange={(e) => setName(e.target.value)} style={inp()} /></Field>
-        <Field id="cl-run" label="Ngày chạy"><DateTime id="cl-run" day={t.runD} clock={t.runT} onDay={(v) => setT({ ...t, runD: v })} onClock={(v) => setT({ ...t, runT: v })} /></Field>
-        <Field id="cl-open" label="Mở đăng ký"><DateTime id="cl-open" day={t.openD} clock={t.openT} onDay={(v) => setT({ ...t, openD: v })} onClock={(v) => setT({ ...t, openT: v })} /></Field>
-        <Field id="cl-close" label="Đóng đăng ký"><DateTime id="cl-close" day={t.closeD} clock={t.closeT} onDay={(v) => setT({ ...t, closeD: v })} onClock={(v) => setT({ ...t, closeT: v })} /></Field>
+        <Field id="cl-run" label="Ngày chạy"><DateTime id="cl-run" day={dt.runD} clock={dt.runT} onDay={(v) => setDt({ ...dt, runD: v })} onClock={(v) => setDt({ ...dt, runT: v })} /></Field>
+        <Field id="cl-open" label="Mở đăng ký"><DateTime id="cl-open" day={dt.openD} clock={dt.openT} onDay={(v) => setDt({ ...dt, openD: v })} onClock={(v) => setDt({ ...dt, openT: v })} /></Field>
+        <Field id="cl-close" label="Đóng đăng ký"><DateTime id="cl-close" day={dt.closeD} clock={dt.closeT} onDay={(v) => setDt({ ...dt, closeD: v })} onClock={(v) => setDt({ ...dt, closeT: v })} /></Field>
       </div>
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:16px")}>
-        <button type="button" onClick={go} disabled={b.busy} style={btnO}>{b.busy ? "Đang sao chép…" : "Tạo bản sao"}</button>
-        <button type="button" onClick={onClose} style={btnL}>Đóng</button>
+        <button type="button" onClick={go} disabled={b.busy} style={btnO}>{t(b.busy ? "Đang sao chép…" : "Tạo bản sao")}</button>
+        <button type="button" onClick={onClose} style={btnL}>{t("Đóng")}</button>
       </div>
       <Feedback err={b.err} ok={b.ok} />
     </div>
@@ -808,6 +824,7 @@ export function CloneForm({ race, onClose }: { race: OrgRaceDetail; onClose: () 
 }
 
 export function DangerSection({ race }: { race: OrgRaceDetail }) {
+  const { t } = useT();
   const [ask, setAsk] = useState(false);
   const [reason, setReason] = useState("");
   const b = useBusy();
@@ -817,26 +834,26 @@ export function DangerSection({ race }: { race: OrgRaceDetail }) {
     let n = 0;
     const ok = await b.run(async () => { n = (await cancelRace(race.maGiai, reason.trim())).soNguoiNhan; }, "");
     if (ok) {
-      b.setOk(`Đã hủy giải. ${n} người nhận được thông báo kèm lý do.`);
+      b.setOk(t("Đã hủy giải. {n} người nhận được thông báo kèm lý do.", { n }));
       setAsk(false);
       refresh(race.maGiai);
     }
   }
   return (
     <div style={{ ...card, borderColor: "#A8340A" }}>
-      <h3 style={sx("margin:0;font-size:19px;font-weight:800;color:#A8340A")}>Hủy giải chạy</h3>
-      <p style={sx("margin:6px 0 14px")}>Giải chuyển sang ĐÃ HỦY và ngừng nhận đăng ký. Toàn bộ VĐV đã đăng ký nhận được thông báo. Thao tác này không thể hoàn tác.</p>
+      <h3 style={sx("margin:0;font-size:19px;font-weight:800;color:#A8340A")}>{t("Hủy giải chạy")}</h3>
+      <p style={sx("margin:6px 0 14px")}>{t("Giải chuyển sang ĐÃ HỦY và ngừng nhận đăng ký. Toàn bộ VĐV đã đăng ký nhận được thông báo. Thao tác này không thể hoàn tác.")}</p>
       {done ? (
-        <p style={small}>{race.status === "CANCELLED" ? "Giải này đã hủy." : "Giải đã kết thúc, không hủy được nữa."}</p>
+        <p style={small}>{t(race.status === "CANCELLED" ? "Giải này đã hủy." : "Giải đã kết thúc, không hủy được nữa.")}</p>
       ) : !ask ? (
-        <button type="button" onClick={() => setAsk(true)} style={btnD}>Hủy giải này</button>
+        <button type="button" onClick={() => setAsk(true)} style={btnD}>{t("Hủy giải này")}</button>
       ) : (
         <div>
-          <label data-req htmlFor="ly-do-huy" style={lbl}>Lý do hủy (gửi kèm thông báo cho VĐV)</label>
+          <label data-req htmlFor="ly-do-huy" style={lbl}>{t("Lý do hủy (gửi kèm thông báo cho VĐV)")}</label>
           <textarea id="ly-do-huy" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} style={area()} />
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:12px")}>
-            <button type="button" onClick={go} disabled={!reason.trim() || b.busy} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: reason.trim() ? 1 : 0.45 }}>{b.busy ? "Đang hủy…" : "Xác nhận hủy giải"}</button>
-            <button type="button" onClick={() => { setAsk(false); setReason(""); }} style={btnL}>Không hủy nữa</button>
+            <button type="button" onClick={go} disabled={!reason.trim() || b.busy} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: reason.trim() ? 1 : 0.45 }}>{t(b.busy ? "Đang hủy…" : "Xác nhận hủy giải")}</button>
+            <button type="button" onClick={() => { setAsk(false); setReason(""); }} style={btnL}>{t("Không hủy nữa")}</button>
           </div>
         </div>
       )}

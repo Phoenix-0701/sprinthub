@@ -36,6 +36,7 @@ import {
   BindInput,
   ReplaceInput,
   HandoverInput,
+  HandoverQuery,
 } from './operations.dto.js';
 import { OrderQueries } from './order-queries.service.js';
 import { OrderManagement } from './order-management.service.js';
@@ -212,5 +213,24 @@ export class OperationsController {
   @ApiOperation({ summary: 'API-55 · Bàn giao bộ race-kit' })
   handover(@Req() r: AuthRequest, @Body() data: HandoverInput) {
     return this.kits.handover(r.auth.userId, data);
+  }
+  @Get('staff/races/:maGiai/race-kit/handovers')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({
+    description:
+      'Tổng hợp race-kit đã phát của giải (tổng, đã phát, còn lại, hôm nay, của tôi, theo cự ly) và trang danh sách đã phát, mới nhất trước.',
+    schema: operationResponses.handovers,
+  })
+  @ApiOperation({
+    summary: 'API-101 · Danh sách race-kit đã phát',
+    description:
+      'Cùng phạm vi với API-52: Ban tổ chức của giải hoặc nhân viên quầy race-kit đang hoạt động. Tổng hợp chỉ tính đơn đã duyệt và đã thanh toán. phamVi=today tính theo ngày giờ Việt Nam (UTC+7). q tìm theo tên hoặc số BIB, không phân biệt hoa thường.',
+  })
+  handovers(
+    @Req() r: AuthRequest,
+    @Param('maGiai') id: string,
+    @Query() data: HandoverQuery,
+  ) {
+    return this.kits.handovers(r.auth.userId, id, data);
   }
 }

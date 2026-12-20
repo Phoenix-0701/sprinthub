@@ -6,6 +6,7 @@ import { ApiError, errorText } from "@/lib/api";
 import { dateParts, fmtNumber } from "@/lib/format";
 import { lookOf, type RaceListItem, activeDistances, sortDistances, feeText } from "@/lib/races";
 import { sx } from "@/lib/sx";
+import { useT } from "@/lib/i18n";
 import SiteFooter from "./SiteFooter";
 import SiteHeader, { type NavKey } from "./SiteHeader";
 
@@ -24,8 +25,9 @@ export function Shell({ active, hideSearch, children }: { active?: NavKey; hideS
 /** Cột mốc ngày, hình số áo (BIB) của thiết kế. */
 export function DatePost({ iso, off, size = "md" }: { iso: string | null; off?: boolean; size?: "md" | "sm" }) {
   const p = iso ? dateParts(iso) : null;
+  const { lang } = useT();
   const thisYear = new Date().getFullYear();
-  const mon = p ? `TH ${p.month}${p.year !== thisYear ? `, ${String(p.year).slice(2)}` : ""}` : "";
+  const mon = p ? `${lang === "en" ? new Date(2000, p.month - 1).toLocaleString("en", { month: "short" }).toUpperCase() : `TH ${p.month}`}${p.year !== thisYear ? `, ${String(p.year).slice(2)}` : ""}` : "";
   return (
     <span aria-hidden="true" style={sx(`display:inline-block;min-width:${size === "sm" ? 56 : 64}px;background:#fff;border-radius:6px 6px 2px 2px;box-shadow:inset 0 0 0 1.5px #0F1A36;overflow:hidden;text-align:center`)}>
       <span style={sx(`display:block;height:8px;background:${off ? "#8391A8" : "#FF5A1F"}`)} />
@@ -38,6 +40,7 @@ export function DatePost({ iso, off, size = "md" }: { iso: string | null; off?: 
 /** Một giải dạng hàng: bản RaceCard trong thiết kế. */
 export function RaceRow({ r }: { r: RaceListItem }) {
   const v = lookOf(r);
+  const { t } = useT();
   const dists = sortDistances(activeDistances(r.cuLy)).map((d) => d.tenCuLy);
   return (
     <div className="rc-wrap fade-up">
@@ -48,7 +51,7 @@ export function RaceRow({ r }: { r: RaceListItem }) {
           <span style={sx("display:block;color:#3A4663;font-size:14px")}>{[r.diaDiem, v.note].filter(Boolean).join(", ")}</span>
           <span style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px")}>
             <span style={sx(`padding:2px 8px;background:${v.sBg};color:${v.sFg};font-size:12px;font-weight:800;border-radius:3px`)}>{v.status}</span>
-            {r.quyMoDuKien ? <span style={sx("font-size:12px;font-weight:600;color:#3A4663")}>Quy mô {fmtNumber(r.quyMoDuKien)} VĐV</span> : null}
+            {r.quyMoDuKien ? <span style={sx("font-size:12px;font-weight:600;color:#3A4663")}>{t("Quy mô {n} VĐV", { n: fmtNumber(r.quyMoDuKien) })}</span> : null}
           </span>
         </span>
         <span className="rc-dist" style={sx("display:flex;flex-wrap:wrap;gap:6px")}>
@@ -78,8 +81,9 @@ export function Cta({ look: v, full }: { look: ReturnType<typeof lookOf>; full?:
 }
 
 export function RowSkeleton({ n = 4 }: { n?: number }) {
+  const { t } = useT();
   return (
-    <div aria-busy="true" aria-label="Đang tải">
+    <div aria-busy="true" aria-label={t("Đang tải")}>
       {Array.from({ length: n }).map((_, i) => (
         <div key={i} style={sx("display:flex;gap:24px;align-items:center;padding:18px 0;border-bottom:1px solid #E2E8F0")}>
           <span className="skeleton" style={sx("width:64px;height:58px")} />
@@ -96,12 +100,13 @@ export function RowSkeleton({ n = 4 }: { n?: number }) {
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const notFound = error instanceof ApiError && error.status === 404;
+  const { t } = useT();
   return (
     <div role="alert" style={sx("padding:40px 16px;border-top:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0;text-align:center")}>
-      <div style={sx("font-weight:700;font-size:16px")}>{notFound ? "Không tìm thấy" : "Chưa tải được dữ liệu"}</div>
+      <div style={sx("font-weight:700;font-size:16px")}>{notFound ? t("Không tìm thấy") : t("Chưa tải được dữ liệu")}</div>
       <p style={sx("margin:4px 0 0;color:#3A4663")}>{errorText(error)}</p>
       {onRetry && !notFound && (
-        <button type="button" onClick={onRetry} style={sx("min-height:44px;margin-top:12px;padding:0 18px;background:#0F1A36;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer")}>Thử lại</button>
+        <button type="button" onClick={onRetry} style={sx("min-height:44px;margin-top:12px;padding:0 18px;background:#0F1A36;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer")}>{t("Thử lại")}</button>
       )}
     </div>
   );

@@ -8,6 +8,7 @@ import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { useOrgRace, type OrgRaceDetail } from "@/lib/organizer";
 import { activeDistances, sortDistances } from "@/lib/races";
+import { useT } from "@/lib/i18n";
 import { sx } from "@/lib/sx";
 
 type Perm = "VIEW_PROVISIONAL" | "VERIFY_ANOMALY" | "CONFIRM_DNS_DNF_DSQ" | "HANDLE_DISPUTE" | "VIEW_STATS";
@@ -43,6 +44,7 @@ function usePeople(maGiai: string) {
 }
 
 function Body({ r }: { r: OrgRaceDetail }) {
+  const { t } = useT();
   const people = usePeople(r.maGiai);
   const [showOld, setShowOld] = useState(false);
   const all = people.data?.items ?? [];
@@ -52,33 +54,33 @@ function Body({ r }: { r: OrgRaceDetail }) {
   const staff = live.filter((m) => m.chucDanh === "STAFF");
   return (
     <>
-      <h1 style={H1}>Nhân sự và phân quyền</h1>
-      <p style={sx("margin:4px 0 0;color:#56617A")}>Mời người phụ trách chuyên môn và nhân viên trực quầy, trực trạm cho {r.tenGiai}. Người được mời nhận email, đăng nhập bằng email đó là có quyền.</p>
+      <h1 style={H1}>{t("Nhân sự và phân quyền")}</h1>
+      <p style={sx("margin:4px 0 0;color:#56617A")}>{t("Mời người phụ trách chuyên môn và nhân viên trực quầy, trực trạm cho {ten}. Người được mời nhận email, đăng nhập bằng email đó là có quyền.", { ten: r.tenGiai })}</p>
       {people.isPending && <div style={sx("margin-top:20px")}><RowSkeleton n={3} /></div>}
       {people.isError && <ErrorState error={people.error} onRetry={() => people.refetch()} />}
       {people.data && (
         <>
           <section aria-labelledby="ptcm" style={sx("margin-top:28px")}>
-            <h2 id="ptcm" style={H2}>Phụ trách chuyên môn</h2>
-            <p style={sx("margin:0 0 12px;color:#56617A;font-size:14px")}>Xác minh bất thường, xác nhận DNS/DNF/DSQ và xử lý khiếu nại. Người đã đăng ký chạy giải này không làm được.</p>
+            <h2 id="ptcm" style={H2}>{t("Phụ trách chuyên môn")}</h2>
+            <p style={sx("margin:0 0 12px;color:#56617A;font-size:14px")}>{t("Xác minh bất thường, xác nhận DNS/DNF/DSQ và xử lý khiếu nại. Người đã đăng ký chạy giải này không làm được.")}</p>
             <InviteLead r={r} />
             <div style={sx("display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px;margin-top:12px")}>
               {leads.map((m) => <LeadCard key={m.maNhanSu} r={r} m={m} />)}
             </div>
-            {!leads.length && <p style={sx("margin:12px 0 0;color:#56617A")}>Chưa có ai. Giải cần ít nhất một người để xác minh kết quả và xử lý khiếu nại.</p>}
+            {!leads.length && <p style={sx("margin:12px 0 0;color:#56617A")}>{t("Chưa có ai. Giải cần ít nhất một người để xác minh kết quả và xử lý khiếu nại.")}</p>}
           </section>
           <section aria-labelledby="staff" style={sx("margin-top:36px")}>
-            <h2 id="staff" style={H2}>Nhân viên tác nghiệp</h2>
-            <p style={sx("margin:0 0 12px;color:#56617A;font-size:14px")}>Trực quầy phát race-kit hoặc trực trạm bấm giờ. Một người có thể trực nhiều trạm.</p>
+            <h2 id="staff" style={H2}>{t("Nhân viên tác nghiệp")}</h2>
+            <p style={sx("margin:0 0 12px;color:#56617A;font-size:14px")}>{t("Trực quầy phát race-kit hoặc trực trạm bấm giờ. Một người có thể trực nhiều trạm.")}</p>
             <InviteStaff r={r} />
             <Posts r={r} staff={staff} />
           </section>
           {old.length > 0 && (
             <div style={sx("margin-top:28px")}>
               <button type="button" aria-expanded={showOld} onClick={() => setShowOld(!showOld)} style={sx("min-height:44px;padding:0;background:none;border:none;font:inherit;font-weight:600;color:#0F1A36;text-decoration:underline;cursor:pointer")}>
-                {showOld ? "Ẩn" : "Xem"} {old.length} người đã thu hồi
+                {t(showOld ? "Ẩn {n} người đã thu hồi" : "Xem {n} người đã thu hồi", { n: old.length })}
               </button>
-              {showOld && <ul style={sx("margin:6px 0 0;padding-left:18px;color:#56617A")}>{old.map((m) => <li key={m.maNhanSu}>{m.email} ({m.chucDanh === "PTCM" ? "PTCM" : "nhân viên"})</li>)}</ul>}
+              {showOld && <ul style={sx("margin:6px 0 0;padding-left:18px;color:#56617A")}>{old.map((m) => <li key={m.maNhanSu}>{m.email} ({m.chucDanh === "PTCM" ? "PTCM" : t("nhân viên")})</li>)}</ul>}
             </div>
           )}
         </>
@@ -109,6 +111,7 @@ function useAct(maGiai: string) {
 }
 
 function InviteLead({ r }: { r: OrgRaceDetail }) {
+  const { t } = useT();
   const [email, setEmail] = useState("");
   const [perms, setPerms] = useState<Perm[]>(PERMS.slice(0, 4).map((p) => p[0]));
   const a = useAct(r.maGiai);
@@ -122,26 +125,27 @@ function InviteLead({ r }: { r: OrgRaceDetail }) {
     <form onSubmit={send} noValidate style={card}>
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
         <div style={sx("flex:1 1 260px")}>
-          <label data-req htmlFor="moi-ptcm" style={lbl}>Mời qua email</label>
+          <label data-req htmlFor="moi-ptcm" style={lbl}>{t("Mời qua email")}</label>
           <input id="moi-ptcm" type="email" value={email} onChange={(e) => { setEmail(e.target.value); a.setErr(""); }} placeholder="ten@example.com" style={inp(!!a.err)} />
         </div>
-        <button type="submit" disabled={a.busy} style={btnN}>{a.busy ? "Đang gửi…" : "Gửi lời mời"}</button>
+        <button type="submit" disabled={a.busy} style={btnN}>{t(a.busy ? "Đang gửi…" : "Gửi lời mời")}</button>
       </div>
       <fieldset style={sx("border:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px")}>
-        <legend style={sx("font-size:14px;font-weight:600;margin-bottom:4px;padding:0")}>Quyền được giao</legend>
+        <legend style={sx("font-size:14px;font-weight:600;margin-bottom:4px;padding:0")}>{t("Quyền được giao")}</legend>
         {PERMS.map(([k, label]) => (
           <label key={k} style={sx("display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;font-size:14px")}>
             <input type="checkbox" checked={perms.includes(k)} onChange={() => setPerms(perms.includes(k) ? perms.filter((p) => p !== k) : [...perms, k])} style={sx("width:18px;height:18px;accent-color:#0F1A36")} />
-            {label}
+            {t(label)}
           </label>
         ))}
       </fieldset>
-      {a.err && <div style={sx("margin-top:8px")}><Notice>{a.err}</Notice></div>}
+      {a.err && <div style={sx("margin-top:8px")}><Notice>{t(a.err)}</Notice></div>}
     </form>
   );
 }
 
 function LeadCard({ r, m }: { r: OrgRaceDetail; m: Member }) {
+  const { t } = useT();
   const a = useAct(r.maGiai);
   const [ask, setAsk] = useState(false);
   const st = STATE[m.status];
@@ -154,43 +158,45 @@ function LeadCard({ r, m }: { r: OrgRaceDetail; m: Member }) {
     <div style={card}>
       <div style={sx("display:flex;justify-content:space-between;gap:8px;align-items:flex-start")}>
         <span style={sx("min-width:0;overflow-wrap:anywhere")}>{m.hoTen ? <><strong>{m.hoTen}</strong><span style={sx("display:block;font-size:13px;color:#56617A")}>{m.email}{m.sdt ? ` · ${m.sdt}` : ""}</span></> : <strong>{m.email}</strong>}</span>
-        <span style={tag(st[1], st[2])}>{st[0]}</span>
+        <span style={tag(st[1], st[2])}>{t(st[0])}</span>
       </div>
       <ul style={sx(`list-style:none;margin:10px 0 0;padding:0;opacity:${a.busy ? 0.6 : 1}`)}>
         {PERMS.map(([k, label]) => (
           <li key={k}>
             <label style={sx("display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;font-size:14px")}>
               <input type="checkbox" checked={m.quyenChuyenMon.includes(k)} disabled={a.busy} onChange={() => toggle(k)} style={sx("width:18px;height:18px;accent-color:#0F1A36")} />
-              {label}
+              {t(label)}
             </label>
           </li>
         ))}
       </ul>
       <div style={sx("margin-top:8px")}>
-        {!ask ? <button type="button" onClick={() => setAsk(true)} style={btnD}>Thu hồi</button> : (
+        {!ask ? <button type="button" onClick={() => setAsk(true)} style={btnD}>{t("Thu hồi")}</button> : (
           <span style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:center")}>
-            <span style={sx("font-weight:600;color:#A8340A")}>Thu hồi quyền của người này?</span>
-            <button type="button" disabled={a.busy} onClick={() => a.run(() => api(`/organizer/races/${r.maGiai}/personnel/${m.maNhanSu}`, { method: "DELETE" }))} style={btnD}>Thu hồi</button>
-            <button type="button" onClick={() => setAsk(false)} style={btnL}>Không</button>
+            <span style={sx("font-weight:600;color:#A8340A")}>{t("Thu hồi quyền của người này?")}</span>
+            <button type="button" disabled={a.busy} onClick={() => a.run(() => api(`/organizer/races/${r.maGiai}/personnel/${m.maNhanSu}`, { method: "DELETE" }))} style={btnD}>{t("Thu hồi")}</button>
+            <button type="button" onClick={() => setAsk(false)} style={btnL}>{t("Không")}</button>
           </span>
         )}
       </div>
-      {a.err && <div style={sx("margin-top:8px")}><Notice>{a.err}</Notice></div>}
+      {a.err && <div style={sx("margin-top:8px")}><Notice>{t(a.err)}</Notice></div>}
     </div>
   );
 }
 
 /** Các vị trí trực: quầy race-kit và từng trạm của từng cự ly. */
 function usePosts(r: OrgRaceDetail) {
+  const { t } = useT();
   const dists = sortDistances(activeDistances(r.cuLy));
   const many = dists.length > 1;
-  return dists.flatMap((d) => [...d.tram].sort((a, b) => a.sequenceOrder - b.sequenceOrder).map((t) => ({
-    id: t.id,
-    name: `${many ? `${d.tenCuLy} · ` : ""}${t.name ?? (t.checkpointType === "START" ? "Xuất phát" : t.checkpointType === "FINISH" ? "Về đích" : `Trạm ${t.sequenceOrder}`)}`,
+  return dists.flatMap((d) => [...d.tram].sort((a, b) => a.sequenceOrder - b.sequenceOrder).map((c) => ({
+    id: c.id,
+    name: `${many ? `${d.tenCuLy} · ` : ""}${c.name ?? (c.checkpointType === "START" ? t("Xuất phát") : c.checkpointType === "FINISH" ? t("Về đích") : t("Trạm {n}", { n: c.sequenceOrder }))}`,
   })));
 }
 
 function InviteStaff({ r }: { r: OrgRaceDetail }) {
+  const { t } = useT();
   const posts = usePosts(r);
   const [email, setEmail] = useState("");
   const [kind, setKind] = useState<"KIT_COUNTER" | "CHECKPOINT_STATION">("KIT_COUNTER");
@@ -212,26 +218,26 @@ function InviteStaff({ r }: { r: OrgRaceDetail }) {
     <form onSubmit={send} noValidate style={card}>
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
         <div style={sx("flex:2 1 240px")}>
-          <label data-req htmlFor="moi-staff" style={lbl}>Email nhân viên</label>
+          <label data-req htmlFor="moi-staff" style={lbl}>{t("Email nhân viên")}</label>
           <input id="moi-staff" type="email" value={email} onChange={(e) => { setEmail(e.target.value); a.setErr(""); }} placeholder="ten@example.com" style={inp(!!a.err)} />
         </div>
         <div style={sx("flex:1 1 180px")}>
-          <label data-req htmlFor="nhiem-vu" style={lbl}>Nhiệm vụ</label>
+          <label data-req htmlFor="nhiem-vu" style={lbl}>{t("Nhiệm vụ")}</label>
           <select id="nhiem-vu" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} style={inp()}>
-            <option value="KIT_COUNTER">Quầy race-kit</option>
-            <option value="CHECKPOINT_STATION">Trạm bấm giờ</option>
+            <option value="KIT_COUNTER">{t("Quầy race-kit")}</option>
+            <option value="CHECKPOINT_STATION">{t("Trạm bấm giờ")}</option>
           </select>
         </div>
         <div style={sx("flex:1 1 180px")}>
-          <label htmlFor="khu-vuc" style={lbl}>Khu vực trực (nếu có)</label>
-          <input id="khu-vuc" value={zone} onChange={(e) => setZone(e.target.value)} placeholder="Quầy số 2" style={inp()} />
+          <label htmlFor="khu-vuc" style={lbl}>{t("Khu vực trực (nếu có)")}</label>
+          <input id="khu-vuc" value={zone} onChange={(e) => setZone(e.target.value)} placeholder={t("Quầy số 2")} style={inp()} />
         </div>
-        <button type="submit" disabled={a.busy} style={btnN}>{a.busy ? "Đang gửi…" : "Gửi lời mời"}</button>
+        <button type="submit" disabled={a.busy} style={btnN}>{t(a.busy ? "Đang gửi…" : "Gửi lời mời")}</button>
       </div>
       {kind === "CHECKPOINT_STATION" && (
         <fieldset style={sx("border:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 16px")}>
-          <legend style={sx("font-size:14px;font-weight:600;margin-bottom:4px;padding:0")}>Trạm phụ trách</legend>
-          {posts.length === 0 && <span style={sx("font-size:14px;color:#56617A")}>Chưa có trạm. Thêm tuyến đường trong Thông tin giải trước.</span>}
+          <legend style={sx("font-size:14px;font-weight:600;margin-bottom:4px;padding:0")}>{t("Trạm phụ trách")}</legend>
+          {posts.length === 0 && <span style={sx("font-size:14px;color:#56617A")}>{t("Chưa có trạm. Thêm tuyến đường trong Thông tin giải trước.")}</span>}
           {posts.map((p) => (
             <label key={p.id} style={sx("display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer;font-size:14px")}>
               <input type="checkbox" checked={cps.includes(p.id)} onChange={() => setCps(cps.includes(p.id) ? cps.filter((x) => x !== p.id) : [...cps, p.id])} style={sx("width:18px;height:18px;accent-color:#0F1A36")} />
@@ -240,13 +246,14 @@ function InviteStaff({ r }: { r: OrgRaceDetail }) {
           ))}
         </fieldset>
       )}
-      {a.err && <div style={sx("margin-top:8px")}><Notice>{a.err}</Notice></div>}
+      {a.err && <div style={sx("margin-top:8px")}><Notice>{t(a.err)}</Notice></div>}
     </form>
   );
 }
 
 function Posts({ r, staff }: { r: OrgRaceDetail; staff: Member[] }) {
-  const posts = [{ id: "kit", name: "Quầy race-kit" }, ...usePosts(r)];
+  const { t } = useT();
+  const posts = [{ id: "kit", name: t("Quầy race-kit") }, ...usePosts(r)];
   const a = useAct(r.maGiai);
   const at = (id: string) => staff.filter((m) => (id === "kit" ? m.loaiNhiemVu === "KIT_COUNTER" : m.assignedCheckpointIds.includes(id)));
   function remove(m: Member, post: string) {
@@ -264,17 +271,17 @@ function Posts({ r, staff }: { r: OrgRaceDetail; staff: Member[] }) {
             <div key={p.id} style={card}>
               <div style={sx("display:flex;justify-content:space-between;gap:8px;align-items:center")}>
                 <h3 style={sx("margin:0;font-size:17px;font-weight:800")}>{p.name}</h3>
-                <span style={tag(list.length ? "#EEF2F7" : "#FFE9E1", list.length ? "#3A4663" : "#A8340A")}>{list.length ? `${list.length} NGƯỜI` : "CHƯA CÓ AI"}</span>
+                <span style={tag(list.length ? "#EEF2F7" : "#FFE9E1", list.length ? "#3A4663" : "#A8340A")}>{list.length ? t("{n} NGƯỜI", { n: list.length }) : t("CHƯA CÓ AI")}</span>
               </div>
               <ul style={sx("list-style:none;margin:8px 0 0;padding:0")}>
                 {list.map((m) => (
                   <li key={m.maNhanSu} style={sx("display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #EEF2F7")}>
                     <span style={sx("min-width:0;font-size:14px;overflow-wrap:anywhere")}>
                       {m.hoTen ?? m.email}
-                      {m.status === "INVITED" && <span style={sx("color:#7A4E00")}> · chờ nhận lời</span>}
+                      {m.status === "INVITED" && <span style={sx("color:#7A4E00")}> · {t("chờ nhận lời")}</span>}
                       {m.khuVucTruc && <span style={sx("display:block;color:#56617A;font-size:13px")}>{m.khuVucTruc}</span>}
                     </span>
-                    <button type="button" aria-label={`Bỏ ${m.email} khỏi ${p.name}`} disabled={a.busy} onClick={() => remove(m, p.id)} style={sx("flex:none;min-width:44px;min-height:44px;background:none;border:none;color:#A8340A;font-size:20px;cursor:pointer")}>×</button>
+                    <button type="button" aria-label={t("Bỏ {email} khỏi {noi}", { email: m.email, noi: p.name })} disabled={a.busy} onClick={() => remove(m, p.id)} style={sx("flex:none;min-width:44px;min-height:44px;background:none;border:none;color:#A8340A;font-size:20px;cursor:pointer")}>×</button>
                   </li>
                 ))}
               </ul>
@@ -282,7 +289,7 @@ function Posts({ r, staff }: { r: OrgRaceDetail; staff: Member[] }) {
           );
         })}
       </div>
-      {a.err && <div style={sx("margin-top:8px")}><Notice>{a.err}</Notice></div>}
+      {a.err && <div style={sx("margin-top:8px")}><Notice>{t(a.err)}</Notice></div>}
     </>
   );
 }

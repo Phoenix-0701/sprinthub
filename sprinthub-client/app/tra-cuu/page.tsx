@@ -8,6 +8,7 @@ import { fmtDate, fmtDuration, fmtKm, fmtTime, fmtTimeSec, pace } from "@/lib/fo
 import { usePublicRace, usePublicRaces } from "@/lib/races";
 import { STATUS_LABEL, useProgress } from "@/lib/results";
 import { sx } from "@/lib/sx";
+import { useT } from "@/lib/i18n";
 
 export default function Page() {
   return (
@@ -19,6 +20,7 @@ export default function Page() {
 
 function LookupPage() {
   const router = useRouter();
+  const { t } = useT();
   const params = useSearchParams();
   const live = usePublicRaces({ status: "RUNNING" });
   const done = usePublicRaces({ status: "FINISHED" });
@@ -42,32 +44,32 @@ function LookupPage() {
 
   return (
     <Shell active="lookup" hideSearch>
-      <section aria-label="Tra cứu" style={sx("background:#fff;border-bottom:1px solid #E2E8F0")}>
+      <section aria-label={t("Tra cứu")} style={sx("background:#fff;border-bottom:1px solid #E2E8F0")}>
         <form onSubmit={search} style={sx("max-width:1320px;margin:0 auto;padding:20px clamp(16px,3vw,48px);display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end")}>
           <div style={sx("flex:3 1 280px")}>
-            <label htmlFor="giai" style={sx("display:block;font-weight:600;font-size:13px;margin-bottom:3px")}>Giải chạy</label>
+            <label htmlFor="giai" style={sx("display:block;font-weight:600;font-size:13px;margin-bottom:3px")}>{t("Giải chạy")}</label>
             <select id="giai" value={giai} onChange={(e) => setGiai(e.target.value)} style={sx("width:100%;height:44px;padding:0 36px 0 10px;background:#fff;border:1px solid #8391A8;border-radius:6px")}>
-              {loadingRaces && <option value="">Đang tải...</option>}
-              {!loadingRaces && !races.length && <option value="">Chưa có giải nào đang diễn ra hoặc đã kết thúc</option>}
+              {loadingRaces && <option value="">{t("Đang tải...")}</option>}
+              {!loadingRaces && !races.length && <option value="">{t("Chưa có giải nào đang diễn ra hoặc đã kết thúc")}</option>}
               {races.map((r) => (
-                <option key={r.maGiai} value={r.maGiai}>{r.tenGiai}{r.status === "RUNNING" ? " (đang diễn ra)" : ""}</option>
+                <option key={r.maGiai} value={r.maGiai}>{r.tenGiai}{r.status === "RUNNING" ? ` (${t("đang diễn ra")})` : ""}</option>
               ))}
             </select>
           </div>
           <div style={sx("flex:1 1 140px")}>
-            <label htmlFor="bib" style={sx("display:block;font-weight:600;font-size:13px;margin-bottom:3px")}>Số BIB</label>
+            <label htmlFor="bib" style={sx("display:block;font-weight:600;font-size:13px;margin-bottom:3px")}>{t("Số BIB")}</label>
             <input id="bib" inputMode="numeric" autoComplete="off" value={bib} onChange={(e) => setBib(e.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 10))} style={sx("width:100%;height:44px;padding:0 12px;background:#fff;border:1px solid #8391A8;border-radius:6px;font-weight:600")} />
           </div>
-          <button type="submit" disabled={!giai || !bib} style={sx("flex:0 0 auto;min-height:44px;padding:0 22px;background:#FF5A1F;color:#0F1A36;border:none;border-radius:6px;font-weight:800;cursor:pointer")}>Tra cứu</button>
-          <Link href={giai ? `/ket-qua?giai=${giai}` : "/ket-qua"} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600")}>Xem bảng xếp hạng</Link>
+          <button type="submit" disabled={!giai || !bib} style={sx("flex:0 0 auto;min-height:44px;padding:0 22px;background:#FF5A1F;color:#0F1A36;border:none;border-radius:6px;font-weight:800;cursor:pointer")}>{t("Tra cứu")}</button>
+          <Link href={giai ? `/ket-qua?giai=${giai}` : "/ket-qua"} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600")}>{t("Xem bảng xếp hạng")}</Link>
         </form>
       </section>
 
       <main style={sx("max-width:1320px;margin:0 auto;padding:32px clamp(16px,3vw,48px) 56px;display:flex;flex-direction:column;gap:32px")}>
         {!shown.bib && (
           <div style={sx("padding:40px 16px;border-top:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0;text-align:center;color:#3A4663")}>
-            <div style={sx("font-weight:700;font-size:16px;color:#0F1A36")}>Nhập số BIB để theo dõi</div>
-            <p style={sx("margin:4px 0 0")}>Chọn giải, gõ số trên áo của VĐV. Không cần đăng nhập.</p>
+            <div style={sx("font-weight:700;font-size:16px;color:#0F1A36")}>{t("Nhập số BIB để theo dõi")}</div>
+            <p style={sx("margin:4px 0 0")}>{t("Chọn giải, gõ số trên áo của VĐV. Không cần đăng nhập.")}</p>
           </div>
         )}
         {prog.isLoading && shown.bib && (
@@ -79,7 +81,7 @@ function LookupPage() {
         {prog.isError && <ErrorState error={prog.error} onRetry={() => prog.refetch()} />}
         {prog.data?.trangThai === "CHUA_MO" && (
           <div role="status" style={sx("padding:40px 16px;border-top:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0;text-align:center")}>
-            <div style={sx("font-weight:700;font-size:16px")}>Chưa theo dõi được</div>
+            <div style={sx("font-weight:700;font-size:16px")}>{t("Chưa theo dõi được")}</div>
             <p style={sx("margin:4px 0 0;color:#3A4663")}>{prog.data.message}</p>
           </div>
         )}
@@ -93,10 +95,11 @@ type Found = Exclude<NonNullable<ReturnType<typeof useProgress>["data"]>, { tran
 
 function Result({ p, race }: { p: Found; race?: ReturnType<typeof usePublicRace>["data"] }) {
   const dist = race?.cuLy.find((d) => d.maCuLy === p.maCuLy);
+  const { t } = useT();
   const mats = (dist?.tram ?? [])
     .slice()
     .sort((a, b) => a.sequenceOrder - b.sequenceOrder)
-    .map((t) => ({ id: t.id, name: t.name ?? t.checkpointType, km: Number(t.cumulativeDistanceKm) }));
+    .map((c) => ({ id: c.id, name: c.name ?? c.checkpointType, km: Number(c.cumulativeDistanceKm) }));
   const passed = new Map(p.mocQuaTram.map((m) => [m.maTram, m]));
   // Nếu chưa có danh sách trạm (giải đã ẩn), dùng các mốc đã qua.
   const rail = mats.length ? mats : p.mocQuaTram.map((m) => ({ id: m.maTram, name: m.tenTram ?? m.loaiTram, km: m.km }));
@@ -105,19 +108,19 @@ function Result({ p, race }: { p: Found; race?: ReturnType<typeof usePublicRace>
   const last = [...p.mocQuaTram].sort((a, b) => a.thuTu - b.thuTu).pop();
   const left = Math.max(0, L - Number(p.daQuaKm));
   const progressText = !last
-    ? "Chưa qua trạm nào"
+    ? t("Chưa qua trạm nào")
     : last.loaiTram === "FINISH"
-      ? "Đã về đích"
-      : `Đã qua ${last.tenTram ?? last.loaiTram}, đang trên đường`;
+      ? t("Đã về đích")
+      : t("Đã qua {cp}, đang trên đường", { cp: last.tenTram ?? last.loaiTram });
 
   const official = p.trangThai === "CHINH_THUC" || p.trangThai === "DA_CAP_NHAT";
   const chip = official
     ? p.trangThai === "DA_CAP_NHAT"
-      ? { text: `Đã cập nhật, phiên bản ${p.version.versionNumber}`, bg: "#E2EAFB", fg: "#123F8C" }
-      : { text: "Kết quả chính thức", bg: "#D6F5F0", fg: "#00695E" }
+      ? { text: t("Đã cập nhật, phiên bản {v}", { v: p.version.versionNumber }), bg: "#E2EAFB", fg: "#123F8C" }
+      : { text: t("Kết quả chính thức"), bg: "#D6F5F0", fg: "#00695E" }
     : p.choXacMinh
-      ? { text: "Đang chờ xác minh", bg: "#FCEFC9", fg: "#7A4E00" }
-      : { text: "Tạm thời, có thể đổi đến khi công bố", bg: "#FCEFC9", fg: "#7A4E00" };
+      ? { text: t("Đang chờ xác minh"), bg: "#FCEFC9", fg: "#7A4E00" }
+      : { text: t("Tạm thời, có thể đổi đến khi công bố"), bg: "#FCEFC9", fg: "#7A4E00" };
 
   const ordered = [...p.mocQuaTram].sort((a, b) => a.thuTu - b.thuTu);
   const logs = rail.map((m) => {
@@ -128,9 +131,9 @@ function Result({ p, race }: { p: Found; race?: ReturnType<typeof usePublicRace>
     const segKm = hit && prev ? hit.km - prev.km : null;
     return {
       name: m.name,
-      at: hit ? fmtTimeSec(hit.quaLuc) : "Chưa qua",
+      at: hit ? fmtTimeSec(hit.quaLuc) : t("Chưa qua"),
       km: fmtKm(m.km),
-      seg: segKm !== null ? fmtKm(Number(segKm.toFixed(2))) : hit ? "Xuất phát" : "–",
+      seg: segKm !== null ? fmtKm(Number(segKm.toFixed(2))) : hit ? t("Xuất phát") : "–",
       segTime: segSec !== null ? fmtDuration(segSec) : "–",
       pace: segSec !== null && segKm ? pace(segSec, segKm) : "–",
       color: hit ? "#0F1A36" : "#56617A",
@@ -149,10 +152,10 @@ function Result({ p, race }: { p: Found; race?: ReturnType<typeof usePublicRace>
         </span>
       </section>
 
-      <section aria-label="Tiến trình trên đường chạy" style={sx("border-top:1px solid #E2E8F0;padding:16px 0 8px")}>
+      <section aria-label={t("Tiến trình trên đường chạy")} style={sx("border-top:1px solid #E2E8F0;padding:16px 0 8px")}>
         <div style={sx("display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;font-weight:600")}>
           <span>{progressText}</span>
-          <span style={sx("color:#3A4663;font-weight:500")}>{last?.loaiTram === "FINISH" ? `${fmtKm(L)} hoàn thành` : `Còn khoảng ${fmtKm(Number(left.toFixed(1)))}`}</span>
+          <span style={sx("color:#3A4663;font-weight:500")}>{last?.loaiTram === "FINISH" ? t("{km} hoàn thành", { km: fmtKm(L) }) : t("Còn khoảng {km}", { km: fmtKm(Number(left.toFixed(1))) })}</span>
         </div>
         <div className="rail-scroll" style={sx("overflow-x:auto")}>
           <ol style={sx("list-style:none;margin:16px 0 0;padding:0;position:relative;height:96px;min-width:560px")}>
@@ -169,7 +172,7 @@ function Result({ p, race }: { p: Found; race?: ReturnType<typeof usePublicRace>
                   <span aria-hidden="true" style={sx(`display:block;width:3px;height:6px;margin:0 auto;background:${on ? "#0F1A36" : "#CBD5E1"}`)} />
                   <span style={sx("display:block;margin-top:12px;font-size:13px;line-height:1.3")}>
                     <strong style={sx(`display:block;color:${on ? "#0F1A36" : "#3A4663"}`)}>{m.name}</strong>
-                    <span style={sx("color:#3A4663")}>{on ? fmtTime(passed.get(m.id)!.quaLuc) : "chưa qua"}</span>
+                    <span style={sx("color:#3A4663")}>{on ? fmtTime(passed.get(m.id)!.quaLuc) : t("chưa qua")}</span>
                   </span>
                 </li>
               );
@@ -178,21 +181,21 @@ function Result({ p, race }: { p: Found; race?: ReturnType<typeof usePublicRace>
         </div>
       </section>
 
-      <section aria-label="Chỉ số" style={sx("display:flex;flex-wrap:wrap;gap:16px 48px;padding:4px 0 8px")}>
-        <Stat label={`Gun Time${last && last.loaiTram !== "FINISH" ? ` tới ${last.tenTram ?? ""}` : ""}`} value={fmtDuration(p.gunTimeRoundedSec)} note="Tính từ súng lệnh, xếp hạng chung cuộc" />
-        <Stat label={`Chip Time${last && last.loaiTram !== "FINISH" ? ` tới ${last.tenTram ?? ""}` : ""}`} value={fmtDuration(p.chipTimeRoundedSec)} note="Thời gian thực của bạn, xếp hạng nhóm tuổi" />
-        <Stat label="Pace trung bình" value={p.pace ? p.pace.replace(/\s*\/\s*km$/, "") : "–"} note="Phút mỗi km" />
-        {official && <Stat label="Hạng chung cuộc" value={p.hangGioiTinh ? `#${p.hangGioiTinh}` : "–"} note={`${p.cuLy}, theo giới tính, Gun Time`} />}
-        {official && <Stat label="Hạng nhóm tuổi" value={p.hangNhomTuoi ? `#${p.hangNhomTuoi}` : "–"} note="Theo Chip Time" />}
-        {st && official && <Stat label="Trạng thái" value={st[0]} note={p.version.publishedAt ? `Công bố ${fmtDate(p.version.publishedAt)}` : ""} color={st[1]} />}
+      <section aria-label={t("Chỉ số")} style={sx("display:flex;flex-wrap:wrap;gap:16px 48px;padding:4px 0 8px")}>
+        <Stat label={last && last.loaiTram !== "FINISH" ? t("{m} tới {cp}", { m: "Gun Time", cp: last.tenTram ?? "" }) : "Gun Time"} value={fmtDuration(p.gunTimeRoundedSec)} note={t("Tính từ súng lệnh, xếp hạng chung cuộc")} />
+        <Stat label={last && last.loaiTram !== "FINISH" ? t("{m} tới {cp}", { m: "Chip Time", cp: last.tenTram ?? "" }) : "Chip Time"} value={fmtDuration(p.chipTimeRoundedSec)} note={t("Thời gian thực của bạn, xếp hạng nhóm tuổi")} />
+        <Stat label={t("Pace trung bình")} value={p.pace ? p.pace.replace(/\s*\/\s*km$/, "") : "–"} note={t("Phút mỗi km")} />
+        {official && <Stat label={t("Hạng chung cuộc")} value={p.hangGioiTinh ? `#${p.hangGioiTinh}` : "–"} note={t("{d}, theo giới tính, Gun Time", { d: p.cuLy })} />}
+        {official && <Stat label={t("Hạng nhóm tuổi")} value={p.hangNhomTuoi ? `#${p.hangNhomTuoi}` : "–"} note={t("Theo Chip Time")} />}
+        {st && official && <Stat label={t("Trạng thái")} value={t(st[0])} note={p.version.publishedAt ? t("Công bố {date}", { date: fmtDate(p.version.publishedAt) }) : ""} color={st[1]} />}
       </section>
 
       <section style={sx("border-top:1px solid #E2E8F0;padding:16px 0 8px")}>
-        <h2 style={sx("margin:0 0 4px;font-size:17px;font-weight:800")}>Nhật ký qua trạm</h2>
+        <h2 style={sx("margin:0 0 4px;font-size:17px;font-weight:800")}>{t("Nhật ký qua trạm")}</h2>
         <div style={sx("overflow-x:auto")}>
-          <div role="table" aria-label="Nhật ký qua trạm" style={sx("min-width:560px")}>
+          <div role="table" aria-label={t("Nhật ký qua trạm")} style={sx("min-width:560px")}>
             <div role="row" style={sx("display:grid;grid-template-columns:0.9fr 1.1fr 0.9fr 1fr 1.1fr 0.9fr;gap:12px;padding:6px 0;font-size:13px;color:#56617A;border-top:1px solid #EEF2F7")}>
-              <span role="columnheader">Trạm</span><span role="columnheader">Giờ đi qua</span><span role="columnheader">Km</span><span role="columnheader">Đoạn vừa chạy</span><span role="columnheader">Thời gian đoạn</span><span role="columnheader">Pace đoạn</span>
+              <span role="columnheader">{t("Trạm")}</span><span role="columnheader">{t("Giờ đi qua")}</span><span role="columnheader">Km</span><span role="columnheader">{t("Đoạn vừa chạy")}</span><span role="columnheader">{t("Thời gian đoạn")}</span><span role="columnheader">{t("Pace đoạn")}</span>
             </div>
             {logs.map((l) => (
               <div key={l.name + l.km} role="row" style={sx(`display:grid;grid-template-columns:0.9fr 1.1fr 0.9fr 1fr 1.1fr 0.9fr;gap:12px;padding:8px 0;border-top:1px solid #EEF2F7;color:${l.color}`)}>
@@ -202,7 +205,7 @@ function Result({ p, race }: { p: Found; race?: ReturnType<typeof usePublicRace>
             ))}
           </div>
         </div>
-        <p style={sx("margin:6px 0;font-size:13px;color:#56617A")}>Trang này chỉ hiện tên, BIB và thành tích. Số điện thoại, email và ngày sinh không hiển thị công khai.{!done ? " Dữ liệu tự cập nhật mỗi 30 giây." : ""}</p>
+        <p style={sx("margin:6px 0;font-size:13px;color:#56617A")}>{t("Trang này chỉ hiện tên, BIB và thành tích. Số điện thoại, email và ngày sinh không hiển thị công khai.")}{!done ? " " + t("Dữ liệu tự cập nhật mỗi 30 giây.") : ""}</p>
       </section>
     </>
   );

@@ -2,6 +2,7 @@
 
 import { useQueries, useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import { api } from "./api";
+import { tr } from "./i18n";
 import { session, type Profile } from "./session";
 import type { AgeGroup, Page } from "./races";
 
@@ -198,22 +199,22 @@ export function canPay(o: Registration, now = Date.now()) {
 /** Nhãn trạng thái đơn: [nhãn tiếng Việt, nền, chữ, giải thích]. */
 export function orderState(o: Registration): [string, string, string, string] {
   const warn = ["#FCEFC9", "#7A4E00"], ok = ["#D6F5F0", "#00695E"], bad = ["#FFE9E1", "#A8340A"], info = ["#E2EAFB", "#123F8C"], off = ["#EEF2F7", "#56617A"];
-  if (o.ttDuyet === "REJECTED") return ["BỊ TỪ CHỐI", bad[0], bad[1], "Ban tổ chức đã từ chối đơn. Xem email để biết lý do."];
-  if (o.ttDuyet === "CANCELED" || o.ttThanhToan === "CANCELED") return ["ĐÃ HỦY", off[0], off[1], "Đơn đã hủy."];
-  if (o.ttThanhToan === "REFUNDED" || o.ttThanhToan === "PARTIALLY_REFUNDED") return [o.ttThanhToan === "REFUNDED" ? "ĐÃ HOÀN TIỀN" : "HOÀN MỘT PHẦN", off[0], off[1], "Lệ phí đã được hoàn."];
-  if (o.ttThanhToan === "PAID_WAITLIST_OR_REFUND") return ["DANH SÁCH CHỜ", warn[0], warn[1], "Cự ly đã đủ chỗ khi tiền về. Ban tổ chức sẽ xếp chờ hoặc hoàn tiền."];
+  if (o.ttDuyet === "REJECTED") return [tr("BỊ TỪ CHỐI"), bad[0], bad[1], tr("Ban tổ chức đã từ chối đơn. Xem email để biết lý do.")];
+  if (o.ttDuyet === "CANCELED" || o.ttThanhToan === "CANCELED") return [tr("ĐÃ HỦY"), off[0], off[1], tr("Đơn đã hủy.")];
+  if (o.ttThanhToan === "REFUNDED" || o.ttThanhToan === "PARTIALLY_REFUNDED") return [tr(o.ttThanhToan === "REFUNDED" ? "ĐÃ HOÀN TIỀN" : "HOÀN MỘT PHẦN"), off[0], off[1], tr("Lệ phí đã được hoàn.")];
+  if (o.ttThanhToan === "PAID_WAITLIST_OR_REFUND") return [tr("DANH SÁCH CHỜ"), warn[0], warn[1], tr("Cự ly đã đủ chỗ khi tiền về. Ban tổ chức sẽ xếp chờ hoặc hoàn tiền.")];
   if (o.ttDuyet === "APPROVED") {
-    if (o.ttNhanRaceKit === "RACE_KIT_COLLECTED") return ["ĐÃ NHẬN KIT", ok[0], ok[1], "Đã nhận race-kit. Hẹn gặp bạn ở vạch xuất phát."];
-    return ["ĐÃ DUYỆT", ok[0], ok[1], o.soBib ? `Đã duyệt, BIB ${o.soBib}. Mang QR đến quầy để nhận race-kit.` : "Đã duyệt, BIB sẽ hiện khi ban tổ chức cấp số."];
+    if (o.ttNhanRaceKit === "RACE_KIT_COLLECTED") return [tr("ĐÃ NHẬN KIT"), ok[0], ok[1], tr("Đã nhận race-kit. Hẹn gặp bạn ở vạch xuất phát.")];
+    return [tr("ĐÃ DUYỆT"), ok[0], ok[1], o.soBib ? tr("Đã duyệt, BIB {bib}. Mang QR đến quầy để nhận race-kit.", { bib: o.soBib }) : tr("Đã duyệt, BIB sẽ hiện khi ban tổ chức cấp số.")];
   }
-  if (o.ttThanhToan === "PAID") return ["ĐÃ THANH TOÁN", info[0], info[1], "Đã thanh toán, đang chờ ban tổ chức duyệt đơn."];
-  if (o.ttThanhToan === "PAYMENT_REJECTED") return ["BIÊN LAI BỊ TỪ CHỐI", bad[0], bad[1], "Biên lai chưa hợp lệ. Hãy thanh toán lại trong thời gian giữ chỗ."];
+  if (o.ttThanhToan === "PAID") return [tr("ĐÃ THANH TOÁN"), info[0], info[1], tr("Đã thanh toán, đang chờ ban tổ chức duyệt đơn.")];
+  if (o.ttThanhToan === "PAYMENT_REJECTED") return [tr("BIÊN LAI BỊ TỪ CHỐI"), bad[0], bad[1], tr("Biên lai chưa hợp lệ. Hãy thanh toán lại trong thời gian giữ chỗ.")];
   if (o.ttThanhToan === "PAYMENT_PENDING") {
-    if (o.giuCho === "CONFIRMED") return ["CHỜ ĐỐI SOÁT", warn[0], warn[1], "Ban tổ chức đang đối soát biên lai. BIB sẽ được cấp sau khi đơn được duyệt."];
-    return ["CHỜ XÁC NHẬN", warn[0], warn[1], "Đang chờ cổng thanh toán xác nhận."];
+    if (o.giuCho === "CONFIRMED") return [tr("CHỜ ĐỐI SOÁT"), warn[0], warn[1], tr("Ban tổ chức đang đối soát biên lai. BIB sẽ được cấp sau khi đơn được duyệt.")];
+    return [tr("CHỜ XÁC NHẬN"), warn[0], warn[1], tr("Đang chờ cổng thanh toán xác nhận.")];
   }
-  if (o.giuCho === "EXPIRED" || o.giuCho === "RELEASED" || !canPay(o)) return ["HẾT GIỮ CHỖ", off[0], off[1], "Hết thời gian giữ chỗ. Bạn có thể đăng ký lại nếu giải còn mở."];
-  return ["CHƯA THANH TOÁN", warn[0], warn[1], "Chưa thanh toán. Suất được giữ đến hết thời gian bên dưới."];
+  if (o.giuCho === "EXPIRED" || o.giuCho === "RELEASED" || !canPay(o)) return [tr("HẾT GIỮ CHỖ"), off[0], off[1], tr("Hết thời gian giữ chỗ. Bạn có thể đăng ký lại nếu giải còn mở.")];
+  return [tr("CHƯA THANH TOÁN"), warn[0], warn[1], tr("Chưa thanh toán. Suất được giữ đến hết thời gian bên dưới.")];
 }
 
 export const SHIRT_SIZES = ["XS", "S", "M", "L", "XL", "XXL"];

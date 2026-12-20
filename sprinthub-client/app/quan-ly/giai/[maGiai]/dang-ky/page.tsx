@@ -9,6 +9,7 @@ import { api, errorText } from "@/lib/api";
 import { fmtDate, fmtMoney, fmtNumber, fmtTime } from "@/lib/format";
 import { useOrgRace, type OrgRaceDetail, type Page } from "@/lib/organizer";
 import { activeDistances, sortDistances } from "@/lib/races";
+import { useT } from "@/lib/i18n";
 import { sx } from "@/lib/sx";
 
 type Pay = "UNPAID" | "PAYMENT_PENDING" | "PAID" | "REFUNDED" | "CANCELED" | "PAYMENT_REJECTED" | "PAID_WAITLIST_OR_REFUND" | "PARTIALLY_REFUNDED" | "OVERPAID";
@@ -78,6 +79,7 @@ function Registrations() {
 }
 
 function Body({ r }: { r: OrgRaceDetail }) {
+  const { t } = useT();
   const params = useSearchParams();
   const router = useRouter();
   const tab = params.get("tab") ?? "cho";
@@ -98,8 +100,8 @@ function Body({ r }: { r: OrgRaceDetail }) {
   const base = `/organizer/races/${r.maGiai}/registrations`;
 
   useEffect(() => {
-    const t = setTimeout(() => { setKw(q.trim()); setPage(1); setPicked([]); }, 350);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => { setKw(q.trim()); setPage(1); setPicked([]); }, 350);
+    return () => clearTimeout(id);
   }, [q]);
   // Đổi bộ lọc thì về trang 1 và bỏ chọn (điều chỉnh state ngay khi render, không cần effect).
   const filterKey = `${tab}|${dist}|${pay}`;
@@ -120,14 +122,14 @@ function Body({ r }: { r: OrgRaceDetail }) {
     queryKey: ["org-regs", r.maGiai, "recon"],
     queryFn: ({ signal }) => api<Page<Recon>>(`/organizer/races/${r.maGiai}/payments/pending-reconciliation`, { query: { limit: 100 }, signal }),
   });
-  const filter = TABS.find((t) => t[0] === tab)?.[2] ?? {};
+  const filter = TABS.find((x) => x[0] === tab)?.[2] ?? {};
   const list = useQuery({
     queryKey: ["org-regs", r.maGiai, "list", tab, kw, dist, pay, page],
     enabled: tab !== "doisoat",
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) => api<Page<Row>>(base, { query: { ...filter, keyword: kw, maCuLy: dist, ttThanhToan: pay, page, limit: LIMIT }, signal }),
   });
-  const go = (t: string) => router.replace(`/quan-ly/giai/${r.maGiai}/dang-ky?tab=${t}`, { scroll: false });
+  const go = (k: string) => router.replace(`/quan-ly/giai/${r.maGiai}/dang-ky?tab=${k}`, { scroll: false });
   const rows = list.data?.items ?? [];
   const approvable = rows.filter((x) => x.ttDuyet === "PENDING" && x.ttThanhToan === "PAID");
 
@@ -135,18 +137,18 @@ function Body({ r }: { r: OrgRaceDetail }) {
     <>
       <div style={sx("display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px")}>
         <div>
-          <h1 style={H1}>Đăng ký và BIB</h1>
-          <p style={sx("margin:4px 0 0;color:#56617A")}>{r.tenGiai} · {fmtNumber(counts[4].data?.total ?? 0)} đơn</p>
+          <h1 style={H1}>{t("Đăng ký và BIB")}</h1>
+          <p style={sx("margin:4px 0 0;color:#56617A")}>{r.tenGiai} · {t("{n} đơn", { n: fmtNumber(counts[4].data?.total ?? 0) })}</p>
         </div>
       </div>
 
-      <div role="tablist" aria-label="Lọc theo trạng thái" style={sx("display:flex;flex-wrap:wrap;gap:4px;margin-top:20px;border-bottom:2px solid #0F1A36")}>
+      <div role="tablist" aria-label={t("Lọc theo trạng thái")} style={sx("display:flex;flex-wrap:wrap;gap:4px;margin-top:20px;border-bottom:2px solid #0F1A36")}>
         {[...TABS.map(([k, label], i) => [k, label, counts[i].data?.total] as const), ["doisoat", "Đối soát tiền", recon.data?.total] as const].map(([k, label, n]) => {
           const on = k === tab;
           return (
             <button key={k} role="tab" type="button" aria-selected={on} onClick={() => go(k)}
               style={sx(`display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;background:${on ? "#0F1A36" : "transparent"};color:${on ? "#fff" : "#0F1A36"};border:none;border-radius:0;font:inherit;font-weight:${on ? 700 : 500};cursor:pointer`)}>
-              {label}
+              {t(label)}
               {n !== undefined && <span style={sx(`padding:1px 7px;background:${on ? "#FF5A1F" : k === "doisoat" && n ? "#FF5A1F" : "#EEF2F7"};color:#0F1A36;font-size:13px;font-weight:700`)}>{fmtNumber(n)}</span>}
             </button>
           );
@@ -160,14 +162,14 @@ function Body({ r }: { r: OrgRaceDetail }) {
           ) : (
             <>
               <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
-                <input type="search" aria-label="Tìm theo tên hoặc BIB" placeholder="Tìm tên VĐV hoặc số BIB" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...inp(), flex: "2 1 220px", width: "auto" }} />
-                <select aria-label="Cự ly" value={dist} onChange={(e) => setDist(e.target.value)} style={{ ...inp(), flex: "1 1 120px", width: "auto" }}>
-                  <option value="">Mọi cự ly</option>
+                <input type="search" aria-label={t("Tìm theo tên hoặc BIB")} placeholder={t("Tìm tên VĐV hoặc số BIB")} value={q} onChange={(e) => setQ(e.target.value)} style={{ ...inp(), flex: "2 1 220px", width: "auto" }} />
+                <select aria-label={t("Cự ly")} value={dist} onChange={(e) => setDist(e.target.value)} style={{ ...inp(), flex: "1 1 120px", width: "auto" }}>
+                  <option value="">{t("Mọi cự ly")}</option>
                   {dists.map((d) => <option key={d.maCuLy} value={d.maCuLy}>{d.tenCuLy}</option>)}
                 </select>
-                <select aria-label="Thanh toán" value={pay} onChange={(e) => setPay(e.target.value)} style={{ ...inp(), flex: "1 1 160px", width: "auto" }}>
-                  <option value="">Mọi trạng thái tiền</option>
-                  {Object.entries(PAY_LOOK).filter(([k]) => k !== "OVERPAID").map(([k, v]) => <option key={k} value={k}>{v[0].charAt(0) + v[0].slice(1).toLowerCase()}</option>)}
+                <select aria-label={t("Thanh toán")} value={pay} onChange={(e) => setPay(e.target.value)} style={{ ...inp(), flex: "1 1 160px", width: "auto" }}>
+                  <option value="">{t("Mọi trạng thái tiền")}</option>
+                  {Object.entries(PAY_LOOK).filter(([k]) => k !== "OVERPAID").map(([k, v]) => { const s = t(v[0]); return <option key={k} value={k}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>; })}
                 </select>
               </div>
               {tab === "cho" && approvable.length > 0 && (
@@ -175,7 +177,7 @@ function Body({ r }: { r: OrgRaceDetail }) {
               )}
               {list.isPending && <div style={sx("margin-top:16px")}><RowSkeleton n={5} /></div>}
               {list.isError && <ErrorState error={list.error} onRetry={() => list.refetch()} />}
-              {list.data && rows.length === 0 && <p style={sx("margin:24px 0;color:#56617A")}>Không có đơn nào khớp bộ lọc.</p>}
+              {list.data && rows.length === 0 && <p style={sx("margin:24px 0;color:#56617A")}>{t("Không có đơn nào khớp bộ lọc.")}</p>}
               {rows.length > 0 && (
                 <ul style={sx(`list-style:none;margin:12px 0 0;padding:0;border-top:1px solid #CBD5E1;opacity:${list.isFetching ? 0.6 : 1}`)}>
                   {rows.map((x) => {
@@ -186,20 +188,20 @@ function Body({ r }: { r: OrgRaceDetail }) {
                     return (
                       <li key={x.maDangKy} className="admin-row" style={sx(`display:flex;align-items:center;gap:10px;padding:6px 8px;border-bottom:1px solid #EEF2F7;background:${on ? "#FFF4EE" : "transparent"};box-shadow:${on ? "inset 4px 0 0 #FF5A1F" : "none"}`)}>
                         {tab === "cho" && (
-                          <input type="checkbox" aria-label={`Chọn ${x.hoTen ?? x.maDangKy}`} disabled={!canPick} checked={picked.includes(x.maDangKy)}
+                          <input type="checkbox" aria-label={t("Chọn {ten}", { ten: x.hoTen ?? x.maDangKy })} disabled={!canPick} checked={picked.includes(x.maDangKy)}
                             onChange={(e) => setPicked(e.target.checked ? [...picked, x.maDangKy] : picked.filter((id) => id !== x.maDangKy))}
                             style={sx(`flex:none;width:20px;height:20px;accent-color:#0F1A36;opacity:${canPick ? 1 : 0.3}`)} />
                         )}
                         <button type="button" onClick={() => setSel(x.maDangKy)} aria-pressed={on}
                           style={sx("flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:52px;padding:4px 0;background:none;border:none;font:inherit;color:#0F1A36;text-align:left;cursor:pointer")}>
                           <span style={sx("flex:1 1 180px;min-width:0")}>
-                            <span style={sx("display:block;font-weight:700")}>{x.hoTen ?? "VĐV"}</span>
-                            <span style={sx("display:block;font-size:13px;color:#56617A")}>{distName(x.maCuLy)} · đăng ký {fmtDate(x.createdAt)}</span>
+                            <span style={sx("display:block;font-weight:700")}>{x.hoTen ?? t("VĐV")}</span>
+                            <span style={sx("display:block;font-size:13px;color:#56617A")}>{distName(x.maCuLy)} · {t("đăng ký {ngay}", { ngay: fmtDate(x.createdAt) })}</span>
                           </span>
                           <span style={sx("flex:none;min-width:64px;font-weight:800;font-variant-numeric:tabular-nums")}>{x.soBib ?? "–"}</span>
                           <span style={sx("flex:none;display:flex;flex-wrap:wrap;gap:4px")}>
-                            <span style={tag(p[1], p[2])}>{p[0]}</span>
-                            <span style={tag(a[1], a[2])}>{a[0]}</span>
+                            <span style={tag(p[1], p[2])}>{t(p[0])}</span>
+                            <span style={tag(a[1], a[2])}>{t(a[0])}</span>
                           </span>
                         </button>
                       </li>
@@ -209,17 +211,17 @@ function Body({ r }: { r: OrgRaceDetail }) {
               )}
               {list.data && list.data.total > LIMIT && (
                 <div style={sx("display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px")}>
-                  <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} style={{ ...btnL, opacity: page === 1 ? 0.4 : 1 }}>← Trước</button>
-                  <span style={sx("color:#56617A")}>Trang {page} / {Math.ceil(list.data.total / LIMIT)}</span>
-                  <button type="button" disabled={page * LIMIT >= list.data.total} onClick={() => setPage(page + 1)} style={{ ...btnL, opacity: page * LIMIT >= list.data.total ? 0.4 : 1 }}>Sau →</button>
+                  <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} style={{ ...btnL, opacity: page === 1 ? 0.4 : 1 }}>← {t("Trước")}</button>
+                  <span style={sx("color:#56617A")}>{t("Trang {n} / {tong}", { n: page, tong: Math.ceil(list.data.total / LIMIT) })}</span>
+                  <button type="button" disabled={page * LIMIT >= list.data.total} onClick={() => setPage(page + 1)} style={{ ...btnL, opacity: page * LIMIT >= list.data.total ? 0.4 : 1 }}>{t("Sau")} →</button>
                 </div>
               )}
             </>
           )}
         </div>
-        <aside id="ho-so-dk" aria-label="Hồ sơ đăng ký" style={sx("flex:1 1 340px;min-width:0;position:sticky;top:16px")}>
+        <aside id="ho-so-dk" aria-label={t("Hồ sơ đăng ký")} style={sx("flex:1 1 340px;min-width:0;position:sticky;top:16px")}>
           {sel ? <DetailPanel key={sel} r={r} id={sel} onClose={() => setSel(null)} /> : (
-            <div style={sx("padding:20px;background:#fff;border:1px dashed #8391A8;color:#56617A")}>Chọn một đơn để xem hồ sơ, biên lai, duyệt hoặc đổi BIB.</div>
+            <div style={sx("padding:20px;background:#fff;border:1px dashed #8391A8;color:#56617A")}>{t("Chọn một đơn để xem hồ sơ, biên lai, duyệt hoặc đổi BIB.")}</div>
           )}
         </aside>
       </div>
@@ -238,6 +240,7 @@ function useInvalidate(maGiai: string) {
 }
 
 function BulkBar({ r, rows, picked, setPicked }: { r: OrgRaceDetail; rows: Row[]; picked: string[]; setPicked: (v: string[]) => void }) {
+  const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const inval = useInvalidate(r.maGiai);
@@ -259,17 +262,17 @@ function BulkBar({ r, rows, picked, setPicked }: { r: OrgRaceDetail; rows: Row[]
     }
     setBusy(false);
     setPicked([]);
-    setMsg(`Đã duyệt và cấp BIB cho ${ok} đơn.${fails.length ? ` ${fails.length} đơn lỗi: ${fails[0]}` : ""}`);
+    setMsg(t("Đã duyệt và cấp BIB cho {n} đơn.", { n: ok }) + (fails.length ? ` ${t("{n} đơn lỗi: {loi}", { n: fails.length, loi: fails[0] })}` : ""));
     inval();
   }
   return (
     <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px;padding:8px 12px;background:#EEF2F7")}>
       <label style={sx("display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:600")}>
         <input type="checkbox" checked={all} onChange={() => setPicked(all ? [] : rows.map((x) => x.maDangKy))} style={sx("width:20px;height:20px;accent-color:#0F1A36")} />
-        Chọn {rows.length} đơn đã thanh toán trên trang này
+        {t("Chọn {n} đơn đã thanh toán trên trang này", { n: rows.length })}
       </label>
       <button type="button" disabled={!picked.length || busy} onClick={approve} style={{ ...btnO, opacity: picked.length ? 1 : 0.45 }}>
-        {busy ? "Đang duyệt…" : `Duyệt và cấp BIB (${picked.length})`}
+        {busy ? t("Đang duyệt…") : `${t("Duyệt và cấp BIB")} (${picked.length})`}
       </button>
       {msg && <span role="status" style={sx("flex-basis:100%;font-weight:600;color:#00695E")}>{msg}</span>}
     </div>
@@ -277,13 +280,14 @@ function BulkBar({ r, rows, picked, setPicked }: { r: OrgRaceDetail; rows: Row[]
 }
 
 function ReconList({ q, distName, open, sel }: { q: ReturnType<typeof useQuery<Page<Recon>>>; distName: (id?: string) => string; open: (id: string) => void; sel: string | null }) {
+  const { t } = useT();
   if (q.isPending) return <RowSkeleton n={4} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const items = q.data.items;
-  if (!items.length) return <p style={sx("margin:8px 0;color:#56617A")}>Không có giao dịch nào cần xử lý. Biên lai chuyển khoản mới sẽ hiện ở đây.</p>;
+  if (!items.length) return <p style={sx("margin:8px 0;color:#56617A")}>{t("Không có giao dịch nào cần xử lý. Biên lai chuyển khoản mới sẽ hiện ở đây.")}</p>;
   return (
     <>
-      <p style={sx("margin:0 0 10px;color:#56617A;font-size:14px")}>Biên lai chuyển khoản cần xác nhận và các khoản cần hoàn cho VĐV. Hệ thống không tự chuyển tiền: khoản hoàn làm ngoài hệ thống.</p>
+      <p style={sx("margin:0 0 10px;color:#56617A;font-size:14px")}>{t("Biên lai chuyển khoản cần xác nhận và các khoản cần hoàn cho VĐV. Hệ thống không tự chuyển tiền: khoản hoàn làm ngoài hệ thống.")}</p>
       <ul style={sx("list-style:none;margin:0;padding:0;border-top:1px solid #CBD5E1")}>
         {items.map((x) => {
           const on = sel === x.maDangKy;
@@ -293,17 +297,17 @@ function ReconList({ q, distName, open, sel }: { q: ReturnType<typeof useQuery<P
               <button type="button" onClick={() => open(x.maDangKy)} className="admin-row"
                 style={sx("width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:56px;padding:6px 8px;background:none;border:none;font:inherit;color:#0F1A36;text-align:left;cursor:pointer")}>
                 <span style={sx("flex:1 1 200px;min-width:0")}>
-                  <span style={sx("display:block;font-weight:700")}>{RECON_LOOK[x.type] ?? x.type}</span>
+                  <span style={sx("display:block;font-weight:700")}>{RECON_LOOK[x.type] ? t(RECON_LOOK[x.type]) : x.type}</span>
                   <span style={sx("display:block;font-size:13px;color:#56617A")}>
-                    {distName(x.maCuLy)} · mã đơn {x.maDangKy.slice(0, 8)}{x.lyDoHoan ? ` · ${REFUND_REASON[x.lyDoHoan] ?? x.lyDoHoan}` : ""}
-                    {x.soTienCongBao ? ` · cổng báo ${fmtMoney(x.soTienCongBao)}` : ""}
+                    {distName(x.maCuLy)} · {t("mã đơn {ma}", { ma: x.maDangKy.slice(0, 8) })}{x.lyDoHoan ? ` · ${REFUND_REASON[x.lyDoHoan] ? t(REFUND_REASON[x.lyDoHoan]) : x.lyDoHoan}` : ""}
+                    {x.soTienCongBao ? ` · ${t("cổng báo {tien}", { tien: fmtMoney(x.soTienCongBao) })}` : ""}
                   </span>
                 </span>
                 <span style={sx("flex:none;text-align:right")}>
                   <span style={sx("display:block;font-weight:800")}>{fmtMoney(x.soTien)}</span>
-                  {Number(x.daHoan) > 0 && <span style={sx("display:block;font-size:13px;color:#56617A")}>đã hoàn {fmtMoney(x.daHoan)}</span>}
+                  {Number(x.daHoan) > 0 && <span style={sx("display:block;font-size:13px;color:#56617A")}>{t("đã hoàn {tien}", { tien: fmtMoney(x.daHoan) })}</span>}
                 </span>
-                <span style={tag(urgent ? "#FF5A1F" : "#FCEFC9", urgent ? "#0F1A36" : "#7A4E00")}>{urgent ? "CẦN XÁC NHẬN" : "CẦN HOÀN"}</span>
+                <span style={tag(urgent ? "#FF5A1F" : "#FCEFC9", urgent ? "#0F1A36" : "#7A4E00")}>{t(urgent ? "CẦN XÁC NHẬN" : "CẦN HOÀN")}</span>
               </button>
             </li>
           );
@@ -314,6 +318,7 @@ function ReconList({ q, distName, open, sel }: { q: ReturnType<typeof useQuery<P
 }
 
 function DetailPanel({ r, id, onClose }: { r: OrgRaceDetail; id: string; onClose: () => void }) {
+  const { t } = useT();
   const d = useQuery({ queryKey: ["org-reg", id], queryFn: ({ signal }) => api<Detail>(`/organizer/registrations/${id}`, { signal }) });
   const box = sx("background:#fff;border:1px solid #CBD5E1;padding:18px");
   if (d.isPending) return <div style={box}><RowSkeleton n={3} /></div>;
@@ -326,25 +331,25 @@ function DetailPanel({ r, id, onClose }: { r: OrgRaceDetail; id: string; onClose
   const a = APPROVAL_LOOK[x.ttDuyet];
   const row = (k: string, v: React.ReactNode) => v ? (
     <div style={sx("display:flex;gap:12px;padding:6px 0;border-top:1px solid #EEF2F7;font-size:14px")}>
-      <dt style={sx("flex:0 0 112px;color:#56617A")}>{k}</dt><dd style={sx("margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere")}>{v}</dd>
+      <dt style={sx("flex:0 0 112px;color:#56617A")}>{t(k)}</dt><dd style={sx("margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere")}>{v}</dd>
     </div>
   ) : null;
   return (
     <div style={box}>
       <div style={sx("display:flex;justify-content:space-between;gap:8px;align-items:flex-start")}>
         <div style={sx("min-width:0")}>
-          <h2 style={sx("margin:0;font-size:21px;font-weight:800;line-height:1.2")}>{u?.fullName ?? "VĐV"}</h2>
+          <h2 style={sx("margin:0;font-size:21px;font-weight:800;line-height:1.2")}>{u?.fullName ?? t("VĐV")}</h2>
           <p style={sx("margin:2px 0 0;font-size:14px;color:#56617A")}>{x.tenCuLy ?? dist?.tenCuLy}{x.snapshot.tenNhom ? ` · ${x.snapshot.tenNhom}` : ""}</p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Đóng hồ sơ" style={sx("flex:none;min-width:44px;min-height:44px;background:none;border:none;font-size:22px;cursor:pointer;color:#0F1A36")}>×</button>
+        <button type="button" onClick={onClose} aria-label={t("Đóng hồ sơ")} style={sx("flex:none;min-width:44px;min-height:44px;background:none;border:none;font-size:22px;cursor:pointer;color:#0F1A36")}>×</button>
       </div>
       <div style={sx("display:flex;flex-wrap:wrap;gap:6px;margin:10px 0")}>
-        <span style={tag(p[1], p[2])}>{p[0]}</span><span style={tag(a[1], a[2])}>{a[0]}</span>
-        {x.ttNhanRaceKit === "RACE_KIT_COLLECTED" && <span style={tag("#0F1A36", "#fff")}>ĐÃ NHẬN KIT</span>}
+        <span style={tag(p[1], p[2])}>{t(p[0])}</span><span style={tag(a[1], a[2])}>{t(a[0])}</span>
+        {x.ttNhanRaceKit === "RACE_KIT_COLLECTED" && <span style={tag("#0F1A36", "#fff")}>{t("ĐÃ NHẬN KIT")}</span>}
       </div>
       <dl style={sx("margin:0")}>
-        {row("BIB", x.soBib ? <span style={sx("font-size:18px;font-weight:800")}>{x.soBib}</span> : "Chưa cấp")}
-        {row("Wave", wave ? `${wave.name}${wave.scheduledStartTime ? `, ${fmtTime(wave.scheduledStartTime)}` : ""}` : x.soBib ? "Chưa xếp" : "")}
+        {row("BIB", x.soBib ? <span style={sx("font-size:18px;font-weight:800")}>{x.soBib}</span> : t("Chưa cấp"))}
+        {row("Wave", wave ? `${wave.name}${wave.scheduledStartTime ? `, ${fmtTime(wave.scheduledStartTime)}` : ""}` : x.soBib ? t("Chưa xếp") : "")}
         {row("Email", u?.email)}
         {row("Điện thoại", u?.phone)}
         {row("Tuổi ngày đua", x.snapshot.tuoiNgayDua != null ? `${x.snapshot.tuoiNgayDua}` : "")}
@@ -355,11 +360,11 @@ function DetailPanel({ r, id, onClose }: { r: OrgRaceDetail; id: string; onClose
         {row("Chip", x.chip?.chipId)}
         {row("Nhận kit lúc", x.banGiaoLuc ? `${fmtTime(x.banGiaoLuc)} ${fmtDate(x.banGiaoLuc)}` : "")}
       </dl>
-      {x.giaoDich.map((t) => <TxBox key={t.id} r={r} t={t} />)}
+      {x.giaoDich.map((g) => <TxBox key={g.id} r={r} t={g} />)}
       <Actions r={r} x={x} />
       {x.lichSuBib.length > 0 && (
         <div style={sx("margin-top:16px")}>
-          <h3 style={sx("margin:0 0 6px;font-size:16px;font-weight:700")}>Lịch sử đổi BIB</h3>
+          <h3 style={sx("margin:0 0 6px;font-size:16px;font-weight:700")}>{t("Lịch sử đổi BIB")}</h3>
           <ul style={sx("margin:0;padding-left:18px;font-size:14px")}>
             {x.lichSuBib.map((h) => <li key={h.id}>{fmtDate(h.changedAt)}: {h.oldBibNumber ?? "–"} → {h.newBibNumber}. {h.reason}</li>)}
           </ul>
@@ -369,20 +374,21 @@ function DetailPanel({ r, id, onClose }: { r: OrgRaceDetail; id: string; onClose
   );
 }
 
-function TxBox({ r, t }: { r: OrgRaceDetail; t: Tx }) {
-  const m = t.manualBankTransfer;
+function TxBox({ r, t: tx }: { r: OrgRaceDetail; t: Tx }) {
+  const { t } = useT();
+  const m = tx.manualBankTransfer;
   const [why, setWhy] = useState("");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const inval = useInvalidate(r.maGiai);
-  const pending = t.status === "PAYMENT_PENDING" && !!m;
+  const pending = tx.status === "PAYMENT_PENDING" && !!m;
   async function decide(isValid: boolean) {
     if (!isValid && !why.trim()) return setErr("Ghi lý do để VĐV biết cần gửi lại gì.");
     setBusy(true);
     setErr("");
     try {
-      await api(`/organizer/payments/${t.id}/reconcile`, { method: "PATCH", body: isValid ? { isValid } : { isValid, lyDo: why.trim() } });
+      await api(`/organizer/payments/${tx.id}/reconcile`, { method: "PATCH", body: isValid ? { isValid } : { isValid, lyDo: why.trim() } });
       inval();
     } catch (e) {
       setErr(errorText(e));
@@ -394,43 +400,44 @@ function TxBox({ r, t }: { r: OrgRaceDetail; t: Tx }) {
   return (
     <div style={sx(`margin-top:14px;padding:12px;background:${pending ? "#FFF8E6" : "#F4F6FA"};border-left:4px solid ${pending ? "#FF5A1F" : "#CBD5E1"}`)}>
       <div style={sx("display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-size:14px")}>
-        <strong>{m ? "Chuyển khoản" : "Thanh toán trực tuyến"} · {fmtMoney(t.amount)}</strong>
-        <span style={sx("color:#56617A")}>{fmtDate(t.transactionTime)}</span>
+        <strong>{t(m ? "Chuyển khoản" : "Giao dịch trực tuyến")} · {fmtMoney(tx.amount)}</strong>
+        <span style={sx("color:#56617A")}>{fmtDate(tx.transactionTime)}</span>
       </div>
-      {m?.ghiChu && <p style={sx("margin:4px 0 0;font-size:14px")}>Nội dung: {m.ghiChu}</p>}
+      {m?.ghiChu && <p style={sx("margin:4px 0 0;font-size:14px")}>{t("Nội dung: {nd}", { nd: m.ghiChu })}</p>}
       {m?.anhBienLai && (isImg ? (
         <a href={m.anhBienLai} target="_blank" rel="noreferrer" style={sx("display:block;margin-top:8px")}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={m.anhBienLai} alt="Ảnh biên lai chuyển khoản" style={sx("display:block;max-width:100%;max-height:260px;border:1px solid #CBD5E1;background:#fff;image-rendering:auto")} />
+          <img src={m.anhBienLai} alt={t("Ảnh biên lai chuyển khoản")} style={sx("display:block;max-width:100%;max-height:260px;border:1px solid #CBD5E1;background:#fff;image-rendering:auto")} />
         </a>
-      ) : <a href={m.anhBienLai} target="_blank" rel="noreferrer" style={sx("display:inline-block;margin-top:8px;font-weight:600;color:#0F1A36")}>Mở biên lai</a>)}
-      {m?.doiSoatLuc && <p style={sx("margin:6px 0 0;font-size:13px;color:#56617A")}>Đã đối soát {fmtTime(m.doiSoatLuc)} {fmtDate(m.doiSoatLuc)}</p>}
-      {t.refunds.map((f) => <p key={f.id} style={sx("margin:6px 0 0;font-size:13px;color:#7A4E00")}>Hoàn {fmtMoney(f.amount)} vì {REFUND_REASON[f.reason] ?? f.reason}: {f.status === "SUCCEEDED" ? "đã hoàn" : "chưa hoàn"}</p>)}
+      ) : <a href={m.anhBienLai} target="_blank" rel="noreferrer" style={sx("display:inline-block;margin-top:8px;font-weight:600;color:#0F1A36")}>{t("Mở biên lai")}</a>)}
+      {m?.doiSoatLuc && <p style={sx("margin:6px 0 0;font-size:13px;color:#56617A")}>{t("Đã đối soát {luc}", { luc: `${fmtTime(m.doiSoatLuc)} ${fmtDate(m.doiSoatLuc)}` })}</p>}
+      {tx.refunds.map((f) => <p key={f.id} style={sx("margin:6px 0 0;font-size:13px;color:#7A4E00")}>{t("Hoàn {tien} vì {ly}: {tt}", { tien: fmtMoney(f.amount), ly: REFUND_REASON[f.reason] ? t(REFUND_REASON[f.reason]) : f.reason, tt: t(f.status === "SUCCEEDED" ? "đã hoàn" : "chưa hoàn") })}</p>)}
       {pending && (
         <div style={sx("margin-top:10px")}>
           {!asking ? (
             <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
-              <button type="button" disabled={busy} onClick={() => decide(true)} style={btnN}>Biên lai hợp lệ</button>
-              <button type="button" disabled={busy} onClick={() => setAsking(true)} style={btnD}>Không hợp lệ</button>
+              <button type="button" disabled={busy} onClick={() => decide(true)} style={btnN}>{t("Biên lai hợp lệ")}</button>
+              <button type="button" disabled={busy} onClick={() => setAsking(true)} style={btnD}>{t("Không hợp lệ")}</button>
             </div>
           ) : (
             <div>
-              <label data-req htmlFor={`why-${t.id}`} style={lbl}>Lý do (gửi cho VĐV)</label>
-              <textarea id={`why-${t.id}`} rows={2} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Ví dụ: biên lai mờ, không đọc được số tiền" style={area()} />
+              <label data-req htmlFor={`why-${tx.id}`} style={lbl}>{t("Lý do (gửi cho VĐV)")}</label>
+              <textarea id={`why-${tx.id}`} rows={2} value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t("Ví dụ: biên lai mờ, không đọc được số tiền")} style={area()} />
               <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
-                <button type="button" disabled={busy} onClick={() => decide(false)} style={{ ...btnD, background: "#A8340A", color: "#fff" }}>Báo không hợp lệ</button>
-                <button type="button" onClick={() => { setAsking(false); setWhy(""); }} style={btnL}>Thôi</button>
+                <button type="button" disabled={busy} onClick={() => decide(false)} style={{ ...btnD, background: "#A8340A", color: "#fff" }}>{t("Báo không hợp lệ")}</button>
+                <button type="button" onClick={() => { setAsking(false); setWhy(""); }} style={btnL}>{t("Thôi")}</button>
               </div>
             </div>
           )}
         </div>
       )}
-      {err && <div style={sx("margin-top:8px")}><Notice>{err}</Notice></div>}
+      {err && <div style={sx("margin-top:8px")}><Notice>{t(err)}</Notice></div>}
     </div>
   );
 }
 
 function Actions({ r, x }: { r: OrgRaceDetail; x: Detail }) {
+  const { t } = useT();
   const dist = r.cuLy.find((c) => c.maCuLy === x.maCuLy);
   // /organizer/races trả trạng thái wave gốc (SCHEDULED), API vận hành trả WAITING.
   const waves = (dist?.wave ?? []).filter((w) => ["SCHEDULED", "WAITING", "READY"].includes(w.status));
@@ -466,38 +473,38 @@ function Actions({ r, x }: { r: OrgRaceDetail; x: Detail }) {
   return (
     <div style={sx("margin-top:16px;padding-top:14px;border-top:1px solid #CBD5E1")}>
       {x.ttDuyet === "PENDING" && x.ttThanhToan !== "PAID" && (
-        <p style={sx("margin:0 0 10px;font-size:14px;color:#7A4E00")}>Đơn chưa thanh toán xong nên chưa duyệt được. {x.ttThanhToan === "PAYMENT_PENDING" ? "Xác nhận biên lai ở trên trước." : ""}</p>
+        <p style={sx("margin:0 0 10px;font-size:14px;color:#7A4E00")}>{t("Đơn chưa thanh toán xong nên chưa duyệt được.")} {x.ttThanhToan === "PAYMENT_PENDING" ? t("Xác nhận biên lai ở trên trước.") : ""}</p>
       )}
       {canApprove && mode === "" && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
           {waves.length > 0 && (
             <div style={sx("flex:1 1 160px")}>
-              <label htmlFor="duyet-wave" style={lbl}>Xếp vào wave</label>
+              <label htmlFor="duyet-wave" style={lbl}>{t("Xếp vào wave")}</label>
               <select id="duyet-wave" value={wave} onChange={(e) => setWave(e.target.value)} style={inp()}>
-                <option value="">Để sau</option>
+                <option value="">{t("Để sau")}</option>
                 {waves.map((w) => <option key={w.id} value={w.id}>{w.name}{w.scheduledStartTime ? `, ${fmtTime(w.scheduledStartTime)}` : ""}</option>)}
               </select>
             </div>
           )}
-          <button type="button" disabled={busy} onClick={() => run(() => api(`/organizer/registrations/${x.maDangKy}/approve`, { method: "POST", body: wave ? { maWave: wave } : {} }), "Đã duyệt và cấp BIB.")} style={btnO}>
-            {busy ? "Đang duyệt…" : "Duyệt và cấp BIB"}
+          <button type="button" disabled={busy} onClick={() => run(() => api(`/organizer/registrations/${x.maDangKy}/approve`, { method: "POST", body: wave ? { maWave: wave } : {} }), t("Đã duyệt và cấp BIB."))} style={btnO}>
+            {t(busy ? "Đang duyệt…" : "Duyệt và cấp BIB")}
           </button>
         </div>
       )}
       {mode === "" && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
-          {canBib && <button type="button" onClick={() => setMode("bib")} style={btnL}>Đổi BIB hoặc wave</button>}
-          {canReject && <button type="button" onClick={() => setMode("reject")} style={btnD}>Từ chối hồ sơ</button>}
+          {canBib && <button type="button" onClick={() => setMode("bib")} style={btnL}>{t("Đổi BIB hoặc wave")}</button>}
+          {canReject && <button type="button" onClick={() => setMode("reject")} style={btnD}>{t("Từ chối hồ sơ")}</button>}
         </div>
       )}
       {mode === "reject" && (
         <div>
-          <label data-req htmlFor="ly-do-tu-choi" style={lbl}>Lý do từ chối (gửi cho VĐV)</label>
+          <label data-req htmlFor="ly-do-tu-choi" style={lbl}>{t("Lý do từ chối (gửi cho VĐV)")}</label>
           <textarea id="ly-do-tu-choi" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} style={area()} />
-          <p style={sx("margin:4px 0 0;font-size:13px;color:#56617A")}>Nếu VĐV đã trả tiền, hệ thống tạo yêu cầu hoàn tiền.</p>
+          <p style={sx("margin:4px 0 0;font-size:13px;color:#56617A")}>{t("Nếu VĐV đã trả tiền, hệ thống tạo yêu cầu hoàn tiền.")}</p>
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
-            <button type="button" disabled={busy || !why.trim()} onClick={() => run(() => api(`/organizer/registrations/${x.maDangKy}/reject`, { method: "POST", body: { lyDoTuChoi: why.trim() } }), "Đã từ chối hồ sơ.")} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: why.trim() ? 1 : 0.45 }}>Xác nhận từ chối</button>
-            <button type="button" onClick={() => setMode("")} style={btnL}>Thôi</button>
+            <button type="button" disabled={busy || !why.trim()} onClick={() => run(() => api(`/organizer/registrations/${x.maDangKy}/reject`, { method: "POST", body: { lyDoTuChoi: why.trim() } }), t("Đã từ chối hồ sơ."))} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: why.trim() ? 1 : 0.45 }}>{t("Xác nhận từ chối")}</button>
+            <button type="button" onClick={() => setMode("")} style={btnL}>{t("Thôi")}</button>
           </div>
         </div>
       )}
@@ -505,29 +512,29 @@ function Actions({ r, x }: { r: OrgRaceDetail; x: Detail }) {
         <div style={sx("display:grid;gap:10px")}>
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
             <div style={sx("flex:1 1 120px")}>
-              <label data-req htmlFor="bib-moi" style={lbl}>BIB mới</label>
+              <label data-req htmlFor="bib-moi" style={lbl}>{t("BIB mới")}</label>
               <input id="bib-moi" value={bib} onChange={(e) => setBib(e.target.value)} style={inp()} />
             </div>
             <div style={sx("flex:1 1 160px")}>
               <label htmlFor="wave-moi" style={lbl}>Wave</label>
               <select id="wave-moi" value={wave} onChange={(e) => setWave(e.target.value)} style={inp()}>
-                <option value="">Giữ nguyên</option>
+                <option value="">{t("Giữ nguyên")}</option>
                 {waves.filter((w) => w.id !== x.maWave).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
             </div>
           </div>
           <div>
-            <label data-req htmlFor="ly-do-doi" style={lbl}>Lý do đổi</label>
-            <input id="ly-do-doi" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Ví dụ: VĐV xin chạy cùng nhóm bạn" style={inp()} />
+            <label data-req htmlFor="ly-do-doi" style={lbl}>{t("Lý do đổi")}</label>
+            <input id="ly-do-doi" value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t("Ví dụ: VĐV xin chạy cùng nhóm bạn")} style={inp()} />
           </div>
-          <p style={sx("margin:0;font-size:13px;color:#56617A")}>BIB phải nằm trong dải của cự ly và chưa ai dùng. Chỉ chuyển sang wave muộn hơn.</p>
+          <p style={sx("margin:0;font-size:13px;color:#56617A")}>{t("BIB phải nằm trong dải của cự ly và chưa ai dùng. Chỉ chuyển sang wave muộn hơn.")}</p>
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
-            <button type="button" disabled={busy || !bib.trim() || !why.trim()} onClick={() => run(() => api(`/organizer/registrations/${x.maDangKy}/change-bib`, { method: "PUT", body: { soBibMoi: bib.trim(), lyDoThayDoi: why.trim(), ...(wave ? { maWaveMoi: wave } : {}) } }), bib.trim() === x.soBib ? "Đã đổi wave." : wave ? "Đã đổi BIB và wave." : "Đã đổi BIB.")} style={{ ...btnN, opacity: bib.trim() && why.trim() ? 1 : 0.45 }}>Lưu thay đổi</button>
-            <button type="button" onClick={() => setMode("")} style={btnL}>Thôi</button>
+            <button type="button" disabled={busy || !bib.trim() || !why.trim()} onClick={() => run(() => api(`/organizer/registrations/${x.maDangKy}/change-bib`, { method: "PUT", body: { soBibMoi: bib.trim(), lyDoThayDoi: why.trim(), ...(wave ? { maWaveMoi: wave } : {}) } }), bib.trim() === x.soBib ? t("Đã đổi wave.") : wave ? t("Đã đổi BIB và wave.") : t("Đã đổi BIB."))} style={{ ...btnN, opacity: bib.trim() && why.trim() ? 1 : 0.45 }}>{t("Lưu thay đổi")}</button>
+            <button type="button" onClick={() => setMode("")} style={btnL}>{t("Thôi")}</button>
           </div>
         </div>
       )}
-      {err && <div style={sx("margin-top:10px")}><Notice>{err}</Notice></div>}
+      {err && <div style={sx("margin-top:10px")}><Notice>{t(err)}</Notice></div>}
       {ok && <p role="status" style={sx("margin:10px 0 0;color:#00695E;font-weight:700")}>{ok}</p>}
     </div>
   );

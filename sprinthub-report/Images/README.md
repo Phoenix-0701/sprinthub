@@ -50,3 +50,7 @@ Thư mục `giao-dien/` chứa 71 ảnh JPEG (rộng 1440 px, nén để PDF nh�
 ## Ảnh khảo sát thị trường (Mục 2.1)
 
 Thư mục `khao-sat/` chứa 7 ảnh chọn từ bộ ảnh khảo sát ngày 09/11/2026 (Specialized-Project/research_notes). Đã loại các ảnh có họ tên VĐV thật hoặc thông tin liên hệ cá nhân.
+
+## PDF để nộp (giới hạn 30 MB)
+
+Ảnh gốc giữ độ phân giải cao nên build thường cho PDF khoảng 40 MB. Chạy `python tools/nen-pdf.py` để tạo `main.pdf` nhẹ (khoảng 21 MB): script build trên bản sao đã thu nhỏ ảnh, không sửa ảnh trong thư mục này.

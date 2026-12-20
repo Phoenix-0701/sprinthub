@@ -126,7 +126,7 @@ function Detail({ r }: { r: RaceDetail }) {
   const L = Number(routeDist?.chieuDaiKm) || Number(cps[cps.length - 1]?.cumulativeDistanceKm) || 1;
 
   const journey = [
-    { title: t("Đăng ký, thanh toán"), body: t("Chọn cự ly, điền thông tin, trả phí trực tuyến hoặc chuyển khoản.") },
+    { title: t("Đăng ký, thanh toán"), body: t("Chọn cự ly, điền thông tin, chuyển khoản lệ phí cho ban tổ chức.") },
     { title: t("Nhận số BIB"), body: t("Ban tổ chức duyệt đơn. BIB và QR hiện trong trang cá nhân.") },
     { title: t("Nhận race-kit"), body: t("Đưa QR ở quầy, nhân viên gán chip cho bạn.") },
     { title: t("Chạy"), body: t("Chip tự ghi thời gian khi bạn qua các thảm.") },

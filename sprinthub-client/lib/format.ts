@@ -112,3 +112,9 @@ export function pace(sec: number, km: number) {
   const s = Math.floor(p % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
 }
+
+/** Nội dung chuyển khoản để BTC đối soát: 8 ký tự đầu mã đơn, cự ly, tên không dấu (tối đa 12 chữ cuối). */
+export function transferCode(maDangKy: string, tenCuLy: string | undefined, name: string) {
+  const ascii = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z]/g, "").toUpperCase().slice(-12);
+  return [maDangKy.replace(/-/g, "").slice(0, 8).toUpperCase(), tenCuLy, ascii].filter(Boolean).join("-");
+}

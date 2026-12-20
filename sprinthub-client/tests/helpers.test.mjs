@@ -41,3 +41,10 @@ test("format: ngày theo giờ Việt Nam", () => {
   assert.equal(fmtDate("2026-12-31T17:30:00Z"), "01.01.2027");
   assert.equal(daysUntil("2027-01-02T00:00:00+07:00", Date.parse("2027-01-01T01:00:00+07:00")), 1);
 });
+
+test("transferCode: mã đối soát chuyển khoản", async () => {
+  const { transferCode } = await import("../lib/format.ts");
+  assert.equal(transferCode("b86cdea1-181d-41ac-a07d-0d83454ded4f", "5K", "QA Runner Một"), "B86CDEA1-5K-QARUNNERMOT");
+  assert.equal(transferCode("f765ae28-d193", "21K", "Đặng Thị Ánh Tuyết"), "F765AE28-21K-GTHIANHTUYET");
+  assert.equal(transferCode("abcdef12-3456", undefined, ""), "ABCDEF12");
+});

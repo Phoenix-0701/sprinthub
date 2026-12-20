@@ -8,11 +8,11 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ErrorState, Notice, Shell, fieldErr, inputStyle, labelStyle } from "@/components/ui";
 import { ApiError, errorText } from "@/lib/api";
-import { fmtDate, fmtMoney, fmtTime } from "@/lib/format";
+import { fmtDate, fmtMoney, fmtTime, transferCode } from "@/lib/format";
 import { activeDistances, regPhase, sortDistances, usePublicRace, type Distance, type RaceDetail } from "@/lib/races";
 import {
-  SHIRT_SIZES, ageOn, canPay, createRegistration, groupFor, newKey, orderState, payManual, payOnline,
-  pendingPayment, updateProfile, useProfile, useRegistration, type Registration,
+  SHIRT_SIZES, ageOn, canPay, createRegistration, groupFor, newKey, orderState, payManual,
+  updateProfile, useProfile, useRegistration, type Registration,
 } from "@/lib/registrations";
 import { useSession, type Profile } from "@/lib/session";
 import { sx } from "@/lib/sx";
@@ -111,7 +111,6 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
   const [agree, setAgree] = useState(false);
   const [agreeErr, setAgreeErr] = useState(false);
   const [order, setOrder] = useState<Registration | null>(resumed);
-  const [pay, setPay] = useState<"online" | "bank">("online");
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -173,12 +172,6 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
 
   const submitPayment = async () => {
     if (!order) return;
-    if (pay === "online") {
-      const r = await payOnline(order.maDangKy, keyFor("online", order.maDangKy));
-      pendingPayment.set({ maDangKy: order.maDangKy, maGiai: race.maGiai, maGiaoDich: r.maGiaoDich });
-      window.location.assign(r.paymentUrl);
-      return;
-    }
     if (!file) {
       setErr(t("Hãy chọn ảnh biên lai chuyển khoản."));
       return;
@@ -240,7 +233,7 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
     );
 
   const fill = ((Math.min(Math.max(step - 1, 0), 3) / 3) * 75).toFixed(2) + "%";
-  const nextLabel = step === 3 ? t("Đồng ý và giữ chỗ") : step === 4 ? (pay === "bank" ? t("Gửi đơn và biên lai") : t("Thanh toán và gửi đơn")) : t("Tiếp tục");
+  const nextLabel = step === 3 ? t("Đồng ý và giữ chỗ") : step === 4 ? t("Gửi đơn và biên lai") : t("Tiếp tục");
   const expiresAt = order?.paymentExpiresAt ?? null;
 
   return (
@@ -372,22 +365,16 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
 
           {step === 4 && order && (
             <>
-              <fieldset style={sx("border:none;margin:0;padding:0")}>
-                <legend style={sx("font-weight:700;font-size:20px;padding:0;margin-bottom:8px")}>{t("Thanh toán bằng cách nào?")}</legend>
-                <div style={sx("display:flex;flex-direction:column;gap:10px")}>
-                  {([
-                    ["online", "Thanh toán trực tuyến", "Qua VNPAY. Xác nhận ngay, đơn chuyển sang PAID."],
-                    ["bank", "Chuyển khoản và tải biên lai", "Đơn ở PAYMENT_PENDING cho đến khi ban tổ chức đối soát xong."],
-                  ] as const).map(([id, label, body]) => (
-                    <label key={id} style={sx(`display:flex;gap:12px;align-items:flex-start;padding:16px;background:#fff;border:2px solid ${pay === id ? "#0F1A36" : "#E2E8F0"};border-radius:8px;cursor:pointer;transition:border-color .2s`)}>
-                      <input type="radio" name="pay" checked={pay === id} onChange={() => { setPay(id); setErr(""); }} style={sx("flex:none;width:22px;height:22px;accent-color:#0F1A36;margin:2px 0 0")} />
-                      <span><span style={sx("display:block;font-weight:700")}>{t(label)}</span><span style={sx("display:block;color:#3A4663;font-size:15px")}>{t(body)}</span></span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              {pay === "bank" && (
+              {/* Sprinthub phi lợi nhuận: VĐV chuyển khoản thẳng cho BTC, BTC đối soát biên lai. */}
+              <h2 style={sx("margin:0;font-weight:700;font-size:20px")}>{t("Chuyển khoản cho ban tổ chức")}</h2>
+              <p style={sx("margin:4px 0 0;color:#3A4663;font-size:15px")}>{t("Đơn ở trạng thái chờ đối soát cho đến khi ban tổ chức xác nhận biên lai.")}</p>
                 <div className="fade-up" style={sx("margin-top:16px;padding:16px 0 0;border-top:1px solid #E2E8F0")}>
+                  {race.maQRThanhToan && (
+                    <figure style={sx("margin:0 0 16px;display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center")}>
+                      <img src={race.maQRThanhToan} alt={t("Mã QR nhận tiền của ban tổ chức")} width={200} height={200} style={sx("object-fit:contain;background:#fff;border:1px solid #CBD5E1;border-radius:8px")} />
+                      <figcaption style={sx("flex:1 1 220px;color:#3A4663;font-size:15px")}>{t("Quét mã bằng app ngân hàng. Nhập đúng số tiền và nội dung bên dưới để ban tổ chức đối soát. Tiền chuyển thẳng cho ban tổ chức, Sprinthub không thu hộ.")}</figcaption>
+                    </figure>
+                  )}
                   <dl style={sx("margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px")}>
                     <dt style={sx("color:#56617A")}>{t("Số tiền")}</dt><dd style={sx("margin:0;font-weight:700")}>{fmtMoney(order.soTienPhaiThu)}</dd>
                     <dt style={sx("color:#56617A")}>{t("Tài khoản nhận")}</dt><dd style={sx("margin:0;font-weight:600")}>{race.thongTinLienHe ? t("Theo hướng dẫn của ban tổ chức: {info}", { info: race.thongTinLienHe }) : t("Ban tổ chức gửi thông tin tài khoản qua email.")}</dd>
@@ -413,7 +400,6 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
                   <input id="ghichu" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={t("Ví dụ: chuyển từ tài khoản của người thân")} style={inputStyle()} />
                   <p style={sx("margin:8px 0 0;font-size:14px;color:#56617A")}>{t("Ban tổ chức đối soát rồi mới duyệt đơn. Trạng thái sẽ báo qua email và hộp thư.")}</p>
                 </div>
-              )}
             </>
           )}
 
@@ -475,10 +461,7 @@ function distNote(d: Distance) {
   return [start && tr("Xuất phát {time}", { time: start }), d.sucChua ? tr("sức chứa {n} suất", { n: d.sucChua.toLocaleString("vi-VN") }) : "", d.tuoiToiThieu ? tr("từ {n} tuổi", { n: d.tuoiToiThieu }) : ""].filter(Boolean).join(", ");
 }
 
-function transferNote(o: Registration, d: Distance | undefined, name: string) {
-  const ascii = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z]/g, "").toUpperCase().slice(-12);
-  return [o.maDangKy.replace(/-/g, "").slice(0, 8).toUpperCase(), d?.tenCuLy, ascii].filter(Boolean).join("-");
-}
+const transferNote = (o: Registration, d: Distance | undefined, name: string) => transferCode(o.maDangKy, d?.tenCuLy, name);
 
 function HoldTimer({ until }: { until: string }) {
   const [now, setNow] = useState(() => Date.now());
@@ -540,6 +523,5 @@ function explain(e: unknown, maGiai: string): React.ReactNode {
     case "CONFLICT_OF_INTEREST_PTCM":
       return tr("Bạn đang là Phụ trách chuyên môn của giải này nên không thể thi đấu.");
   }
-  if (e.status === 503) return tr("Thanh toán trực tuyến chưa được cấu hình trên máy chủ (VNPAY Sandbox). Hãy chọn chuyển khoản và tải biên lai.");
   return e.message;
 }

@@ -129,32 +129,6 @@ export function createRegistration(body: RegisterBody, key: string) {
   return api<Registration>("/registrations", { method: "POST", body, headers: { "Idempotency-Key": key } });
 }
 
-/** Back-end chỉ chấp nhận đúng URL trả về đã cấu hình (VNP_RETURN_URL). */
-export const returnUrl = () => `${window.location.origin}/payments/return`;
-
-const PENDING_KEY = "sprinthub.pendingPayment";
-export type PendingPayment = { maDangKy: string; maGiai: string; maGiaoDich: string };
-export const pendingPayment = {
-  get(): PendingPayment | null {
-    try {
-      return JSON.parse(window.sessionStorage.getItem(PENDING_KEY) ?? "null");
-    } catch {
-      return null;
-    }
-  },
-  set(p: PendingPayment) {
-    window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(p));
-  },
-};
-
-/** API-42 */
-export function payOnline(maDangKy: string, key: string) {
-  return api<{ maGiaoDich: string; maDangKy: string; soTien: number; tienTe: string; paymentUrl: string }>(
-    "/payments/online/create",
-    { method: "POST", body: { maDangKy, returnUrl: returnUrl() }, headers: { "Idempotency-Key": key } },
-  );
-}
-
 /** API-44 */
 export function payManual(maDangKy: string, file: File, note: string, key: string) {
   const fd = new FormData();

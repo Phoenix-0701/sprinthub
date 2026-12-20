@@ -81,7 +81,7 @@ export function UpcomingAside() {
 }
 
 const JOURNEY = [
-  ["Đăng ký và thanh toán", "Chọn giải, cự ly, trả phí trực tuyến hoặc chuyển khoản."],
+  ["Đăng ký và thanh toán", "Chọn giải, cự ly, chuyển khoản lệ phí cho ban tổ chức."],
   ["Nhận BIB và QR", "Ban tổ chức duyệt đơn, số BIB hiện trong trang của bạn."],
   ["Nhận race-kit", "Đưa QR ở quầy, nhân viên gán chip vào BIB."],
   ["Chạy", "Chip tự ghi thời gian ở Start, các trạm và Finish."],

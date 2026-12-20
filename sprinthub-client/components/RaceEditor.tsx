@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { H2, area, btnD, btnL, btnN, btnO, inp, lbl, tag } from "@/components/AdminShell";
 import { Notice } from "@/components/ui";
+import { OrganizerTerms } from "@/components/OrganizerTerms";
 import { apiBlob, errorText, saveBlob } from "@/lib/api";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import {
   addDistance, addWave, cancelRace, canEditCore, cloneRace, createRace, defaultAgeGroups, deleteDistance, deleteStation, deleteWave,
-  editDistance, editStation, isoToClock, isoToDay, moveWave, saveAgeGroups, saveRace, saveRoute, submitProof, useRefreshRace, vnToIso,
+  editDistance, editStation, isoToClock, isoToDay, moveWave, removePaymentQr, saveAgeGroups, saveRace, saveRoute, submitProof, uploadPaymentQr, useRefreshRace, vnToIso,
   type AgeForm, type OrgRaceDetail, type RaceForm, type StationForm,
 } from "@/lib/organizer";
 import type { Distance } from "@/lib/races";
@@ -128,6 +129,7 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
   const { t } = useT();
   const [f, setF] = useState<InfoState>(() => infoFrom(race));
   const [show, setShow] = useState(false);
+  const [agree, setAgree] = useState(false);
   const b = useBusy();
   const refresh = useRefreshRace();
   const [src, setSrc] = useState(race);
@@ -149,6 +151,10 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
       b.setErr("Còn mục chưa hợp lệ, xem chữ đỏ bên dưới từng ô.");
       return;
     }
+    if (!race && !agree) {
+      b.setErr("Bạn cần đồng ý với điều khoản để tạo giải.");
+      return;
+    }
     const body: RaceForm = {
       tenGiai: f.tenGiai.trim(), moTa: f.moTa.trim(), dieuLeUrl: f.dieuLeUrl.trim(), phienBanDieuLe: f.phienBanDieuLe.trim(),
       diaDiem: f.diaDiem.trim(), donViToChuc: f.donViToChuc.trim(), thongTinLienHe: f.thongTinLienHe.trim(), quyMoDuKien: Number(f.quyMo),
@@ -158,7 +164,7 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
     let newId = "";
     const ok = await b.run(async () => {
       if (race) await saveRace(race.maGiai, body);
-      else newId = (await createRace(body)).maGiai;
+      else newId = (await createRace(body, true)).maGiai;
     }, race ? t("Đã lưu thông tin giải.") : t("Đã tạo bản nháp."));
     if (ok) {
       refresh(race?.maGiai ?? newId);
@@ -214,13 +220,49 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
           </span>
         </label>
       </div>
+      {!race && <OrganizerTerms agree={agree} onAgree={setAgree} error={show && !agree} />}
       {!ro && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:10px;margin-top:20px")}>
           <button type="submit" disabled={b.busy} style={btnO}>{t(b.busy ? "Đang lưu…" : race ? "Lưu thông tin" : "Tạo bản nháp và tiếp tục")}</button>
         </div>
       )}
       <Feedback err={b.err} ok={b.ok} />
+      {race && !ro && <PaymentQr race={race} />}
     </form>
+  );
+}
+
+/** QR nhận tiền của chính BTC. Sprinthub không thu hộ: VĐV chuyển thẳng cho BTC rồi tải biên lai để BTC đối soát. */
+function PaymentQr({ race }: { race: OrgRaceDetail }) {
+  const { t } = useT();
+  const b = useBusy();
+  const refresh = useRefreshRace();
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    if (file.size > 1024 * 1024) return b.setErr("Ảnh QR tối đa 1 MB.");
+    if (await b.run(() => uploadPaymentQr(race.maGiai, file), t("Đã lưu mã QR nhận tiền."))) refresh(race.maGiai);
+  }
+  async function remove() {
+    if (await b.run(() => removePaymentQr(race.maGiai), t("Đã gỡ mã QR."))) refresh(race.maGiai);
+  }
+  return (
+    <section style={sx("margin-top:24px;padding-top:20px;border-top:1px solid #E2E8F0")}>
+      <h3 style={sx("margin:0;font-size:17px;font-weight:800")}>{t("Mã QR nhận tiền của Ban tổ chức")}</h3>
+      <p style={{ ...small, margin: "4px 0 12px", maxWidth: "62ch" }}>
+        {t("VĐV chọn chuyển khoản sẽ thấy mã này, quét bằng app ngân hàng, ghi đúng nội dung chuyển khoản rồi tải biên lai. Tiền vào thẳng tài khoản của bạn; Sprinthub không thu hộ. Ghi tên ngân hàng, số tài khoản trong Thông tin liên hệ để VĐV đối chiếu.")}
+      </p>
+      <div style={sx("display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start")}>
+        {race.maQRThanhToan && <img src={race.maQRThanhToan} alt={t("Mã QR nhận tiền")} width={160} height={160} style={sx("object-fit:contain;background:#fff;border:1px solid #CBD5E1;border-radius:6px")} />}
+        <div style={sx("display:flex;flex-wrap:wrap;gap:10px")}>
+          <label style={{ ...btnL, position: "relative" }}>
+            {t(race.maQRThanhToan ? "Đổi ảnh QR" : "Tải ảnh QR")}
+            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={b.busy} onChange={(e) => pick(e.target.files?.[0])} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
+          </label>
+          {race.maQRThanhToan && <button type="button" onClick={remove} disabled={b.busy} style={btnD}>{t("Gỡ mã QR")}</button>}
+        </div>
+      </div>
+      <Feedback err={b.err} ok={b.ok} />
+    </section>
   );
 }
 
@@ -769,7 +811,7 @@ export function DossierSection({ race }: { race: OrgRaceDetail }) {
           </label>
           <label style={sx("display:flex;gap:10px;align-items:flex-start;margin-top:14px;cursor:pointer")}>
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={sx("width:20px;height:20px;margin-top:2px;accent-color:#0F1A36")} />
-            <span>{t("Tôi cam kết hồ sơ đúng 100% với thực tế tổ chức và chịu trách nhiệm về nội dung đã nộp.")}</span>
+            <span>{t("Tôi cam kết bản có dấu mộc là văn bản thật do cơ quan có thẩm quyền xác nhận, đúng 100% với thực tế tổ chức. Ban tổ chức tự chịu trách nhiệm pháp lý về hồ sơ này; Sprinthub không chịu trách nhiệm theo Điều khoản dành cho Ban tổ chức.")}</span>
           </label>
           <button type="button" onClick={submit} disabled={send.busy} style={{ ...btnO, marginTop: 14 }}>{t(send.busy ? "Đang nộp…" : "Nộp hồ sơ")}</button>
           <Feedback err={send.err} ok={send.ok} />

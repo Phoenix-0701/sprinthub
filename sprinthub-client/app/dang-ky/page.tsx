@@ -13,6 +13,7 @@ export default function RegisterPage() {
   const [view, setView] = useState<"form" | "verify">("form");
   const { t } = useT();
   const [f, setF] = useState({ name: "", email: "", phone: "", pw: "", pw2: "" });
+  const [role, setRole] = useState<"RUNNER" | "ORGANIZER">("RUNNER");
   const [tried, setTried] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,7 @@ export default function RegisterPage() {
     if (!(f.name.trim() && emailOk && phoneOk && pwOk && f.pw === f.pw2)) return setTried(true);
     setBusy(true);
     try {
-      await register({ email: f.email.trim(), password: f.pw, confirmPassword: f.pw2, hoTen: f.name.trim(), sdt: phone });
+      await register({ email: f.email.trim(), password: f.pw, confirmPassword: f.pw2, hoTen: f.name.trim(), sdt: phone, vaiTro: role });
       setTried(false);
       setView("verify");
     } catch (x) {
@@ -62,6 +63,20 @@ export default function RegisterPage() {
           <h1 style={sx("margin:0;text-wrap:balance;font-size:26px;font-weight:900;line-height:1.25")}>{t("Tạo tài khoản")}</h1>
           <p style={sx("margin:4px 0 28px;color:#3A4663")}>{t("Đã có tài khoản?")} <Link href="/dang-nhap" style={sx("font-weight:600")}>{t("Đăng nhập")}</Link></p>
           {err && <Notice>{err}</Notice>}
+          <fieldset style={sx("border:none;margin:0 0 20px;padding:0")}>
+            <legend style={{ ...labelStyle, padding: 0 }}>{t("Bạn dùng Sprinthub để làm gì?")}</legend>
+            <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px")}>
+              {([
+                ["RUNNER", "Chạy bộ", "Tìm giải, đăng ký và xem kết quả của bạn."],
+                ["ORGANIZER", "Tổ chức giải chạy", "Tạo và tự duyệt giải chạy của bạn. Vẫn đăng ký chạy được như VĐV."],
+              ] as const).map(([id, label, body]) => (
+                <label key={id} style={sx(`display:flex;gap:10px;align-items:flex-start;padding:12px;background:#fff;border:2px solid ${role === id ? "#0F1A36" : "#E2E8F0"};border-radius:8px;cursor:pointer;transition:border-color .2s`)}>
+                  <input type="radio" name="vaiTro" checked={role === id} onChange={() => setRole(id)} style={sx("flex:none;width:20px;height:20px;accent-color:#0F1A36;margin:2px 0 0")} />
+                  <span><span style={sx("display:block;font-weight:700")}>{t(label)}</span><span style={sx("display:block;color:#3A4663;font-size:14px")}>{t(body)}</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px")}>
             <div style={sx("grid-column:1/-1")}>
               <label data-req htmlFor="ht" style={labelStyle}>{t("Họ tên")}</label>

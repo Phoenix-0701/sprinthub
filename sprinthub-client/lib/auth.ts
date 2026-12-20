@@ -41,7 +41,7 @@ export async function logout(allDevices = false) {
 }
 
 /** API-01 */
-export function register(body: { email: string; password: string; confirmPassword: string; hoTen: string; sdt: string }) {
+export function register(body: { email: string; password: string; confirmPassword: string; hoTen: string; sdt: string; vaiTro: "RUNNER" | "ORGANIZER" }) {
   return api<{ message: string }>("/auth/register", { method: "POST", body, auth: false });
 }
 /** API-02 */

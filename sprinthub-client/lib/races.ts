@@ -82,7 +82,8 @@ export type Distance = {
   wave: Wave[];
 };
 
-export type RaceDetail = RaceBase & { cuLy: Distance[] };
+/** maQRThanhToan: ảnh QR nhận tiền của BTC (data URL), null nếu BTC chưa tải. */
+export type RaceDetail = RaceBase & { cuLy: Distance[]; maQRThanhToan: string | null };
 
 export type Page<T> = { items: T[]; page: number; limit: number; total: number };
 

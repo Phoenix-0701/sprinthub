@@ -16,6 +16,7 @@ export type OrgRace = Omit<RaceBase, "status"> & {
 export type OrgRaceDetail = Omit<RaceBase, "status"> & {
   status: OrgStatus;
   cuLy: Distance[];
+  maQRThanhToan: string | null;
   maGiaiGoc: string | null;
   hoSo: { dossierCode: string; status: "PENDING" | "APPROVED" | "REJECTED"; isCommitted100: boolean; confirmedAt: string | null } | null;
   canhBaoCauHinh: { code: string; message: string; maCuLy: string | null }[];
@@ -97,7 +98,8 @@ export type DistanceForm = {
 export type AgeForm = { maNhomTuoi?: string; tenNhom: string; gioiTinhPhanHang: "MALE" | "FEMALE"; tuoiMin: number; tuoiMax: number };
 export type StationForm = { maTram?: string; tenTram: string; thuTuTram: number; loaiTram: "START" | "CP" | "FINISH"; khoangCachCongDonKm: number; gioiHanCotPhut: number };
 
-export const createRace = (f: RaceForm) => api<OrgRace>("/organizer/races", { method: "POST", body: f });
+/** Máy chủ từ chối tạo giải nếu BTC chưa đồng ý điều khoản (components/OrganizerTerms.tsx). */
+export const createRace = (f: RaceForm, dongYDieuKhoan: true) => api<OrgRace>("/organizer/races", { method: "POST", body: { ...f, dongYDieuKhoan } });
 export const saveRace = (id: string, f: RaceForm) => api<OrgRace>(`/organizer/races/${id}`, { method: "PUT", body: f });
 export const setTracking = (id: string, on: boolean) => api(`/organizer/races/${id}`, { method: "PUT", body: { choPhepTheoDoiTrucTiep: on } });
 export const cloneRace = (id: string, b: { tenGiaiMoi: string; thoiGianToChucMoi: string; hanMoDangKyMoi: string; hanDongDangKyMoi: string }) =>
@@ -124,6 +126,12 @@ export const addWave = (dist: string, tenWave: string, gioDuKien: string) =>
 export const moveWave = (id: string, b: { gioDuKien: string; tenWave?: string; lyDo?: string }) =>
   api(`/organizer/waves/${id}`, { method: "PUT", body: b });
 export const deleteWave = (id: string) => api(`/organizer/waves/${id}`, { method: "DELETE" });
+export function uploadPaymentQr(race: string, file: File) {
+  const fd = new FormData();
+  fd.append("anhQR", file);
+  return api(`/organizer/races/${race}/payment-qr`, { method: "PUT", body: fd });
+}
+export const removePaymentQr = (race: string) => api(`/organizer/races/${race}/payment-qr`, { method: "DELETE" });
 export function submitProof(race: string, file: File) {
   const fd = new FormData();
   fd.append("fileDauMoc", file);

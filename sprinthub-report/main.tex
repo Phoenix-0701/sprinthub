@@ -67,14 +67,24 @@
 \definecolor{teal}{HTML}{00685F}
 \definecolor{missing}{HTML}{C31820}
 \newcommand{\thieu}[1]{\textcolor{missing}{\textbf{[#1]}}}
+% Bật \hienkhungthieutrue để xem vị trí các ảnh minh chứng cần chụp.
+% Ảnh đã có trong Images/ luôn hiển thị khi biên dịch.
+\newif\ifhienkhungthieu
+\hienkhungthieufalse
 \newcommand{\minhhoa}[3]{%
- \begin{figure}[H]\centering
- \IfFileExists{Images/#1.png}{\includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{Images/#1.png}}{%
- \IfFileExists{Images/#1.jpg}{\includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{Images/#1.jpg}}{%
- \IfFileExists{Images/#1.pdf}{\includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{Images/#1.pdf}}{%
+  \IfFileExists{Images/#1.png}{\chenminhhoa{#1}{png}{#3}}{%
+  \IfFileExists{Images/#1.jpg}{\chenminhhoa{#1}{jpg}{#3}}{%
+  \IfFileExists{Images/#1.pdf}{\chenminhhoa{#1}{pdf}{#3}}{%
+  \ifhienkhungthieu
+  \begin{figure}[H]\centering
  \fcolorbox{missing}{red!2}{\parbox[c][3.2cm][c]{.93\linewidth}{\centering\color{missing}
- \textbf{CẦN BỔ SUNG HÌNH}\par #2\par\small\texttt{Images/#1.png}}}}}}
- \caption{#3}\label{fig:#1}\end{figure}}
+ \textbf{CẦN BỔ SUNG HÌNH}\par #2\par\small\texttt{Images/#1.png}}}
+ \caption{#3}\label{fig:#1}\end{figure}%
+  \fi}}}}
+\newcommand{\chenminhhoa}[3]{%
+  \begin{figure}[H]\centering
+  \includegraphics[width=\linewidth,height=.49\textheight,keepaspectratio]{Images/#1.#2}%
+  \caption{#3}\label{fig:#1}\end{figure}}
 
 % Xoay riêng ảnh trước khi giới hạn kích thước trên trang A4 dọc.
 \newcommand{\hinhtk}[5][0]{%

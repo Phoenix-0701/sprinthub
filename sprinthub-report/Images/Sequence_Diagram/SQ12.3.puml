@@ -1,44 +1,97 @@
-@startuml seq_UC12_3
-' Sơ đồ tuần tự UC12.3, mỗi số ứng với đúng một bước trong đặc tả UC12.3
+@startuml
+hide footbox
 skinparam shadowing false
-skinparam sequenceMessageAlign left
-
-title UC12.3 - Xem và tải chứng nhận
-
-actor "Runner" as RUN
-participant "Hệ thống" as SYS
-database "Cơ sở dữ liệu\n(Database)" as DB
-
-alt Bước 1 - 6: Xem và tải từ trang kết quả cá nhân
-  RUN -> SYS : 1. Mở trang kết quả cá nhân
-  SYS -> DB : 2. Lấy trạng thái thi đấu của Runner,\ntrạng thái và phiên bản Bảng kết quả cự ly
-  DB --> SYS : Trạng thái thi đấu, trạng thái bảng, phiên bản
-  alt EF2a: Runner không FINISHED hoặc bảng chưa PUBLISHED
-    SYS --> RUN : 2a1. Ẩn chức năng tải chứng nhận
-  else Đủ điều kiện
-    SYS -> DB : 3. Tìm Chứng nhận của phiên bản kết quả hiện tại
-    DB --> SYS : Chứng nhận (nếu có)
-    opt AF3a: Chưa có chứng nhận của phiên bản hiện tại
-      SYS -> DB : 3a1. Lấy Mẫu chứng nhận của giải
-      DB --> SYS : Mẫu (nếu có)
-    end
-    alt EF3b: Chưa có chứng nhận và giải chưa có mẫu
-      SYS --> RUN : 3b1. Hiển thị "Chứng nhận chưa được phát hành"
-    else Đã có chứng nhận hoặc đã có mẫu
-      opt Tiếp AF3a: chưa có chứng nhận, đã có mẫu
-        SYS -> SYS : 3a2. Sinh tệp PDF theo phiên bản kết quả hiện tại
-        SYS -> DB : 3a3. Lưu Chứng nhận
-      end
-      SYS --> RUN : 4. Hiển thị bản xem trước chứng nhận
-      RUN -> SYS : 5. Chọn "Tải về"
-      SYS --> RUN : 6. Tệp PDF chứng nhận
-    end
-  end
-else EF1a: Runner mở một liên kết chứng nhận đã bị vô hiệu
-  RUN -> SYS : 1a1. Mở liên kết chứng nhận cũ
-  SYS -> DB : 1a2. Lấy chứng nhận theo liên kết và bản thay thế
-  DB --> SYS : Chứng nhận đã vô hiệu, bản mới
-  SYS --> RUN : 1a3. Báo đã có bản mới và dẫn tới bản đó
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantPadding 25
+skinparam MaxMessageSize 325
+skinparam sequence {
+    LifeLineBackgroundColor #E5EBF1
+    LifeLineBorderColor #384759
+    ParticipantBackgroundColor #F0F2F5
+    ParticipantBorderColor #384759
+    ArrowColor #18212B
+}
+title UC12.3 – Xem và tải chứng nhận cá nhân
+actor "Vận động viên" as V
+participant "Hệ thống SprintHub" as H
+participant "Cơ sở dữ liệu" as D
+participant "Tiến trình cấp PDF" as R
+V -> H : Chọn kết quả và yêu cầu xem hoặc tải
+activate H
+H -> D : Tra kết quả công bố và chứng nhận của VĐV
+activate D
+D --> H : Phiên bản, trạng thái và chứng nhận nếu có
+deactivate D
+H -> H : Xét điều kiện cấp ngay khi xem
+activate H
+deactivate H
+opt FINISHED hiện tại, chưa có bản hợp lệ
+H -> D : Khóa cự ly, rà lại phiên bản, mẫu và tác vụ
+activate D
+D --> H : Điều kiện cấp và tác vụ liên quan
+deactivate D
+break Cần cấp nhưng chưa có mẫu
+H --> V : Yêu cầu chủ giải bổ sung mẫu
 end
-
+opt Vẫn đủ điều kiện và cần xử lý
+H -> D : Lấy hoặc tạo tác vụ duy nhất
+activate D
+D --> H : Mã tác vụ
+deactivate D
+H -> R : Yêu cầu xử lý ngay tác vụ nếu sẵn sàng
+activate R
+R -> D : Nhận việc và tra mẫu
+activate D
+D --> R : Trạng thái, dữ liệu in và mẫu
+deactivate D
+opt Nhận được việc hợp lệ
+R -> R : Tạo PDF theo mẫu
+activate R
+deactivate R
+R -> D : Rà lại và lưu kết quả xử lý
+activate D
+D --> R : Trạng thái tác vụ
+deactivate D
+end
+R --> H : Kết thúc lượt xử lý
+deactivate R
+end
+end
+H -> D : Đọc lại kết quả, bản công bố và chứng nhận
+activate D
+D --> H : Bản yêu cầu, bản hiện hành và hiệu lực
+deactivate D
+H -> H : Xét chủ sở hữu và bản còn hiệu lực
+activate H
+deactivate H
+alt Ngoài phạm vi hoặc không tìm thấy
+H --> V : Không tìm thấy
+else Bản đã thu hồi hoặc bị thay thế
+alt Không còn đủ điều kiện hoàn thành
+H --> V : Báo chứng nhận đã thu hồi
+else Vẫn đủ điều kiện
+H --> V : Bản cũ hết hiệu lực và liên kết thay thế
+end
+else Đủ điều kiện nhưng chưa có chứng nhận
+H -> D : Tra trạng thái tác vụ
+activate D
+D --> H : Đang xử lý, chờ thử hoặc đã dừng
+deactivate D
+H --> V : Yêu cầu chờ hoặc liên hệ ban tổ chức
+else Có chứng nhận còn hiệu lực
+alt Xem thông tin
+H --> V : Phiên bản cấp, phiên bản hiện tại và liên kết
+else Yêu cầu tải tệp
+H -> D : Tra dữ liệu tệp của chứng nhận
+activate D
+D --> H : Nội dung PDF hoặc vị trí lưu
+deactivate D
+H -> H : Đọc tệp và kiểm tra khả năng tải
+activate H
+deactivate H
+H --> V : Tệp PDF hoặc lỗi tạm thời
+deactivate H
+end
+end
 @enduml

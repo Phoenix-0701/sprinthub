@@ -39,7 +39,7 @@ Phân quyền, thông báo, thống kê & FR-03, FR-20--FR-22 & KT-09, NFR-02--N
 
 
 \subsubsection{Đánh giá mức hoàn thành}
-Máy chủ có mã cho cả tám phân hệ của hợp đồng v4. Mục~\ref{subsec:kiemthu-v4} tổng hợp kết quả 422/422 ca do nhóm báo cáo \cite{pt}. Danh sách KT dưới đây mô tả 26 tình huống nghiệp vụ, không tương ứng một đối một với số ca tự động. Phần RFID đã có bộ mô phỏng chạy độc lập và các phép thử cho mất mạng, khởi động lại và gửi lặp. Phần giao diện nghiệp vụ vẫn cần triển khai. Mức hoàn thành được đánh giá theo từng loại bằng chứng để tránh gộp kết quả kiểm thử mô-đun với nghiệm thu một luồng đầy đủ.
+Máy chủ có mã cho cả tám phân hệ của hợp đồng v4. Mục~\ref{subsec:kiemthu-v4} tổng hợp 422 ca kiểm thử tự động đã đạt \cite{pt}. Mỗi kịch bản KT có thể cần nhiều phép thử. Việc đạt các ca hiện có chưa xác nhận mọi tiêu chí. Mục~\ref{subsec:pham-vi-thuc-te} phân biệt dữ liệu đã cung cấp với các yêu cầu còn mở về tuyến, pace và tệp xuất. Phần RFID đã có bộ mô phỏng cùng các phép thử mất mạng, khởi động lại và gửi lặp. Giao diện nghiệp vụ vẫn cần triển khai.
 
 \begin{longtable}{L{2cm}L{4.3cm}L{8.3cm}}
 \caption{Truy vết 26 kịch bản và các điểm cần đối chiếu khi kiểm thử lại}\\
@@ -73,9 +73,11 @@ KT-24 & AT-25 & Đảo thứ tự IPN và từ chối biên lai. Đơn có phí 
 KT-25 & AT-26 & Lặp lại thử đồng thời, múi giờ và phát lại yêu cầu hiệu chỉnh khi đổi quyền.\\
 KT-26 & AT-27 & Phân loại lỗi lô và lỗi lượt, giữ lịch sử thẻ và kiểm tra năm lệnh khi SQLite bị khóa.\\
 \end{longtable}
-Các mã AT thuộc ma trận chấp nhận trong đặc tả API \cite{api}. Dòng TAP dẫn đến phép thử đã thực thi \cite{test}. Việc dẫn mã AT chỉ xác định kịch bản cần kiểm tra.
+Mã AT dẫn tới ma trận chấp nhận trong đặc tả API \cite{api}. Số hiệu TAP dẫn tới phép thử trong nhật ký \cite{test}. Một mã AT xác định tình huống cần kiểm tra. Việc nghiệm thu còn cần kết quả thực thi trên môi trường tương ứng.
 
-Ưu tiên chạy lại KT-19 đến KT-22 bằng đầu đọc thật để đo sai lệch đồng hồ, tỷ lệ mất lượt và khả năng đọc bù khi nhiều VĐV qua thảm. Các hạng mục chưa được xác nhận gồm thanh toán và gửi thư thật, triển khai Supabase, tải ngoài hiện trường và giao diện nghiệp vụ hoàn chỉnh. Cần thống nhất quy tắc hiển thị pace ở BR-11 trước khi so sánh kết quả giữa màn hình và tệp xuất.
+Ưu tiên chạy lại KT-19 đến KT-22 bằng đầu đọc thật để đo độ lệch đồng hồ, tỷ lệ mất lượt và khả năng đọc bù khi nhiều VĐV qua thảm. Phạm vi kiểm chứng hiện tại chưa bao gồm giao dịch và gửi thư thật, triển khai Supabase, tải ngoài hiện trường và giao diện nghiệp vụ hoàn chỉnh.
+
+\textbf{Tiêu chí cần hoàn tất.} Với FR-06, cần xác định ngưỡng gián đoạn và thử cả tuyến hợp lệ có nhiều đoạn lẫn tuyến thực sự đứt quãng. Với FR-16 và BR-11, cần thống nhất cách hiển thị pace, kiểm tra từng đoạn có đủ hai mốc và quãng đường dương. Với FR-22, cần kiểm tra riêng đầu ra theo từng VĐV nếu bổ sung danh sách chi tiết. Tệp thống kê hiện tại được nghiệm thu theo tổng số và từng nhóm trên cùng bộ lọc.
 
 \subsection{Kế hoạch phát triển đề xuất}\label{subsec:ke-hoach}
 Mốc tuần tính từ đầu giai đoạn tiếp theo và chưa phải lịch cam kết của nhóm.
@@ -85,7 +87,7 @@ Mốc tuần tính từ đầu giai đoạn tiếp theo và chưa phải lịch 
 Tuần & Hạng mục & Điều kiện đánh giá\\\midrule
 1--2 & Tích hợp phiên, hồ sơ và tra cứu giải trên Next.js. Chuẩn bị bộ dữ liệu giả. & Người dùng đăng nhập, đổi giải và chỉ đọc được thông tin đúng phạm vi.\\
 3--4 & Hoàn thiện cấu hình, đăng ký, thanh toán thử, duyệt và phát kit. & Truy từ đơn đến BIB và chip, có bằng chứng cho trường hợp trùng, hết suất và thanh toán muộn.\\
-5--6 & Nối ba thảm với máy chủ, xây dựng giao diện điều hành và xử lý cờ. & Tái hiện mất mạng, xác nhận từng lượt sau khôi phục, kiểm tra bảng chưa đủ điều kiện chốt.\\
+5--6 & Tích hợp ba thảm mô phỏng với giao diện điều hành, xử lý cờ. & Tái hiện mất mạng, xác nhận từng lượt sau khôi phục, kiểm tra bảng chưa đủ điều kiện chốt.\\
 7 & Hoàn tất tra cứu, khiếu nại, hiệu chỉnh và chứng nhận. & Đối chiếu bản trước và sau sửa, giữ đúng hạn khiếu nại.\\
 8 & Chạy kiểm thử tích hợp, tải và khôi phục. Tổng hợp ảnh cùng nhật ký. & Công bố môi trường, số liệu đo và lỗi còn mở. Thử thiết bị thật khi có điều kiện.\\
 \bottomrule\end{tabularx}\end{table}

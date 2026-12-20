@@ -1,6 +1,27 @@
 \section{Hiện thực hệ thống}\label{sec:hien-thuc-he-thong}
 \subsection{Phạm vi đã hiện thực}
-Tại mốc 18/12/2026, mã nguồn gồm ba phần. Máy chủ cung cấp các thao tác nghiệp vụ. Thư mục RFID có trình mô phỏng, dịch vụ TCP, Bridge và giao diện điều khiển. Trong client, \texttt{app/page.tsx} vẫn là trang mẫu Next.js. Vì vậy các bản phác thảo dưới đây thể hiện yêu cầu giao diện. Ảnh trình mô phỏng và nhật ký kiểm thử là bằng chứng thực thi riêng của mô-đun RFID \cite{src,test}.
+Tại phiên bản \texttt{e67701f}, dự án có máy chủ NestJS, ứng dụng RFID gồm trình mô phỏng, decoder TCP, Bridge và giao diện điều khiển, cùng dự án Next.js mới khởi tạo. Tệp \texttt{app/page.tsx} của Next.js vẫn là trang mẫu. Các phác thảo nghiệp vụ mô tả giao diện dự kiến. Hình chụp trình mô phỏng và nhật ký RFID cung cấp bằng chứng cho riêng mô-đun RFID \cite{src,test}.
+
+\subsubsection{Đối chiếu yêu cầu với chức năng đã có}\label{subsec:pham-vi-thuc-te}
+Bảng~\ref{tab:doi-chieu-hien-thuc} đối chiếu các yêu cầu ở Chương 2 với dữ liệu máy chủ thực sự xử lý và trả về. Các tiêu chí còn mở được giữ lại để đánh giá ở giai đoạn tiếp theo \cite{pt,api,src}.
+
+\begin{table}[H]\centering\small
+\caption{Phạm vi hiện thực và tiêu chí còn mở tại phiên bản e67701f}\label{tab:doi-chieu-hien-thuc}
+\begin{tabularx}{\linewidth}{@{}L{2.15cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}\toprule
+Yêu cầu & Hành vi đã đối chiếu & Điểm cần kiểm chứng hoặc bổ sung\\\midrule
+FR-06\newline Tuyến GPX & API-27 kiểm tra XML, tọa độ và tối thiểu hai điểm tuyến. Máy chủ kiểm tra riêng thứ tự trạm, START ở km 0 và FINISH ở cuối cự ly. & Bộ đọc vẫn nhận hai đoạn có tọa độ hợp lệ dù chúng cách xa nhau. Cần quy định khi nào coi là đứt tuyến và kiểm tra tính liên tục giữa các đoạn.\\
+\addlinespace
+FR-07\newline Duyệt đơn & Phát súng đầu khóa API-49--51 toàn giải. Đơn chờ duyệt đã tất toán và đơn miễn phí đủ chứng cứ được xử lý theo BR-21. & Không thể suy ra cách xử lý chỉ từ trạng thái chờ duyệt. Cần kiểm tra riêng giao dịch, giá chốt, biên lai giữ suất và số dư như Mục~\ref{subsec:khoa-duyet}.\\
+\addlinespace
+FR-16\newline Pace & API-90 tính pace tích lũy từ START tới mốc liên tục cuối. Khi đã công bố, pace toàn chặng của người hoàn thành hợp lệ dựa trên Chip Time và chiều dài cự ly. & Các mốc qua trạm cho biết thời điểm và quãng đường cộng dồn. Phản hồi hiện chưa có pace riêng giữa từng cặp trạm như CP1 và CP2.\\
+\addlinespace
+FR-22\newline Xuất tệp & API-83 xuất thống kê PDF hoặc Excel cùng bộ lọc với API-82. Excel có hai trang tính Tổng quan và Phân nhóm. Tệp ghi thời điểm xuất UTC và phiên bản, trạng thái nếu đã có bảng. & Mỗi dòng phân nhóm tổng hợp số liệu theo cự ly, giới tính và nhóm tuổi. Tệp chưa có danh sách chi tiết từng người kèm BIB và thành tích.\\
+\addlinespace
+BR-11\newline Làm tròn & Xếp hạng dùng số giây làm tròn lên. COT dùng mốc gốc. Khi hiển thị pace, máy chủ làm tròn đến giây gần nhất. & Đặc tả v4 yêu cầu cắt phần lẻ khi hiển thị pace. Mục~\ref{subsec:vi-du-hang} minh họa chênh lệch và ảnh hưởng của từng cách tính.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Kiểm tra bộ đọc GPX.} Hàm \texttt{routeFile} trả lỗi 400 khi tệp chỉ có một điểm hoặc có vĩ độ ngoài giới hạn. Hàm nhận cả tệp có một đoạn hợp lệ và tệp có hai đoạn cách xa nhau, lần lượt bắt đầu tại $(10,106)$ và $(21,105)$. Phép thử này chỉ đánh giá bộ đọc tệp. API-27 kiểm tra riêng dữ liệu trạm \cite{src}.
 
 \subsection{Luồng chuyển trang dự kiến}\label{subsec:wireframe}
 \sodo{Luồng màn hình theo vai trò sau khi chọn giải}{
@@ -9,7 +30,7 @@ Tại mốc 18/12/2026, mã nguồn gồm ba phần. Máy chủ cung cấp các 
 \node[box,text width=4cm] (b\y) at (5,-1.38*\y) {\b};
 \node[box,text width=4.3cm] (c\y) at (10.6,-1.38*\y) {\c};
 \draw[link] (a\y)--(b\y);\draw[link] (b\y)--(c\y);}}
-Khách có thể tra cứu công khai trước khi đăng nhập. Các luồng còn lại cần phiên hợp lệ. Sau khi chọn giải, giao diện phải tải lại phạm vi quyền. Vai trò Admin trong UC01.2 chưa có hợp đồng chức năng riêng nên chưa có luồng quản trị độc lập.
+Khách có thể tra cứu công khai trước khi đăng nhập. Tác nghiệp nội bộ cần phiên hợp lệ. Sau khi chọn giải, giao diện tải lại quyền theo phân công đang có hiệu lực. Máy chủ vẫn kiểm tra quyền trên từng yêu cầu. UC01.2 có tác nhân Admin, còn hợp đồng v4 chưa có nhóm API quản trị tài khoản nội bộ.
 \begin{longtable}{L{3.4cm} L{8.4cm} L{2.6cm}}
 \caption{Phạm vi màn hình theo vai trò}\\\toprule
 \textbf{Vai trò / giao diện} & \textbf{Màn hình dự kiến} & \textbf{FR liên quan} \\
@@ -25,52 +46,66 @@ Chung & Đăng nhập, đăng ký tài khoản, xác minh email, khôi phục m�
 Người xem (máy tính, điện thoại) & Danh sách giải, thông tin giải, tra cứu theo BIB, bản đồ tiến trình và nhật ký, bảng kết quả công khai. & FR-18, FR-19 \\
 Runner (máy tính, điện thoại) & Đăng ký giải/chọn cự ly, thanh toán/tải chứng từ, hồ sơ đăng ký và trạng thái, kết quả của tôi, khiếu nại, tải chứng nhận. & FR-07, FR-24--FR-26 \\
 Organizer (máy tính) & Quản lý giải, cấu hình cự ly/nhóm tuổi/checkpoint/wave, tải GPX và xem trước, hồ sơ phê duyệt giải (xuất Word, nộp minh chứng), duyệt đăng ký và đối soát thanh toán, cấp/đổi BIB, kích hoạt Start Wave, phân quyền nhân sự, thống kê và xuất báo cáo, thông báo. & FR-03--FR-08, FR-11, FR-20--FR-24 \\
-Phụ trách chuyên môn (máy tính) & Danh sách bất thường cần xác minh, xác nhận DNS/DNF/DSQ, nhập bổ sung mốc thời gian, xử lý khiếu nại, xem thống kê. & FR-14, FR-15, FR-25 \\
-Chốt và công bố kết quả (máy tính, Organizer) & Bảng kết quả PROVISIONAL/VERIFIED/FINAL/PUBLISHED, chốt, công bố, hiệu chỉnh sau khi chốt, tạo chứng nhận hàng loạt. & FR-16, FR-17, FR-26 \\
+Phụ trách chuyên môn (máy tính) & Xem bảng điều hành, xác minh bất thường, xử lý mốc, trạng thái thi đấu và khiếu nại, xem thống kê theo từng quyền được cấp. & FR-03, FR-11, FR-14--FR-17, FR-21, FR-25 \\
+Quản lý kết quả (chủ giải) & Kiểm tra bảng tạm và bảng đã xác minh, chốt, công bố, hiệu chỉnh sau chốt, tạo chứng nhận theo phiên bản. & FR-16, FR-17, FR-26 \\
 Nhân viên phát kit (điện thoại) & Quét QR/nhập BIB, kiểm tra điều kiện, gán chip RFID, xác nhận bàn giao. & FR-09, FR-10 \\
-Nhân viên checkpoint/đích (điện thoại) & Ghi phiếu dự phòng theo BIB và thời điểm, báo sự cố tại trạm. & FR-12, FR-13 \\
-Công cụ giả lập đầu đọc & Chọn thảm, đổi chế độ, tạo lượt và tra cứu lịch sử. & FR-12 \\
+Nhân viên trạm (điện thoại) & Ghi BIB và thời điểm quan sát, lập phiếu khi có sự cố. Báo nhịp theo quyền nếu trạm chưa gán Bridge. & FR-11, FR-12 \\
+Trình mô phỏng và Bridge & Chọn thảm, đổi chế độ, tạo lượt, xem lịch sử, kiểm tra hàng chờ và đối soát. & FR-11--FR-13 \\
 \end{longtable}
 
 \subsection{Hiện thực và kiểm chứng}\label{subsec:xay-dung-ung-dung}
 \subsubsection{Phạm vi hợp đồng}
-Tại cùng phiên bản \texttt{e67701f}, bản 4 điều chỉnh mô tả của 24 mã API, trong đó API-43 có hai phương thức. Tập phương thức và đường dẫn không thay đổi. Đối chiếu tiền tố \texttt{/api/v1}, đường dẫn controller và phương thức HTTP cho thấy đủ 91 thao tác của 90 mã API. Phụ lục~\ref{app:api} liệt kê từng cặp. Khi bật Swagger, có thể xem tài liệu ở \texttt{/docs}. Phép so khớp đường dẫn chưa xác nhận tính đúng của phản hồi.
+Tại \texttt{e67701f}, cả 91 cặp phương thức và đường dẫn dưới tiền tố \texttt{/api/v1} trong hợp đồng v4 đều có trong controller. Có 90 mã vì API-43 nhận GET và POST trên cùng đường dẫn. Phụ lục~\ref{app:api} liệt kê từng cặp và các điều kiện cần lưu ý khi tích hợp. Swagger UI có tại \texttt{/docs} khi được bật. Việc khớp đường dẫn chưa đủ để kết luận về quyền, giao dịch hay nội dung phản hồi \cite{api,src}.
+
+\textbf{Ví dụ về phạm vi thao tác.} Khi mở màn hình xác minh, người có quyền đọc bất thường qua API-66 và lịch sử qua API-67. Nếu người dùng chủ động tính lại, API-65 trả hai bảng hạng và đưa bảng VERIFIED về PROVISIONAL. Chức năng xem kết quả công khai dùng API-89 và API-90. Bảng sau phân biệt ba tình huống dễ nhầm khi tích hợp giao diện \cite{api,src}.
+
+\begin{table}[H]\centering\small
+\caption{Phân biệt các thao tác xem và tính lại kết quả}
+\begin{tabularx}{\linewidth}{@{}L{3.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}\toprule
+Mục đích & Dữ liệu và phạm vi & Tác động lên bảng hạng\\\midrule
+Xem phiên bản (API-89) & Khách xem danh sách bản đã công bố. Chủ giải và PTCM có quyền xem tạm có thể thấy các bản nội bộ. & Chỉ đọc thông tin phiên bản. Token sai trả 401 dù khách có thể truy cập ẩn danh.\\
+\addlinespace
+Tra cứu (API-90) & Theo giải cần BIB. Theo cự ly cần loại hạng và giới tính hoặc BIB. & Tra cứu công khai không tính lại hạng. Bật theo dõi BIB chỉ mở tiến trình tạm trước công bố.\\
+\addlinespace
+Tính lại (API-65) & Chủ giải hoặc PTCM có quyền xác minh bất thường gửi POST cho cự ly. & Nếu bảng đã chốt hoặc công bố, lệnh bị từ chối với HTTP 409. Hiệu chỉnh cần API-77.\\\bottomrule
+\end{tabularx}\end{table}
 \minhhoa{swagger}{Chụp Swagger UI với các nhóm API, thu gọn các vùng xác thực và ẩn thông tin máy chủ.}{Danh mục API khi chạy máy chủ}
 
 \subsubsection{Bàn điều khiển mô phỏng ba thảm}
 \minhhoa{rfid}{Chụp ba thảm, bản ghi TCP và lịch sử START.}{Trình mô phỏng RFID với ba lượt ghi tại START}
-Hình~\ref{fig:rfid} ghi lại ba thẻ 0125, 0126 và 0127 qua START ở chế độ OPERATION. CP1 và FINISH vẫn ở TEST. Chọn một dòng trong lịch sử để đối chiếu chuỗi TCP và số lượt trong tệp. Ảnh chụp khi chưa có kho Bridge, nên chưa thể xác nhận từ ảnh này rằng máy chủ đã nhận lượt.
+Hình~\ref{fig:rfid} ghi lại ba thẻ 0125, 0126 và 0127 qua START ở chế độ OPERATION. CP1 và FINISH vẫn ở TEST. Ảnh được chụp trước khi thiết lập kho Bridge. Để xác nhận máy chủ đã tiếp nhận, cần đối chiếu mã lượt trong kho Bridge với phản hồi của máy chủ.
 
 \subsubsection{Đồng bộ và xử lý sự cố}
-Bridge lưu hàng đợi và các bản ghi cần cách ly trong SQLite. Với API-57, máy chủ dùng nhịp trạm có thời hạn 60 giây và kiểm tra từng đầu đọc còn hoạt động. Theo AT-14, khi kiểm tra khác đều đạt, tổng trị tuyệt đối của độ lệch decoder và độ bất định bằng 500 ms còn được phép xuất phát, 501 ms phải chặn. Phép kiểm tra phía HTTP có cận riêng 2\,000 ms \cite{api}.
+Bridge mở kết nối TCP tới decoder, lưu hàng đợi và các lượt cách ly trong SQLite. Khi gửi dữ liệu, Bridge dùng khóa của trạm và kiểm tra phản hồi theo từng lượt. API-57 dùng nhịp trạm có hiệu lực 60 giây. Với trạm đã gán Bridge, trị tuyệt đối của độ lệch decoder cộng độ bất định được phép bằng 500 ms. Khi tổng là 501 ms, hệ thống chặn xuất phát. Đường HTTP có giới hạn riêng 2\,000 ms, tính cả nửa thời gian khứ hồi \cite{api}.
 
-Nếu mất mạng sau khi máy chủ đã nhận lượt, gửi lại cùng mã và nội dung trả về \texttt{ALREADY\_\allowbreak{}RECORDED}. Nếu một lượt thô khác mã được gộp do chống dội, trạng thái \texttt{DEBOUNCED} vẫn đi kèm bằng chứng mới và yêu cầu đối soát lại. Hai trường hợp này đều không sinh mốc thứ hai. Khi hai nguồn gán cùng lần qua thảm cho hai trạm, hồ sơ cần xác minh trước khi có hạng.
+Phản hồi từng lượt có hai trường cần đọc cùng nhau. Cùng mã và cùng nội dung đã ghi trả \texttt{status = DUPLICATE} với \texttt{code = ALREADY\_RECORDED}. Một lượt mới bị gộp do chống dội vẫn có \texttt{status = DUPLICATE} nhưng mã là \texttt{DEBOUNCED}. Trường hợp sau làm tăng số lượt gốc. Nếu cự ly đã đóng, một lượt gốc mới do Bridge gửi làm mất xác nhận đối soát cũ của đầu đọc liên quan \cite{src}.
 \minhhoa{dong-bo}{Chụp trước và sau nối lại LAN tại CP1, thể hiện số lượt chờ và phản hồi API-62.}{Đối chiếu dữ liệu trạm với xác nhận máy chủ}
 
 \subsubsection{Đối chiếu một lô đọc bù}
-API-62 nhận từ 1 đến 500 lượt trong một lô và xử lý tối đa 20 lượt mỗi giao dịch. Nếu trạng thái đổi giữa các giao dịch, phần đã ghi vẫn được giữ. Bridge cần kiểm tra phản hồi theo từng mã lượt đọc. Khóa trạm đã thu hồi trả 401. Đầu đọc đã ngừng dùng trả 409 ở API-57, API-61 và API-62. Trong trường hợp này API-62 không có danh sách \texttt{items}. Ví dụ dưới đây là tình huống kiểm tra được xây dựng từ AT-17 và AT-20 của hợp đồng v4 \cite{api}. Giả sử trạm đã đối soát và máy chủ đã lưu lượt A ở CP1. Thử từng trường hợp độc lập từ cùng trạng thái ban đầu.
+API-62 nhận từ 1 đến 500 lượt mỗi lô và tối đa 20 lượt mỗi giao dịch. Nếu điều kiện thay đổi giữa các giao dịch, phần đã ghi vẫn được giữ. Khóa bị thu hồi trả 401. Đầu đọc đã ngừng dùng trả 409 tại API-57, 61 và 62. Khi đó API-62 không trả \texttt{items}. Bảng dưới minh họa AT-17 và AT-20 \cite{api}. Giả sử CP1 đã gán Bridge, cự ly đã đóng, bảng chưa chốt và lượt A đã được chọn. Xét từng tình huống độc lập sau khi đối soát CP1.
 \begin{table}[H]\centering\small
 \caption{Kỳ vọng khi gửi lại dữ liệu ở CP1}
 \begin{tabularx}{\linewidth}{L{4cm}XX}\toprule
 Dữ liệu gửi & Bằng chứng sau xử lý & Ảnh hưởng đến kết quả\\\midrule
 Cùng mã A và cùng nội dung & Không thêm lượt gốc. Giữ xác nhận trước đó. & Không nhân đôi mốc CP1.\\
-Mã B khác A, cùng thẻ tại CP1 trong cửa sổ chống dội & Lưu B làm lượt gốc mới. Hủy xác nhận đối soát cũ. & Vẫn chỉ một mốc qua CP1. Cần đối soát lại.\\
-Hai đầu đọc gán cùng lần qua thảm vào hai trạm khác nhau & Giữ cả hai bằng chứng. Đánh dấu xung đột thảm chung. & Chưa xếp hạng. Xác minh và chốt bị chặn đến khi giải quyết xung đột.\\\bottomrule
+B khác mã, cùng chip tại CP1, thời điểm muộn hơn A trong cửa sổ chống dội & Giữ B làm lượt gốc mới. Hủy xác nhận cũ của đầu đọc. & A vẫn là mốc được chọn. Cần đối soát lại.\\
+B đến máy chủ sau A nhưng thời điểm đọc sớm hơn A trong cùng cửa sổ & Lưu B và giữ A. Nếu cả hai đủ điều kiện và chưa có quyết định thủ công, chọn B. & Có thể trả ACCEPTED và tính lại từ B. Vẫn chỉ có một mốc qua CP1.\\
+Cùng chip và thảm, hai trạm khác nhau trong cửa sổ xung đột & Giữ bằng chứng và gắn cờ xung đột thảm chung. & VĐV cần xác minh. Chưa thể chốt khi xung đột còn tồn tại.\\\bottomrule
 \end{tabularx}\end{table}
 Khi kiểm chứng cần so sánh ba đại lượng riêng gồm số dòng thô, số mốc thi đấu và số xác nhận còn hiệu lực. Chỉ đếm số lượt máy chủ tiếp nhận sẽ bỏ sót sai lệch ở hai đại lượng sau.
 
-\subsubsection{Ví dụ tính hạng và hiển thị}
+\subsubsection{Ví dụ tính hạng và hiển thị}\label{subsec:vi-du-hang}
 Giả sử hai VĐV cùng giới tính, nhóm tuổi và cự ly 10 km đều hoàn thành hợp lệ. A có Gun Time 3\,600\,010 ms và Chip Time 3\,580\,010 ms. B ở wave sau có Gun Time 3\,600\,900 ms và Chip Time 3\,570\,900 ms. Sau khi làm tròn lên, cả hai cùng đạt 3\,601 giây trên bảng giới tính. B đứng trước A trên bảng nhóm tuổi vì 3\,571 nhỏ hơn 3\,581. Thứ tự BIB chỉ ổn định thứ tự hiển thị khi bằng hạng.
 
-\paragraph{Chênh lệch cần thống nhất ở BR-11.} Đặc tả hệ thống v4 quy định cắt phần lẻ giây khi hiển thị pace \cite{pt}. Hàm \texttt{publicPace} trong \texttt{reporting/durations.ts} tại \texttt{e67701f} dùng \texttt{Math.round} \cite{src}. Với 3\,579 giây trên 10 km, pace bằng 357,9 giây/km. Theo BR-11, kết quả là 5:57/km. Hàm hiện hành trả 5:58/km. Cần thống nhất cách hiển thị giữa giao diện và tệp xuất trước nghiệm thu. Thời gian dùng để xếp hạng vẫn làm tròn lên giây nguyên. COT được xét trên mốc gốc.
+\paragraph{Đối chiếu BR-11.} Với Chip Time 3\,579 giây trên 10 km, pace là 357,9 giây/km. Đặc tả v4 yêu cầu bỏ phần lẻ nên kết quả là 5:57/km \cite{pt}. Hàm \texttt{publicPace} dùng \texttt{Math.round}, cho 5:58/km \cite{src}. Khác biệt một giây mỗi km chỉ thuộc cách hiển thị. Thứ hạng vẫn tính từ thời gian làm tròn lên giây nguyên, còn COT xét theo mốc gốc.
 
 \subsubsection{Kết quả chạy bộ kiểm thử RFID}
-Ngày 18/12/2026, bộ kiểm thử được chạy trên bản sao độc lập của \texttt{sprinthub-rfid} bằng Node.js 22.20.0 trên Windows với lệnh \texttt{node --test --test-reporter=tap}. Nhật ký ghi 71 phép thử đạt, 0 lỗi, 0 bỏ qua trong khoảng 7,63 giây \cite{test}. Đây là thời gian chạy cả bộ kiểm thử, không phải độ trễ xử lý lượt đọc.
+Ngày 18/12/2026, bộ kiểm thử được chạy trên bản sao độc lập của \texttt{sprinthub-rfid} bằng Node.js 22.20.0 trên Windows với lệnh \texttt{node -{}-test -{}-test-reporter=tap}. Nhật ký ghi 71 phép thử đạt, 0 lỗi, 0 bỏ qua trong khoảng 7,63 giây \cite{test}. Thời lượng trên đo toàn bộ phép thử. Cần đo riêng độ trễ từng lượt đọc.
 
 \begin{table}[H]\centering\small
 \caption{Một số tình huống đã chạy trong mô-đun RFID}
 \begin{tabularx}{\linewidth}{L{2cm}XL{2cm}}\toprule
-Dòng TAP & Quan sát kiểm tra & Kết quả\\\midrule
+Số hiệu TAP & Tình huống kiểm tra & Kết quả\\\midrule
 5 & Hai địa chỉ cùng cổng, mất một liên kết và đọc bù đúng phần thiếu sau khởi động lại. & Đạt\\
 8 & Tách lỗi lô khỏi lỗi ở lượt đầu và bảo toàn bản ghi cách ly. & Đạt\\
 10 & Đọc lại cùng dữ liệu không nhân bản, hoàn tác khi xung đột. & Đạt\\
@@ -78,7 +113,7 @@ Dòng TAP & Quan sát kiểm tra & Kết quả\\\midrule
 68 & Giao diện web và kết nối TCP đọc cùng lịch sử của ba decoder. & Đạt\\\bottomrule
 \end{tabularx}\end{table}
 \subsubsection{Kết quả tổng hợp tại phiên bản e67701f}\label{subsec:kiemthu-v4}
-Theo mục 9.4 của đặc tả hệ thống v4, nhóm ghi nhận 422 ca tự động duy nhất đều đạt ngày 18/12/2026 \cite{pt}. Nhật ký TAP đính kèm chỉ bao phủ nhóm RFID. Không cộng 71 ca này lần thứ hai.
+Mục 9.4 của đặc tả hệ thống v4 ghi nhận 422 ca tự động đạt ngày 18/12/2026 \cite{pt}. Tệp \texttt{rfid-test.txt} đi kèm mã nguồn báo cáo xác nhận riêng 71 ca RFID đã có trong tổng số này \cite{test}.
 
 \begin{table}[H]\centering\small
 \caption{Phạm vi kiểm thử tự động theo đặc tả hệ thống bản 4}

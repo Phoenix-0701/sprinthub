@@ -1,43 +1,104 @@
-@startuml seq_UC13
-' Sơ đồ tuần tự UC13, mỗi số ứng với đúng một bước trong đặc tả UC13
+@startuml
+hide footbox
 skinparam shadowing false
-skinparam sequenceMessageAlign left
-
-title UC13 - Tra cứu thông tin giải, tiến trình và kết quả công khai
-
-actor "Người xem" as NX
-participant "Hệ thống" as SYS
-database "Cơ sở dữ liệu\n(Database)" as DB
-
-NX -> SYS : 1. Chọn giải chạy trên cổng thông tin công khai
-SYS -> DB : 2. Lấy thông tin công khai của giải,\ndanh sách cự ly và tuyến đường
-DB --> SYS : Thông tin giải, cự ly, tuyến đường
-SYS --> NX : 3. Hiển thị thông tin giải, danh sách cự ly, bản đồ tuyến
-
-alt Bước 4 - 8: Tra cứu theo BIB
-  NX -> SYS : 4. Nhập số BIB
-  SYS -> DB : 5. Tìm VĐV theo BIB trong giải đã chọn
-  DB --> SYS : VĐV (nếu có)
-  alt EF5a: BIB không tồn tại trong giải
-    SYS --> NX : 5a1. "Không tìm thấy vận động viên mang số BIB này trong giải chạy"
-  else Có VĐV
-    SYS -> DB : 6. Lấy thông tin công khai của VĐV (BIB, họ tên, cự ly,\nnhóm tuổi, giới tính), lượt đọc hợp lệ tại các trạm,\ntrạng thái và phiên bản Bảng kết quả cự ly
-    DB --> SYS : Thông tin VĐV, lượt đọc, trạng thái bảng
-    SYS -> SYS : 7. Tính % quãng đường theo khoảng cách đến Checkpoint\ncuối của chuỗi hợp lệ liên tục, tô màu tiến trình
-    opt EF7a: Chuỗi Checkpoint không liên tục
-      SYS -> SYS : 7a1. Chỉ tô đến điểm hợp lệ liên tục gần nhất,\nghi chú "Đang chờ xác minh dữ liệu trạm"
-    end
-    alt EF8a: Không tải được bản đồ (lỗi mạng phía người xem)
-      SYS --> NX : 8a1. Hiển thị nhật ký qua trạm và kết quả dạng bảng chữ
-    else Bản đồ tải được
-      SYS --> NX : 8. Hiển thị bản đồ tiến trình, nhật ký qua trạm, Pace,\nChip Time (chính thức) và Gun Time nếu đã về đích,\nnhãn "Tạm thời" / "Chính thức" / "Đã cập nhật lúc..."
-    end
-  end
-else AF4a: Xem bảng xếp hạng công khai
-  NX -> SYS : 4a1. Chọn "Bảng xếp hạng", lọc theo cự ly, giới tính, nhóm tuổi
-  SYS -> DB : 4a2. Lấy bảng xếp hạng công khai theo bộ lọc
-  DB --> SYS : Bảng xếp hạng, trạng thái và phiên bản bảng
-  SYS --> NX : 4a3. Hiển thị bảng xếp hạng theo Chip Time,\nkèm nhãn trạng thái kết quả
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantPadding 25
+skinparam MaxMessageSize 325
+skinparam sequence {
+    LifeLineBackgroundColor #E5EBF1
+    LifeLineBorderColor #384759
+    ParticipantBackgroundColor #F0F2F5
+    ParticipantBorderColor #384759
+    ArrowColor #18212B
+}
+title UC13 – Tra cứu giải, tiến trình và bảng xếp hạng
+actor "Người xem" as U
+participant "Hệ thống SprintHub" as H
+participant "Cơ sở dữ liệu" as D
+U -> H : Tìm kiếm và xem giải
+activate H
+H -> D : Tra giải và cự ly công khai
+activate D
+D --> H : Thông tin được phép hiển thị
+deactivate D
+H --> U : Danh sách hoặc chi tiết giải
+deactivate H
+opt Xem các phiên bản của một cự ly
+U -> H : Chọn cự ly, có thể xem ẩn danh
+activate H
+H -> H : Xác thực nếu có gửi thông tin đăng nhập
+activate H
+deactivate H
+alt Thông tin xác thực không hợp lệ
+H --> U : Từ chối yêu cầu
+else Khách ẩn danh hoặc tài khoản hợp lệ
+H -> D : Tra cự ly và quyền xem kết quả tạm
+activate D
+D --> H : Quyền sở hữu hoặc phân công nếu có
+deactivate D
+H -> H : Chọn phạm vi nội bộ hoặc công khai
+activate H
+deactivate H
+H -> D : Lọc phiên bản theo quyền
+activate D
+D --> H : Danh sách phù hợp, khách chỉ thấy bản công bố
+deactivate D
+H --> U : Phiên bản được xem và bản mặc định
+deactivate H
 end
-
+end
+alt Tra cứu một BIB trong giải
+U -> H : Chọn giải và nhập BIB, không lọc bảng
+activate H
+H -> D : Tra kết quả công bố và cấu hình theo dõi
+activate D
+D --> H : Kết quả nếu có, trạng thái giải và chế độ xem
+deactivate D
+H -> H : Ưu tiên kết quả đã công bố
+activate H
+deactivate H
+alt Đã có bản công bố cho BIB
+H --> U : Thành tích chính thức hoặc đã cập nhật
+else Chưa công bố và chưa mở theo dõi
+H --> U : Thông báo chưa mở
+else Giải đã chạy và cho phép theo dõi
+H -> D : Tìm BIB, wave và các mốc hợp lệ
+activate D
+D --> H : Giờ súng và lượt qua trạm nếu tìm thấy
+deactivate D
+H -> H : Xác định chuỗi mốc liên tục và pace tạm
+activate H
+deactivate H
+H --> U : Tiến trình tạm hoặc báo không tìm thấy
+deactivate H
+end
+else Tra cứu bảng công khai theo cự ly
+U -> H : Chọn loại bảng và giới tính hoặc BIB
+activate H
+H -> H : Kiểm tra loại bảng và tiêu chí lọc
+activate H
+deactivate H
+alt Thiếu loại bảng hoặc thiếu cả giới tính lẫn BIB
+H --> U : Yêu cầu sửa bộ lọc
+else Bộ lọc hợp lệ
+H -> D : Tra bản công bố chỉ định hoặc mới nhất
+activate D
+D --> H : Phiên bản được phép công khai nếu có
+deactivate D
+alt Không có phiên bản phù hợp
+H --> U : Danh sách rỗng hoặc báo thiếu bản chỉ định
+else Có bản công bố
+H -> D : Lọc theo hạng hoặc tra riêng một BIB
+activate D
+D --> H : Dòng kết quả, trạng thái, thời gian và hạng
+deactivate D
+H -> H : Chọn hạng giới tính hoặc nhóm tuổi
+activate H
+deactivate H
+H --> U : Bảng FINISHED hoặc kết quả theo BIB
+deactivate H
+end
+end
+end
 @enduml

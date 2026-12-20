@@ -1,7 +1,7 @@
-\subsection{Phác thảo giao diện và minh chứng cần thu thập}
-Mỗi bản phác thảo gồm vùng nhận diện đối tượng, dữ liệu cần đối chiếu và hành động chính. Chữ màu đỏ ghi nội dung ảnh còn thiếu. Khi chụp dùng dữ liệu giả lập và che thông tin định danh, khóa cùng mã xác thực.
+\subsection{Thiết kế giao diện dự kiến}\label{subsec:thiet-ke-giao-dien}
+Các phác thảo sau mô tả dữ liệu cần xem và thao tác dự kiến theo vai trò. Khi người dùng đổi giải, giao diện chỉ hiển thị những thao tác trong phạm vi được cấp. Máy chủ kiểm tra lại quyền và trạng thái ở thời điểm xử lý.
 \subsubsection{Tài khoản và phiên}
-Tách đăng ký khỏi đăng nhập. Khi email chưa xác minh, cho phép gửi lại thư trong hạn mức. Sau đăng nhập, người dùng kiểm tra ngày sinh và giới tính trước khi chọn cự ly.
+Người dùng xác minh email trước khi đăng ký thi đấu. Màn hình gửi lại thư hiển thị phản hồi chung và giới hạn số yêu cầu. Hồ sơ cá nhân có ngày sinh, giới tính và liên hệ khẩn cấp. Giám hộ được khai theo đơn dự thi.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -15,7 +15,7 @@ Tách đăng ký khỏi đăng nhập. Khi email chưa xác minh, cho phép gử
 \caption{Phác thảo: Tài khoản và phiên}\end{figure}
 \minhhoa{tai-khoan}{Màn hình đăng nhập và trạng thái chờ xác minh email.}{Giao diện dự kiến: Tài khoản và phiên}
 \subsubsection{Thiết lập giải}
-Organizer chọn từng cự ly để kiểm tra dải số, tuổi và thứ tự trạm. Tách biểu mẫu tạo giải khỏi bước tải tệp dấu mộc. Khi có sẵn minh chứng và đã cấu hình đủ cự ly, cho phép nộp thẳng từ bản nháp. Cần giữ lại dữ liệu đã nhập nếu một cự ly chưa sẵn sàng.
+Chủ giải kiểm tra nhóm tuổi, dải BIB, thứ tự trạm và wave của từng cự ly. Phân biệt cảnh báo với điều kiện chặn phê duyệt. Khi đã có dấu và các cự ly đã sẵn sàng, cho phép nộp thẳng từ bản nháp.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -29,7 +29,7 @@ Organizer chọn từng cự ly để kiểm tra dải số, tuổi và thứ t�
 \caption{Phác thảo: Thiết lập giải}\end{figure}
 \minhhoa{cau-hinh}{Trang cấu hình và danh sách trạm có vị trí trên tuyến.}{Giao diện dự kiến: Thiết lập giải}
 \subsubsection{Phân công nhân sự}
-Với PTCM, hiển thị từng quyền chuyên môn. Với nhân viên hiện trường, chọn quầy hoặc trạm. Sau thu hồi, kiểm tra lại trên phiên đang mở của người được phân công.
+Chủ giải chọn quyền cho PTCM hoặc nhiệm vụ và trạm cho nhân viên. Hiển thị riêng lời mời đang chờ và phân công đã có hiệu lực. Người nhận chấp nhận qua API-11. Sau thu hồi, phiên đang mở cũng phải kiểm tra lại quyền.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -37,13 +37,14 @@ Với PTCM, hiển thị từng quyền chuyên môn. Với nhân viên hiện t
 \draw[navy] (0,0) rectangle (14,-2.25);
 \node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=blue!4] at (3.6,-0.58) {Email và vai trò};
 \node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=blue!4] at (10.4,-0.58) {Giải, trạm, quyền chuyên môn};
-\node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=teal,text=white] at (3.6,-1.63) {Lưu phân công};
+\node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=teal,text=white] at (3.6,-1.63) {Gửi lời mời};
 \node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=teal,text=white] at (10.4,-1.63) {Thu hồi quyền};
 \end{tikzpicture}
 \caption{Phác thảo: Phân công nhân sự}\end{figure}
 \minhhoa{nhan-su}{Phạm vi quyền PTCM và phân công nhân viên trạm.}{Giao diện dự kiến: Phân công nhân sự}
+\clearpage
 \subsubsection{Đăng ký tham gia}
-Runner chọn cự ly, xác nhận điều lệ và bổ sung giám hộ khi cần. Hiển thị số tiền đã chốt trên đơn và thời điểm hết giữ suất. Khi mất phản hồi, tra lại đơn trước khi thử lại.
+VĐV chọn cự ly, xác nhận điều lệ và khai giám hộ khi cần. Đơn có phí hiển thị giá chốt và hạn giữ suất. Đơn miễn phí hiển thị đã thanh toán và đang chờ duyệt. Nếu mất phản hồi, tra lại đơn trước khi thử lại.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -57,7 +58,7 @@ Runner chọn cự ly, xác nhận điều lệ và bổ sung giám hộ khi c�
 \caption{Phác thảo: Đăng ký tham gia}\end{figure}
 \minhhoa{dang-ky}{Biểu mẫu và kết quả tạo đơn có thời hạn giữ suất.}{Giao diện dự kiến: Đăng ký tham gia}
 \subsubsection{Thanh toán}
-Sau khi quay về từ cổng, tải lại trạng thái từ máy chủ. Nếu nộp biên lai, hiển thị trạng thái chờ đối soát. Nêu rõ bước duyệt thi đấu còn lại.
+Khi VĐV quay về từ cổng thanh toán, giao diện tra trạng thái của đơn trên máy chủ. Khi nộp biên lai, giao diện hiển thị chờ đối soát. Tách kết quả thanh toán khỏi quyết định duyệt thi đấu.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -71,7 +72,7 @@ Sau khi quay về từ cổng, tải lại trạng thái từ máy chủ. Nếu 
 \caption{Phác thảo: Thanh toán}\end{figure}
 \minhhoa{thanh-toan}{Đơn đã thanh toán nhưng đang chờ duyệt.}{Giao diện dự kiến: Thanh toán}
 \subsubsection{Đối soát và duyệt}
-Organizer kiểm tra giao dịch trước khi duyệt. Khi thiếu số hợp lệ, giao diện giữ đơn ở trạng thái chờ và hiển thị lỗi dải BIB. Cho lọc năm nhóm giao dịch ở API-47, hiển thị số dư và lý do hoàn.
+Chủ giải xem năm nhóm giao dịch của API-47, số dư và lý do hoàn. Khi thiếu BIB hợp lệ, giữ đơn ở trạng thái chờ và hiển thị lý do. Sau tiếng súng đầu, khóa thao tác duyệt, từ chối và đổi BIB hoặc wave, vẫn cho đối soát.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -84,6 +85,7 @@ Organizer kiểm tra giao dịch trước khi duyệt. Khi thiếu số hợp l�
 \end{tikzpicture}
 \caption{Phác thảo: Đối soát và duyệt}\end{figure}
 \minhhoa{duyet}{Đơn được duyệt có BIB và wave, che mã QR.}{Giao diện dự kiến: Đối soát và duyệt}
+\clearpage
 \subsubsection{Bàn giao vật phẩm}
 Chọn giải rồi quét QR hoặc nhập BIB. Xóa giá trị cũ khi đổi cách tra cứu để tránh gửi cả hai. Quầy đối chiếu hồ sơ, xác nhận giám hộ nếu cần rồi quét chip. Khóa thao tác bàn giao sau khi nhận phản hồi và hiển thị giờ giao.
 \begin{figure}[H]\centering
@@ -113,7 +115,7 @@ Hiển thị từng đầu đọc bắt buộc và lý do chưa sẵn sàng. Tr�
 \caption{Phác thảo: Điều hành wave}\end{figure}
 \minhhoa{dieu-hanh}{Bảng điều hành có một đầu đọc chưa sẵn sàng.}{Giao diện dự kiến: Điều hành wave}
 \subsubsection{Phiếu dự phòng}
-Nhân viên ghi đúng thời điểm quan sát thay vì lấy giờ gửi. Hiển thị mã biên bản khi lưu thành công. Người có quyền xác minh quyết định có bổ sung mốc hay không.
+Nhân viên ghi BIB và thời điểm quan sát tại trạm được phân công. Khi lưu, giao diện hiển thị mã biên bản. Người có quyền xác minh xem bằng chứng trước khi quyết định bổ sung mốc.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -126,8 +128,9 @@ Nhân viên ghi đúng thời điểm quan sát thay vì lấy giờ gửi. Hi�
 \end{tikzpicture}
 \caption{Phác thảo: Phiếu dự phòng}\end{figure}
 \minhhoa{du-phong}{Phiếu dự phòng đã lưu và mã biên bản.}{Giao diện dự kiến: Phiếu dự phòng}
+\clearpage
 \subsubsection{Xác minh chuyên môn}
-PTCM đối chiếu thời điểm, nguồn trạm và biên bản. Hiển thị cờ từ API-66, lịch sử từ API-67 và hạng từ API-65. Khi thêm hoặc thay mốc phải ghi lý do. Kiểm tra lại danh sách bất thường sau khi tính lại. Không hiển thị nút chốt cho PTCM.
+Mở màn hình chỉ đọc cờ qua API-66 và lịch sử qua API-67. Người có quyền ghi lý do khi thay hoặc bổ sung mốc. Chỉ gọi API-65 khi chủ động tính lại rồi hiển thị hai bảng hạng trả về. Nếu bảng đã xác minh, thao tác này đưa bảng về trạng thái tạm. PTCM không có nút chốt.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -141,7 +144,7 @@ PTCM đối chiếu thời điểm, nguồn trạm và biên bản. Hiển thị
 \caption{Phác thảo: Xác minh chuyên môn}\end{figure}
 \minhhoa{xac-minh}{Hồ sơ thiếu START và bằng chứng dùng để xử lý.}{Giao diện dự kiến: Xác minh chuyên môn}
 \subsubsection{Quản lý phiên bản}
-Organizer chỉ chốt bảng đã xác minh sau khi đóng cự ly. Nếu thiếu đối soát, tách thao tác ngoại lệ và yêu cầu lý do. Sau hiệu chỉnh, hiển thị cả phiên bản cũ và mới.
+Chủ giải chốt sau khi đóng cự ly và xác minh bảng. Khi thiếu đồng bộ trạm, thao tác chốt ngoại lệ cần lý do. Chỉ cho phép hiệu chỉnh sau chốt qua API-77. Hiển thị phiên bản mới cùng lịch sử phiên bản cũ.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -155,7 +158,7 @@ Organizer chỉ chốt bảng đã xác minh sau khi đóng cự ly. Nếu thi�
 \caption{Phác thảo: Quản lý phiên bản}\end{figure}
 \minhhoa{ket-qua}{Bảng đã công bố và lịch sử thay đổi.}{Giao diện dự kiến: Quản lý phiên bản}
 \subsubsection{Tra cứu công khai}
-Phân biệt tra BIB theo giải với lọc hạng theo cự ly. Tô tuyến đến mốc liên tục đã xác nhận, không suy ra vị trí hiện thời. Trước công bố, hiển thị trạng thái chưa mở nếu chủ giải tắt theo dõi. Khi bật, gắn nhãn tạm thời và đánh dấu đoạn chờ xác minh.
+Khách chọn giải và BIB để tra tiến trình, hoặc chọn cự ly và loại bảng để xem thứ hạng đã công bố. Tiến trình tạm cần giải đã bắt đầu và chủ giải bật theo dõi. Bản đồ chỉ tô đến mốc liên tục đã xác nhận.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -168,8 +171,9 @@ Phân biệt tra BIB theo giải với lọc hạng theo cự ly. Tô tuyến đ
 \end{tikzpicture}
 \caption{Phác thảo: Tra cứu công khai}\end{figure}
 \minhhoa{tra-cuu}{Bản đồ, nhật ký mốc và nhãn trạng thái kết quả.}{Giao diện dự kiến: Tra cứu công khai}
+\clearpage
 \subsubsection{Khiếu nại}
-Runner xem hạn còn lại trước khi gửi. Người xử lý so phiên bản bị khiếu nại với bản hiện hành. Khi phiên bản đã đổi, phải gửi \texttt{phienBanDaDoiChieu}. Đề xuất thay đổi sau chốt phải chuyển Organizer.
+VĐV xem hạn khiếu nại và hạn bổ sung riêng. Nếu bảng đổi phiên bản, người xử lý đọc lại kết quả rồi gửi \texttt{phienBanDaDoiChieu}. Với bảng đã chốt, hiển thị hồ sơ chờ chủ giải hiệu chỉnh cho đến khi API-77 xử lý thành công.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -183,7 +187,7 @@ Runner xem hạn còn lại trước khi gửi. Người xử lý so phiên bả
 \caption{Phác thảo: Khiếu nại}\end{figure}
 \minhhoa{khieu-nai}{Hồ sơ khiếu nại đã ẩn danh cùng phiên bản đối chiếu.}{Giao diện dự kiến: Khiếu nại}
 \subsubsection{Thông báo}
-Organizer xác nhận nhóm nhận trước khi gửi. Trong hộp thư cá nhân, cho phép đánh dấu từng thông báo hoặc toàn bộ đã đọc. Trạng thái hộp thư tách khỏi kết quả gửi email.
+Chủ giải xác nhận phạm vi trước khi gửi. Màn hình phân biệt không có người nhận với đã xếp hàng. Người dùng đánh dấu từng thông báo hoặc toàn bộ hộp thư đã đọc. Trạng thái đọc được lưu độc lập với việc chuyển email.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -196,14 +200,17 @@ Organizer xác nhận nhóm nhận trước khi gửi. Trong hộp thư cá nhâ
 \end{tikzpicture}
 \caption{Phác thảo: Thông báo}\end{figure}
 \minhhoa{thong-bao}{Thông báo mẫu và trạng thái đã đọc.}{Giao diện dự kiến: Thông báo}
+
+\textbf{Tình huống đối chiếu.} Khi chủ giải chấp nhận đề xuất sửa một kết quả đã công bố, màn hình của VĐV phải cho biết hồ sơ còn chờ hiệu chỉnh. Chỉ sau khi API-77 xử lý thành công, VĐV mới thấy quyết định hoàn tất và phiên bản mới. Việc email đến chậm không làm thay đổi trạng thái hồ sơ.
+\clearpage
 \subsubsection{Thống kê và xuất tệp}
-Hiển thị thời điểm tổng hợp, phiên bản và mẫu số của tỷ lệ. PTCM được phân quyền chỉ xem. Organizer xuất cùng bộ lọc và so tổng số dòng với kết quả trên màn hình.
+Lọc theo cự ly, wave, nhóm tuổi và giới tính. Hiển thị thời điểm, phiên bản và mẫu số của tỷ lệ hoàn thành. PTCM đủ quyền chỉ được xem. Chủ giải đối chiếu từng chỉ tiêu tổng hợp và từng nhóm trong tệp với màn hình ở cùng bộ lọc, cùng thời điểm.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
 \node[anchor=west,white] at (.2,.4) {\textbf{SprintHub}\quad Thống kê và xuất tệp};
 \draw[navy] (0,0) rectangle (14,-2.25);
-\node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=blue!4] at (3.6,-0.58) {Cự ly, wave và nhóm tuổi};
+\node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=blue!4] at (3.6,-0.58) {Cự ly, wave, nhóm tuổi, giới tính};
 \node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=blue!4] at (10.4,-0.58) {Số xuất phát, hoàn thành};
 \node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=teal,text=white] at (3.6,-1.63) {Áp dụng bộ lọc};
 \node[draw=teal,rounded corners,minimum width=6.4cm,minimum height=.72cm,fill=teal,text=white] at (10.4,-1.63) {Xuất Excel hoặc PDF};
@@ -211,7 +218,7 @@ Hiển thị thời điểm tổng hợp, phiên bản và mẫu số của tỷ
 \caption{Phác thảo: Thống kê và xuất tệp}\end{figure}
 \minhhoa{bao-cao}{Số liệu và tệp xuất ở cùng bộ lọc.}{Giao diện dự kiến: Thống kê và xuất tệp}
 \subsubsection{Chứng nhận}
-Organizer kiểm tra cách hiển thị tên, thời gian và cự ly trước khi tạo lô. Runner tải chứng nhận sau công bố. Phân biệt hồ sơ chưa từng được cấp, bản bị thu hồi và tệp đang tạo.
+Chủ giải lưu mẫu và xem trước với dữ liệu minh họa. Sau khi yêu cầu tạo lô, giao diện theo dõi tiến độ qua API-87. VĐV tải chứng nhận sau công bố. Phân biệt bản bị thu hồi, hồ sơ chưa từng được cấp và tệp đang tạo.
 \begin{figure}[H]\centering
 \begin{tikzpicture}[font=\small]
 \fill[navy] (0,0) rectangle (14,.8);
@@ -224,3 +231,5 @@ Organizer kiểm tra cách hiển thị tên, thời gian và cự ly trước k
 \end{tikzpicture}
 \caption{Phác thảo: Chứng nhận}\end{figure}
 \minhhoa{chung-nhan}{Mẫu PDF từ dữ liệu giả và trạng thái lô đã hoàn thành.}{Giao diện dự kiến: Chứng nhận}
+
+\textbf{Tình huống đối chiếu.} Một VĐV đã có chứng nhận ở phiên bản 1 và bị loại ở phiên bản 2. Thống kê phiên bản mới phải đưa VĐV sang nhóm DSQ. Tra chứng nhận cũ đã thu hồi trả 410. Tra mã kết quả mới chưa từng được cấp trả 404. Các VĐV có nội dung chứng nhận giữ nguyên vẫn sử dụng được tệp còn hiệu lực.

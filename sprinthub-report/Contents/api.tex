@@ -1,20 +1,20 @@
 \section{Đối chiếu hợp đồng HTTP}\label{app:api}
-Các đường dẫn dưới đây có tiền tố \texttt{/api/v1/}. Mã UC giữ theo hợp đồng v4 \cite{api}. API-39 là phần mở rộng đăng ký nhóm. API-43 nhận cả GET và POST nên có hai dòng. Có đủ 91 cặp phương thức và đường dẫn trong controller. Năm đường dẫn GET khác phục vụ trang gốc, ba phép kiểm tra sức khỏe và tải minh chứng khiếu nại. Phép đối chiếu tĩnh chỉ xác nhận phương thức và đường dẫn, chưa kiểm tra phản hồi, phân quyền hoặc giao dịch.
-\subsection{Các thay đổi trong mô tả nghiệp vụ}
-Đối chiếu từng dòng trong danh mục của hai bản hợp đồng cho thấy 24 mã có thay đổi nội dung. API-43 xuất hiện ở hai dòng, tương ứng GET và POST. Bảng này tóm tắt các điểm ảnh hưởng đến xử lý hoặc kiểm thử theo bản 4 \cite{api}. Các mã ở cột trái đều mang tiền tố API-.
+Hợp đồng v4 \cite{api} quy định 90 mã nghiệp vụ dưới tiền tố \texttt{/api/v1/}. API-39 mở rộng đăng ký nhóm. API-43 có hai phương thức nên danh mục gồm 91 thao tác. Đối chiếu với controller ở \texttt{e67701f} xác nhận đủ 91 cặp phương thức và đường dẫn. Năm đường GET khác phục vụ trang gốc, ba phép kiểm tra sức khỏe và tải minh chứng khiếu nại. Để đánh giá phản hồi, quyền và giao dịch, cần kiểm thử từng luồng.
+\subsection{Các thao tác cần lưu ý khi tích hợp}
+Bảng~\ref{tab:luu-y-tich-hop} chọn 24 mã có điều kiện liên quan tới nhiều bước nghiệp vụ. Các số trong cột đầu mang tiền tố API-. Với API-43 cần kiểm tra cả hai phương thức trên cùng đường dẫn \cite{api,src}.
 
 \begin{table}[H]\centering\small
-\caption{Đối chiếu mô tả thao tác HTTP giữa bản 3 và bản 4}
+\caption{Các điều kiện tích hợp và kiểm thử của 24 mã API}\label{tab:luu-y-tich-hop}
 \begin{tabularx}{\linewidth}{@{}L{2.4cm}X@{}}\toprule
 Mã API & Điểm cần kiểm tra khi tích hợp\\\midrule
-16, 20, 21 & Tạo giải bằng JSON. Nếu đã có dấu, có thể bỏ bước xuất Word. Bước nộp nhận đúng một tệp tối đa 15 MiB.\\
-43, 47, 48 & Đối chiếu số tiền, tiền tệ trước phân loại. Tách năm nhóm giao dịch, số dư chờ hoàn và số tiền cổng thông báo. Phân biệt hạn cấp suất với giờ xuất phát.\\
+16, 20, 21 & Tạo giải bằng JSON. Cấu hình đủ các cự ly trước khi xuất hồ sơ hoặc nộp minh chứng. Nếu đã có dấu, chỉ bỏ bước xuất Word. Khi nộp cần một tệp tối đa 15 MiB và cam kết 100\%.\\
+43, 47, 48 & GET nhận IPN, POST dùng để mô phỏng. Đối chiếu tiền, tiền tệ và thời điểm thanh toán đã ký. Kiểm tra năm nhóm đối soát, liên kết biên lai giữ suất và số dư phải hoàn.\\
 49--51, 58 & Phát súng đầu khóa duyệt, từ chối và đổi BIB hoặc wave trên toàn giải. Khi chỉ đổi wave, vẫn phải gửi BIB hiện hành.\\
 52--55 & Tra đúng một mã QR hoặc BIB trong giải. Phục vụ wave còn chờ dù giải đang chạy. Chỉ cho bàn giao khi đã gán chip.\\
 59, 61, 62 & Giữ quyết định chọn START khi lùi giờ súng. Phân biệt gửi lại, lượt dội và nhiều lần qua. Đối soát lại nếu có lượt gốc mới sau đóng.\\
-65, 66, 68 & Đọc hạng ở API-65 và cờ ở API-66. Kiểm tra quyền quyết định và cách thay mốc không hợp lệ ở API-68.\\
+65, 66, 68 & API-65 tính lại và trả hạng. Không gọi tự động khi mở màn hình. Đọc cờ qua API-66. Kiểm tra quyền và lý do khi thay mốc qua API-68.\\
 70 & Phân biệt lỗi bảng chưa xác minh, cự ly chưa đóng, dữ liệu bất nhất và thiếu đối soát theo thứ tự kiểm tra.\\
-76, 77 & Khi nhiều lượt START cùng thỏa sau sửa giờ súng, đối chiếu danh sách ứng viên. Kiểm tra quyền hiện hành trước phản hồi phát lại và chỉ báo thiếu mẫu nếu cần sinh PDF.\\
+76, 77 & Nếu có nhiều START hợp lệ sau khi chỉnh giờ, phải chọn lượt. Đề xuất sau chốt chờ chủ giải hiệu chỉnh. Kiểm tra lại quyền trước khi phát lại phản hồi. Chỉ báo thiếu mẫu khi còn người cần cấp PDF.\\
 88 & Phân biệt chứng nhận còn hiệu lực, bị thu hồi, chưa từng cấp, thiếu mẫu hoặc đang xử lý.\\\bottomrule
 \end{tabularx}\end{table}
 
@@ -39,10 +39,10 @@ API-11 & UC04.2 & POST & \texttt{auth/\allowbreak{}accept-invitation}\\
 API-12 & UC05/13 & GET & \texttt{public/\allowbreak{}races}\\
 API-13 & UC05/13 & GET & \texttt{public/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}}\\
 API-14 & UC02 & GET & \texttt{organizer/\allowbreak{}races}\\
-API-15 & UC02/04 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}}\\
-API-16 & UC02 & POST & \texttt{organizer/\allowbreak{}races}\\
+API-15 & UC02/04.1 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}}\\
+API-16 & UC02/04.1 & POST & \texttt{organizer/\allowbreak{}races}\\
 API-17 & UC02 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}clone}\\
-API-18 & UC02 & PUT & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}}\\
+API-18 & UC02/04.1 & PUT & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}}\\
 API-19 & UC02 & PATCH & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}cancel}\\
 API-20 & UC03 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}dossier/\allowbreak{}pending-word}\\
 API-21 & UC03 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}dossier/\allowbreak{}submit-proof}\\
@@ -63,9 +63,9 @@ API-35 & UC04.2 & POST & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\
 API-36 & UC04.2 & PUT & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}personnel/\allowbreak{}\{ma\allowbreak{}Nhan\allowbreak{}Su\}}\\
 API-37 & UC04.2 & DELETE & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}personnel/\allowbreak{}\{ma\allowbreak{}Nhan\allowbreak{}Su\}}\\
 API-38 & UC05 & POST & \texttt{registrations}\\
-API-39 & Mở rộng & POST & \texttt{registrations/\allowbreak{}group-excel}\\
-API-40 & UC05/06 & GET & \texttt{runner/\allowbreak{}registrations}\\
-API-41 & UC05/06 & GET & \texttt{runner/\allowbreak{}registrations/\allowbreak{}\{ma\allowbreak{}Dang\allowbreak{}Ky\}}\\
+API-39 & UC05 & POST & \texttt{registrations/\allowbreak{}group-excel}\\
+API-40 & UC05 & GET & \texttt{runner/\allowbreak{}registrations}\\
+API-41 & UC05 & GET & \texttt{runner/\allowbreak{}registrations/\allowbreak{}\{ma\allowbreak{}Dang\allowbreak{}Ky\}}\\
 API-42 & UC05 & POST & \texttt{payments/\allowbreak{}online/\allowbreak{}create}\\
 API-43 & UC05 & GET & \texttt{payments/\allowbreak{}online/\allowbreak{}webhook}\\
 API-43 & UC05 & POST & \texttt{payments/\allowbreak{}online/\allowbreak{}webhook}\\
@@ -81,7 +81,7 @@ API-52 & UC06.2 & GET & \texttt{staff/\allowbreak{}race-kit/\allowbreak{}lookup}
 API-53 & UC06.2 & POST & \texttt{staff/\allowbreak{}race-kit/\allowbreak{}bind-chip}\\
 API-54 & UC06.2 & PUT & \texttt{staff/\allowbreak{}race-kit/\allowbreak{}replace-chip}\\
 API-55 & UC06.2 & POST & \texttt{staff/\allowbreak{}race-kit/\allowbreak{}confirm-handover}\\
-API-56 & UC07/08 & GET & \texttt{operator/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}dashboard}\\
+API-56 & UC07 & GET & \texttt{operator/\allowbreak{}races/\allowbreak{}\{ma\allowbreak{}Giai\}/\allowbreak{}dashboard}\\
 API-57 & UC07/08 & POST & \texttt{rfid/\allowbreak{}stations/\allowbreak{}\{ma\allowbreak{}Tram\}/\allowbreak{}heartbeat}\\
 API-58 & UC07 & POST & \texttt{operator/\allowbreak{}waves/\allowbreak{}\{ma\allowbreak{}Wave\}/\allowbreak{}gun-start}\\
 API-59 & UC07 & PUT & \texttt{operator/\allowbreak{}waves/\allowbreak{}\{ma\allowbreak{}Wave\}/\allowbreak{}adjust-gun-start}\\
@@ -114,7 +114,7 @@ API-85 & UC12.2 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{ma\a
 API-86 & UC12.2 & POST & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}certificates/\allowbreak{}generate-batch}\\
 API-87 & UC12.2 & GET & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}certificates/\allowbreak{}batch-status}\\
 API-88 & UC12.3 & GET & \texttt{runner/\allowbreak{}results/\allowbreak{}\{ma\allowbreak{}KQ\_\allowbreak{}VDV\}/\allowbreak{}certificate}\\
-API-89 & UC10/13 & GET & \texttt{public/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}result-versions}\\
+API-89 & UC13 & GET & \texttt{public/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}result-versions}\\
 API-90 & UC13 & GET & \texttt{public/\allowbreak{}\{scope\}/\allowbreak{}\{id\}/\allowbreak{}leaderboard}\\
 \end{longtable}
 \endgroup

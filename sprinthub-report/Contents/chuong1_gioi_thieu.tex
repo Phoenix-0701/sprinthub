@@ -46,7 +46,7 @@ Trong phạm vi đồ án, nhóm chọn tình huống mô phỏng với các đ�
   \item Người tham gia đăng ký qua web; Organizer xét duyệt và cấp BIB.
   \item Mỗi giải có ít nhất một cự ly; có thể cấu hình nhiều Start Wave trong một cự ly.
   \item VĐV đeo chip RFID gắn trên BIB; thảm/đầu đọc đặt tại Start, các checkpoint và đích tự ghi nhận lượt đi qua. Nhân viên trực trạm ghi tay dự phòng khi chip không đọc được.
-  \item Ban tổ chức phân công thành viên phụ trách chuyên môn để xác minh bất thường và xác nhận kết quả.
+  \item Chủ giải mời nhân sự theo email và cấp quyền theo từng nhiệm vụ. Người phụ trách chuyên môn (PTCM) có thể xác minh kết quả trong phạm vi được giao. Chủ giải quyết định chốt và công bố.
   \item Người xem theo dõi VĐV qua thông tin công khai, bản đồ tuyến đường và nhật ký ghi nhận tại các checkpoint.
 \end{itemize}
 
@@ -59,7 +59,7 @@ Phạm vi chức năng của giai đoạn 1 được xác định theo 22 ca s�
   \item \textbf{UC05--UC06:} đăng ký, lệ phí, thanh toán và đối soát; xét duyệt, cấp/đổi BIB, phát race kit.
   \item \textbf{UC07--UC08:} kích hoạt Start Wave; ghi nhận lượt đọc RFID tại Start, checkpoint, đích.
   \item \textbf{UC09--UC10:} tính thời gian, xếp hạng; xác minh, chốt, công bố; khiếu nại; hiệu chỉnh sau khi chốt.
-  \item \textbf{UC11--UC12:} thông báo, thống kê, xuất Excel/PDF; chứng nhận điện tử.
+  \item \textbf{UC11--UC12.} Gửi thông báo, xem thống kê, xuất báo cáo tổng hợp dạng Excel hoặc PDF và cấp chứng nhận điện tử.
   \item \textbf{UC13:} tra cứu công khai thông tin giải, tiến trình trên bản đồ và kết quả.
 \end{itemize}
 
@@ -73,7 +73,7 @@ Hệ thống phục vụ các nhóm người dùng chính sau; chi tiết trình
 
 \begin{itemize}[noitemsep]
   \item \textbf{Ban tổ chức (Organizer):} cấu hình giải, duyệt đăng ký, điều hành, chốt và công bố kết quả.
-  \item \textbf{Phụ trách chuyên môn:} xác minh bất thường, xác nhận DNS/DNF/DSQ, xử lý khiếu nại (theo quyền được Organizer mở).
+  \item \textbf{Phụ trách chuyên môn.} Theo quyền được cấp, xem bảng điều hành, xác minh bất thường, xác nhận trạng thái thi đấu, xử lý khiếu nại hoặc xem thống kê.
   \item \textbf{Nhân viên phát kit/check-in} và \textbf{nhân viên checkpoint/đích}: tác nghiệp tại hiện trường.
   \item \textbf{Vận động viên (Runner):} đăng ký, thanh toán, theo dõi hồ sơ, khiếu nại, tải chứng nhận.
   \item \textbf{Người xem:} tra cứu công khai, không cần đăng nhập.

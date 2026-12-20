@@ -1,62 +1,77 @@
 \input{Contents/use_cases}
 \clearpage
 \subsection{Biểu đồ hoạt động}\label{subsec:activity}
-Sơ đồ chia trách nhiệm theo năm làn từ lúc tạo giải đến khi xuất báo cáo. Các nhánh thẩm định thể hiện quy trình nghiệp vụ của ban tổ chức. Trong bản API v4, cơ quan có thẩm quyền xử lý hồ sơ bên ngoài hệ thống. Chủ giải nộp minh chứng qua API-21. Mốc 48 giờ trên sơ đồ là thời hạn khiếu nại mặc định và có thể cấu hình theo giải.
+Chủ giải tạo bản nháp, cấu hình các cự ly rồi lập hoặc nộp hồ sơ. Cơ quan có thẩm quyền thẩm định và đóng dấu bên ngoài hệ thống. Nếu đã có dấu, chủ giải có thể bỏ bước xuất Word. API-21 vẫn kiểm tra cấu hình, tệp minh chứng và cam kết trước khi duyệt. Sau thi đấu, chủ giải xác minh hoặc giao PTCM xác minh, sau đó tự chốt và công bố. Hạn khiếu nại mặc định là 48 giờ từ lần công bố đầu tiên \cite{api}.
 \hinhtk{.735}{DACN-261-Activity.drawio.png}{Hoạt động tổng thể từ thiết lập giải đến công bố và xử lý khiếu nại}{activity}
 \input{Contents/tuan_tu}
 \subsection{Trạng thái và điều kiện chuyển bước}\label{subsec:trangthai}
-\subsubsection{Khóa duyệt và bàn giao vật phẩm}
-Giả sử giải có wave A xuất phát lúc 06:00 và wave B lúc 06:30. Lúc 06:05, Organizer không thể duyệt thêm người vào B hay đổi wave bằng API-51, vì phát súng đầu tiên đã khóa API-49 đến API-51 trên toàn giải. Quầy vẫn có thể phát kit cho người đã được duyệt ở B nếu cự ly mở, wave còn chờ và thỏa điều kiện phí, giám hộ, chip và bàn giao. Khi giải kết thúc hoặc bị hủy, quầy dừng tác nghiệp \cite{api}.
+\subsubsection{Khóa duyệt và bàn giao vật phẩm}\label{subsec:khoa-duyet}
+Giả sử wave A xuất phát lúc 06:00 và wave B dự kiến lúc 06:30. Từ 06:00, API-49, API-50 và API-51 bị khóa trên toàn giải, kể cả cự ly chưa xuất phát. Lúc 06:05, BTC vẫn có thể đối soát giao dịch. Quầy vẫn có thể phát kit cho VĐV đã duyệt ở B nếu wave đang chờ, cự ly còn mở và đủ điều kiện về phí, giám hộ, chip và bàn giao \cite{api}.
 
-Trước giờ khóa, API-51 có thể gán wave lần đầu mà không cần so với giờ cũ. Nếu chuyển giữa hai wave đã lên lịch, cả hai phải đang chờ và wave mới muộn hơn trong cùng cự ly. Khi chỉ đổi wave, trường \texttt{soBibMoi} vẫn mang BIB hiện tại.
+Trước giờ khóa, API-51 có thể gán wave lần đầu. Nếu chuyển wave, cả hai wave phải đang chờ, cùng cự ly và có giờ dự kiến để xác định wave mới muộn hơn. Khi chỉ đổi wave, trường \texttt{soBibMoi} vẫn mang BIB hiện tại.
 
-\subsubsection{Đối soát khoản thu}
-Với IPN mới đã xác thực, API-43 kiểm tra số tiền và tiền tệ trước khi quyết định cấp suất. Nếu sai, mã phản hồi 04 chỉ đưa giao dịch chưa thu sang trạng thái giữ để kiểm tra. Giao dịch đã thành công giữ nguyên. Không lập yêu cầu hoàn mới trong cả hai trường hợp.
+Khi phát súng đầu tiên, máy chủ xử lý các đơn còn chờ duyệt theo BR-21 \cite{pt,src}.
+\begin{itemize}[noitemsep,leftmargin=*]
+\item \textbf{Đơn đã tất toán.} Với giao dịch tất toán thành công, đơn đã trả tiền hoặc đã hoàn một phần chuyển sang REJECTED và giải phóng suất (RELEASED). Hệ thống trừ các khoản đã hoàn, đã yêu cầu hoặc đang xử lý. Nếu còn số dư dương, hệ thống tạo yêu cầu hoàn để BTC đối soát ở API-47. Việc chuyển tiền do BTC thực hiện bên ngoài hệ thống.
+\item \textbf{Đơn miễn phí.} Phải có giá chốt bằng 0, trạng thái PAID, không có giao dịch tất toán, biên lai giữ suất hay giao dịch còn khả năng thu tiền. Hệ thống từ chối đơn và giải phóng suất, không tạo yêu cầu hoàn.
+\item \textbf{Các đơn khác.} Riêng trạng thái chờ duyệt chưa đủ để áp dụng hai nhánh trên. Khoản thu đến sau đó và biên lai đang giữ suất cần được đối soát riêng.
+\end{itemize}
+
+\subsubsection{Đối soát khoản thu}\label{subsec:doi-soat-thu}
+API-43 nhận IPN của VNPay Sandbox qua GET. POST dùng cùng bộ trường để mô phỏng. Với sự kiện mới đã xác thực, máy chủ kiểm tra số tiền và tiền tệ trước khi cấp suất. Nếu sai, máy chủ trả HTTP 200 với mã phản hồi 04. Chỉ giao dịch chưa thu chuyển sang trạng thái giữ để kiểm tra. Giao dịch thành công giữ nguyên. Cả hai trường hợp đều không tạo yêu cầu hoàn mới \cite{api}.
+
+\textbf{Phân biệt giờ trả tiền và giờ nhận IPN.} Khi thông báo đến sau hạn đăng ký, máy chủ kiểm tra \texttt{vnp\_PayDate} đã ký. VNPay ghi thời điểm đến giây nên cả giây thanh toán phải nằm trong khoảng giữ suất gốc và trước hạn cấp suất. Hạn giữ suất lưu tại giao dịch phải khớp với hạn gốc của đơn hoặc biên lai. Ngoại lệ này chỉ áp dụng trước khi giải chạy, khi cự ly còn mở và đơn còn đủ điều kiện. Hệ thống vẫn kiểm tra sức chứa nếu đơn không còn giữ suất \cite{src}.
 
 \begin{table}[H]\centering\small
 \caption{Thứ tự xét khoản thu hợp lệ theo BR-21}
 \begin{tabularx}{\linewidth}{@{}L{4.5cm}X@{}}\toprule
 Điều kiện xét lần lượt & Cách ghi nhận\\\midrule
-Đơn đã tất toán & Ghi thu dư và yêu cầu hoàn phần dư. Giữ liên kết tất toán ban đầu.\\
+Đơn đã tất toán & Khoản mới là tiền thu dư. Giữ giao dịch tất toán đầu và lập yêu cầu hoàn phần dư.\\
 Đã hủy hoặc từ chối & Ghi khoản thu phải hoàn do đơn, cự ly hoặc giải không còn hiệu lực.\\
-Qua hạn cấp suất & Ghi tiền đến sau khóa, không tự cấp suất mới.\\
+Đã khóa cấp suất & Nếu không thuộc ngoại lệ hợp lệ, ghi nhận khoản thu cần hoàn. Không cấp thêm suất.\\
 Cự ly hết chỗ & Ghi thu vượt sức chứa, không duyệt vượt giới hạn.\\
 Đủ điều kiện & Tất toán và ghi nhận suất. Quyết định duyệt thi đấu vẫn là bước riêng.\\\bottomrule
 \end{tabularx}\end{table}
 
-API-47 lọc theo năm nhóm gồm biên lai chờ duyệt, thu dư, tiền đến muộn đang giữ, sai số tiền và chờ hoàn. Một dòng đại diện cho một giao dịch. Các khoản tiền dùng chuỗi thập phân. Số tiền và tiền tệ phía cổng thông báo cùng lý do hoàn có thể để trống. Nhóm chờ hoàn gồm mọi giao dịch còn số dư phải hoàn, vẫn giữ loại gốc.
+API-47 có năm bộ lọc gồm biên lai chờ duyệt, thu dư, tiền đến muộn đang giữ, sai số tiền và chờ hoàn. Mỗi dòng là một giao dịch. Nhóm chờ hoàn giữ loại giao dịch gốc và chỉ liệt kê khoản còn số dư phải hoàn.
 
-Khi một biên lai đang giữ suất mà IPN trễ tạo khoản chờ hoàn, giữ liên kết biên lai cho tới lúc đối soát. Nếu BTC từ chối biên lai, hệ thống bỏ liên kết và không gia hạn 30 phút. Trước xuất phát và khi cự ly còn mở, đơn còn hiệu lực chuyển sang chờ duyệt và danh sách chờ, kể cả khi đã khóa đăng ký. Sau xuất phát hoặc khi cự ly đã đóng, đơn bị từ chối và giải phóng suất. Từ chối biên lai không hạ trạng thái của đơn đã tất toán \cite{pt,api}.
+Khi IPN trễ tạo khoản chờ hoàn, máy chủ giữ liên kết biên lai đang giữ suất đến lúc BTC đối soát. Từ chối biên lai sẽ bỏ liên kết và không gia hạn. Trước xuất phát, nếu cự ly còn mở, đơn còn hiệu lực chuyển sang PENDING và WAITLIST kể cả sau hạn đăng ký. Sau xuất phát hoặc khi cự ly đóng, đơn bị từ chối và giải phóng suất. Đơn đã tất toán giữ nguyên trạng thái \cite{pt,api}.
 
-\subsubsection{Đóng cự ly, xác minh và chốt}
-API-60 từ chối đóng nếu còn wave chờ. BTC cần cho xuất phát hoặc hủy riêng từng wave kèm lý do. Cự ly chưa từng xuất phát có thể hủy toàn bộ. Khi mọi cự ly đã đóng hoặc hủy và có cự ly thực sự thi đấu, giải chuyển COMPLETED, hiển thị FINISHED qua API. Khi mọi cự ly đều bị hủy, API hiển thị CANCELLED. Việc xử lý kết quả tiếp tục theo từng cự ly.
+\subsubsection{Đóng cự ly, xác minh và chốt}\label{subsec:chot-bang}
+API-60 nhận ba lệnh. CLOSE đóng cự ly đã thi đấu và trả 409 nếu còn wave chờ. CANCEL\_WAVE hủy một wave chờ. CANCEL hủy cự ly chưa xuất phát. Cả hai lệnh hủy đều cần lý do. Khi mọi cự ly đã đóng hoặc hủy, API hiển thị FINISHED nếu có cự ly đã thi đấu, CANCELLED nếu hủy toàn bộ \cite{api}.
 
-Ở API-68, quyền xác nhận DNS, DNF, DSQ bao gồm cả xác nhận wave hủy. Quyền xác minh bất thường cho phép xác nhận FINISHED và xử lý mốc. Khi thay mốc INVALID bằng mốc thủ công, hệ thống bỏ liên kết chọn lượt cũ nhưng vẫn giữ bản ghi gốc và ghi lịch sử thay thế ở API-67. API-68 nhận \texttt{timestampBoSung}, còn API-77 nhận \texttt{timestampMoi}.
+\textbf{Tính lại và xem bằng chứng.} Lần tính đầu tạo phiên bản 1 ở trạng thái PROVISIONAL. API-65 tính lại toàn cự ly và trả hai bảng hạng. Nếu bảng đã VERIFIED, lệnh này đưa cùng phiên bản về PROVISIONAL. Xem cờ và lịch sử qua API-66 và API-67. Sau chốt, API-65 trả 409 và chỉ chủ giải được hiệu chỉnh qua API-77 \cite{src}.
 
-API-70 lần lượt kiểm tra bảng đã xác minh, cự ly đã đóng, tính toàn vẹn của kết quả rồi mới xét đồng bộ trạm. Nếu API-69 vừa thất bại trên bảng tạm, chốt ngay sẽ trả lỗi bảng chưa xác minh. Chủ giải chỉ có thể bỏ qua bước đồng bộ khi cung cấp lý do. Thiếu mốc bắt buộc, lệch danh sách hai chiều hoặc mâu thuẫn dữ liệu wave hủy vẫn chặn chốt.
+Ở API-68, quyền xác nhận DNS, DNF, DSQ bao gồm xác nhận wave hủy. Quyền xác minh bất thường cho phép xác nhận FINISHED và xử lý mốc. Khi thay mốc INVALID, hệ thống bỏ liên kết chọn lượt cũ, giữ bản ghi gốc và lưu lịch sử ở API-67. API-68 nhận \texttt{timestampBoSung}, API-77 nhận \texttt{timestampMoi}.
 
-\subsubsection{Hiệu chỉnh và hiệu lực chứng nhận}
-API-77 kiểm tra quyền hiện tại trước khi trả lại phản hồi đã lưu theo khóa yêu cầu. Phiên bản mới không thay đổi hạn khiếu nại đã tính từ lần công bố đầu. Nếu thiếu mẫu, chỉ báo cần mẫu khi còn người cần tạo PDF. Khi không cần tạo PDF, cờ yêu cầu mẫu bằng false và số tác vụ bằng 0. API-86 cho phép xếp lại tác vụ đủ điều kiện đã hủy hoặc hết lần thử.
+API-69 xác minh bảng. API-70 kiểm tra lần lượt trạng thái VERIFIED, cự ly đã đóng, toàn vẹn kết quả và đồng bộ trạm. Chỉ thiếu đồng bộ trạm mới được chủ giải bỏ qua kèm lý do. Hồ sơ chưa xác minh, lệch danh sách đơn hay mâu thuẫn wave hủy đều chặn chốt. API-70 và API-71 lần lượt chuyển cùng phiên bản sang FINAL rồi PUBLISHED.
+
+\subsubsection{Khiếu nại, hiệu chỉnh và hiệu lực chứng nhận}
+VĐV có thể khiếu nại từ bảng tạm. Mỗi VĐV chỉ có một hồ sơ đang xử lý trên mỗi cự ly, kể cả hồ sơ chờ hiệu chỉnh. Hạn khiếu nại tính từ lần công bố đầu. Yêu cầu bổ sung (NEED\_INFO) có hạn riêng 48 giờ. Quá hạn, hồ sơ chưa bổ sung chuyển sang EXPIRED\_CLOSED theo UTC \cite{pt,api}.
+
+Nếu bảng đã đổi, người xử lý đọc lại và gửi đúng \texttt{phienBanDaDoiChieu}. Trước chốt, API-76 có thể áp dụng ngay đề xuất hợp lệ. Trên bảng FINAL hoặc PUBLISHED, chấp nhận đề xuất đưa hồ sơ sang PENDING\_CORRECTION. Chỉ khi chủ giải hiệu chỉnh thành công qua API-77 kèm mã khiếu nại tương ứng, hồ sơ mới chuyển sang ACCEPTED \cite{src}.
+
+API-77 kiểm tra lại quyền trước khi phát lại phản hồi. Phiên bản mới giữ trạng thái FINAL hoặc PUBLISHED của bản trước và hạn khiếu nại gốc. Hệ thống giữ chứng nhận còn hiệu lực nếu nội dung in không đổi và chỉ báo thiếu mẫu khi còn người cần tạo PDF. API-86 cho phép xếp lại tác vụ đủ điều kiện đã hủy hoặc hết lần thử.
 
 Ví dụ, VĐV được cấp chứng nhận ở phiên bản 1 rồi bị loại ở phiên bản 2. Tra mã kết quả cũ trả 410 do chứng nhận bị thu hồi và VĐV mất điều kiện. Mã kết quả mới chưa có chứng nhận trả 404. Nếu chưa từng được cấp, cả hai mã trả 404. Với người đủ điều kiện, API-88 trả 409 nếu thiếu mẫu hoặc cần quản trị viên can thiệp, 503 nếu tệp đang chờ, đang tạo hoặc chờ thử lại \cite{api}.
 
 \clearpage
 \subsection{Thiết kế cơ sở dữ liệu}\label{subsec:csdl}
-Biểu đồ thực thể kết hợp mở rộng (EERD) mô tả các đối tượng nghiệp vụ của giải. Quan hệ giữa người dùng và vai trò xác định phạm vi tác nghiệp. Quan hệ giữa đăng ký, thẻ và lượt đọc cho phép truy lại bằng chứng của từng kết quả.
+EERD mô tả các thực thể và quan hệ nghiệp vụ. Một người có thể được giao nhiệm vụ khác nhau theo từng giải. Lời mời và phân công có hiệu lực là hai đối tượng riêng. Đơn đăng ký, lịch sử chip và lượt gốc cho phép truy lại căn cứ tính kết quả.
 \hinhtk[90]{.755}{EERD_DACN-EERD.png}{Biểu đồ thực thể kết hợp mở rộng của SprintHub}{eerd}
 \clearpage
 \subsubsection{Lược đồ quan hệ}
-Lược đồ trình bày cách chuyển các thực thể và liên kết sang quan hệ ở mức thiết kế. Phụ lục~\ref{app:db} đối chiếu khóa chính, khóa ngoại của 49 mô hình Prisma trong mã nguồn. Tên và cách tách bảng trong mã có thể khác cách nhóm các đối tượng trên sơ đồ.
+Mỗi mũi tên nối một cột khóa ngoại đến cột được tham chiếu. Trong 79 khóa ngoại có hai khóa ghép, mỗi khóa gồm hai cột, nên sơ đồ có 81 mũi tên. Phụ lục~\ref{app:db} liệt kê các khóa của 49 mô hình Prisma \cite{src}.
 \hinhtk{.63}{EERD_DACN-Schema.png}{Lược đồ quan hệ của hệ thống}{schema}
-\textbf{Đăng ký.} RegistrationEntry nối VĐV với cự ly và đơn. Ràng buộc duy nhất trên cặp runnerId và distanceId ngăn hai đơn cho cùng VĐV ở cùng cự ly. Một đơn có thể có nhiều giao dịch. Mã giao dịch giữ chỗ bằng biên lai và mã giao dịch tất toán là hai liên kết riêng. Nếu đã tất toán mà nhận thêm tiền, hệ thống giữ thông tin khoản thu ban đầu và tạo yêu cầu hoàn dư.
+\textbf{Đăng ký.} RegistrationEntry nối đơn, VĐV và cự ly. Mỗi cặp VĐV và cự ly chỉ có một liên kết. Một đơn có thể có nhiều giao dịch. Hệ thống tách biên lai giữ suất khỏi giao dịch tất toán.
 
-\textbf{Thi đấu.} ChipAssignment giữ liên kết thẻ và đơn. RawChipRead lưu bằng chứng, còn CheckpointScan có khóa ghép theo chip và trạm. Vì vậy hai lần đọc thô có thể chỉ sinh một mốc. Sau khi thay chip cần đối chiếu lịch sử ánh xạ tại thời điểm đọc, nhất là khi máy trạm gửi bù.
+\textbf{Thi đấu.} ChipAssignment lưu liên kết gán thẻ hiện tại. AuditLog ghi lại mỗi lần thay chip. RawChipRead có mã lượt duy nhất. CheckpointScan có khóa ghép theo chip và trạm, có thể trỏ đến lượt gốc được chọn. Nhiều lượt gốc có thể ứng với một mốc thi đấu.
 
-\textbf{Kết quả.} LeaderboardVersion phân biệt các lần lập bảng. AthleteResult lưu dữ liệu thành tích, LeaderboardEntry phục vụ tra cứu hạng. ComplaintOrder liên kết hồ sơ cần xem xét. Mỗi lần hiệu chỉnh cần đối chiếu lại phiên bản của kết quả và hiệu lực của ECertificate.
+\textbf{Kết quả.} AthleteResult lưu thời gian và hạng. LeaderboardEntry liên kết kết quả với đơn và phiên bản. Khiếu nại có thể chưa có PTCM xử lý. Mỗi lần hiệu chỉnh cần kiểm tra lại hiệu lực chứng nhận.
 
 
 \subsection{Kiến trúc hệ thống}\label{subsec:kien-truc}
-Máy chủ NestJS tổ chức theo mô-đun nghiệp vụ, cùng dùng PostgreSQL qua Prisma. Controller nhận yêu cầu HTTP, chuyển dữ liệu đã kiểm tra cho dịch vụ. Dịch vụ kiểm tra phạm vi và thực hiện giao dịch. Mã nguồn sử dụng Prisma trực tiếp tại nhiều dịch vụ, do đó sơ đồ không đặt thêm một tầng Repository riêng \cite{src}.
+Máy chủ NestJS tổ chức theo phân hệ. Controller nhận yêu cầu HTTP. Dịch vụ kiểm tra quyền và thực hiện giao dịch trên PostgreSQL qua Prisma. Tại trạm, Bridge chủ động mở kết nối TCP tới decoder, lưu lượt vào SQLite rồi gửi JSON qua HTTP(S) tới NestJS bằng khóa riêng của trạm \cite{src}.
 
 \sodo{Kiến trúc logic và ranh giới lưu trữ}{
 \node[box] (ui) at (0,0) {Next.js\\(đề xuất UI)};
@@ -69,8 +84,8 @@ Máy chủ NestJS tổ chức theo mô-đun nghiệp vụ, cùng dùng PostgreSQ
 \node[box] (pay) at (5.5,2) {VNPay Sandbox};
 \draw[link,dashed] (ui)--node[tag]{HTTP}(api);
 \draw[link] (api)--node[tag]{Prisma}(db);
-\draw[link] (dec)--node[tag]{TCP}(br);
-\draw[link] (br)--node[tag]{RFID}(api);
+\draw[link,<->] (dec)--node[tag]{TCP}(br);
+\draw[link] (br)--node[tag]{HTTP(S)}(api);
 \draw[link] (pay)--node[tag]{IPN}(api);
 \draw[link,<->] (wo)--node[tag]{Outbox}(db);
 \draw[link] (wo)--(mail);}
@@ -83,5 +98,5 @@ Các cạnh biểu diễn dữ liệu sử dụng chung giữa các chức năng
 
 \clearpage
 \subsection{Biểu đồ lớp}\label{subsec:class}
-Sơ đồ mô tả các lớp nghiệp vụ, thuộc tính, phương thức và liên kết. Từ \texttt{Registration}, có thể lần theo \texttt{BibChipAssignment} và \texttt{RfidReadLog} để kiểm tra một lượt qua trạm. Nhóm lớp \texttt{DistanceResultBoard}, \texttt{RunnerRaceResult} và \texttt{ResultDispute} liên kết kết quả theo cự ly với từng VĐV và yêu cầu xem xét lại.
+Sơ đồ mô tả lớp ở mức nghiệp vụ. Một lớp có thể ánh xạ sang nhiều mô hình Prisma ở Phụ lục~\ref{app:db}. Chẳng hạn, API-39 tiếp nhận cả danh sách nhưng tạo đơn riêng cho từng VĐV. Việc thu tiền và xét duyệt gắn với từng đơn. Dữ liệu qua trạm tách thành lượt gốc và mốc dùng để tính thành tích.
 \hinhtk[90]{.735}{Class diagram.drawio.png}{Biểu đồ lớp nghiệp vụ SprintHub}{classes}

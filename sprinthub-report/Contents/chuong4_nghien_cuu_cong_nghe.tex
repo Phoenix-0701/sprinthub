@@ -1,6 +1,6 @@
 \section{Nghiên cứu công nghệ}\label{sec:nghien-cuu-cong-nghe}
 \subsection{Tiêu chí và phạm vi so sánh}
-Bài toán đặt ra ba yêu cầu khác nhau. Tại quầy, người dùng cần thấy rõ đơn nào đã nhận kit. Tại trạm, một lần mất mạng không được làm mất lượt đã ghi. Tại máy chủ, hai nhân viên cùng duyệt phải nhận kết quả nhất quán về suất và số báo danh. Các tiêu chí so sánh dưới đây xuất phát từ các tình huống đó. Phiên bản công nghệ lấy từ tệp khai báo phụ thuộc của dự án \cite{src}. Những phương án thay thế được đánh giá theo công việc cần làm nếu áp dụng vào SprintHub, chưa có phép đo tốc độ giữa các công nghệ.
+Bài toán đặt ra ba yêu cầu khác nhau. Tại quầy, người dùng cần thấy rõ đơn nào đã nhận kit. Tại trạm, một lần mất mạng không được làm mất lượt đã ghi. Khi chủ giải gửi đồng thời hai yêu cầu duyệt, máy chủ phải bảo đảm sức chứa và cấp BIB duy nhất trong giải. Các tiêu chí so sánh dưới đây xuất phát từ các tình huống đó. Phiên bản công nghệ lấy từ tệp khai báo phụ thuộc của dự án \cite{src}. Những phương án thay thế được đánh giá theo công việc cần làm nếu áp dụng vào SprintHub, chưa có phép đo tốc độ giữa các công nghệ.
 
 \subsection{Giao diện web}
 \begin{table}[H]\centering\small
@@ -37,7 +37,7 @@ Kho SQLite phân biệt lỗi khung cả lô với lỗi từng lượt, chẳng
 \subsection{Tích hợp và xử lý tệp}
 \begin{itemize}
 \item \textbf{Tuyến đường.} Mô-đun cấu hình dùng saxes để đọc GPX. Việc tách được tọa độ là bước đầu. BTC còn phải kiểm tra chiều tuyến, thứ tự và vị trí thực tế của trạm.
-\item \textbf{Tài liệu.} Hồ sơ giải dùng DOCX với fflate. ExcelJS đọc danh sách nhóm và xuất bảng tính. PDFKit phục vụ báo cáo và chứng nhận. Khi kiểm tra phải so nội dung, dấu tiếng Việt và phiên bản dữ liệu với API nguồn.
+\item \textbf{Tài liệu.} Hồ sơ giải dùng DOCX với fflate. ExcelJS đọc danh sách nhóm và xuất bảng thống kê tổng hợp. PDFKit phục vụ báo cáo và chứng nhận. Khi kiểm tra phải so nội dung, dấu tiếng Việt và phiên bản dữ liệu với API nguồn.
 \item \textbf{Thông báo.} MailWorker xử lý tác vụ gửi thư, MailService có tích hợp Brevo. Cần đối chiếu trạng thái nghiệp vụ riêng với trạng thái chuyển thư.
 \item \textbf{Thanh toán.} Dự án tích hợp VNPay Sandbox và biên lai chuyển khoản. Thông báo máy chủ từ cổng thanh toán (IPN) có thể đến lặp hoặc trễ. Biên lai đòi hỏi Organizer kiểm tra thủ công.
 \end{itemize}

@@ -39,7 +39,7 @@ Phân quyền, thông báo, thống kê & FR-03, FR-20--FR-22 & KT-09, NFR-02--N
 
 
 \subsubsection{Đánh giá mức hoàn thành}
-Máy chủ có mã cho cả tám phân hệ của hợp đồng v4. Mục~\ref{subsec:kiemthu-v4} tổng hợp 422 ca kiểm thử tự động đã đạt \cite{pt}. Mỗi kịch bản KT có thể cần nhiều phép thử. Việc đạt các ca hiện có chưa xác nhận mọi tiêu chí. Mục~\ref{subsec:pham-vi-thuc-te} phân biệt dữ liệu đã cung cấp với các yêu cầu còn mở về tuyến, pace và tệp xuất. Phần RFID đã có bộ mô phỏng cùng các phép thử mất mạng, khởi động lại và gửi lặp. Giao diện nghiệp vụ vẫn cần triển khai.
+Máy chủ có mã cho cả tám phân hệ của hợp đồng v4. Mục~\ref{subsec:kiemthu-v4} tổng hợp 422 ca kiểm thử tự động đã đạt \cite{pt}. Mỗi kịch bản KT có thể cần nhiều phép thử. Việc đạt các ca hiện có chưa xác nhận mọi tiêu chí. Mục~\ref{subsec:pham-vi-thuc-te} phân biệt dữ liệu đã cung cấp với các yêu cầu còn mở về tuyến, pace và tệp xuất. Phần RFID đã có bộ mô phỏng cùng các phép thử mất mạng, khởi động lại và gửi lặp. Giao diện nghiệp vụ cho cả 22 ca sử dụng đã được hiện thực và chạy thử với dữ liệu mẫu (Mục~\ref{subsec:giao-dien-thuc-te}).
 
 \begin{longtable}{L{2cm}L{4.3cm}L{8.3cm}}
 \caption{Truy vết 26 kịch bản và các điểm cần đối chiếu khi kiểm thử lại}\\
@@ -78,6 +78,8 @@ Mã AT dẫn tới ma trận chấp nhận trong đặc tả API \cite{api}. S�
 Ưu tiên chạy lại KT-19 đến KT-22 bằng đầu đọc thật để đo độ lệch đồng hồ, tỷ lệ mất lượt và khả năng đọc bù khi nhiều VĐV qua thảm. Phạm vi kiểm chứng hiện tại chưa bao gồm giao dịch và gửi thư thật, triển khai Supabase, tải ngoài hiện trường và giao diện nghiệp vụ hoàn chỉnh.
 
 \textbf{Tiêu chí cần hoàn tất.} Với FR-06, cần xác định ngưỡng gián đoạn và thử cả tuyến hợp lệ có nhiều đoạn lẫn tuyến thực sự đứt quãng. Với FR-16 và BR-11, cần thống nhất cách hiển thị pace, kiểm tra từng đoạn có đủ hai mốc và quãng đường dương. Với FR-22, cần kiểm tra riêng đầu ra theo từng VĐV nếu bổ sung danh sách chi tiết. Tệp thống kê hiện tại được nghiệm thu theo tổng số và từng nhóm trên cùng bộ lọc.
+
+\input{Contents/gioi_han}
 
 \subsection{Kế hoạch phát triển đề xuất}\label{subsec:ke-hoach}
 Mốc tuần tính từ đầu giai đoạn tiếp theo và chưa phải lịch cam kết của nhóm.

@@ -1,0 +1,205 @@
+% ============================================================
+% MỤC 5.x: GIAO DIỆN ĐÃ HIỆN THỰC THEO CA SỬ DỤNG
+% Ảnh chụp từ ứng dụng chạy cục bộ (Next.js + NestJS + PostgreSQL), ngày 20/12/2026.
+% Tên tệp ảnh: Images/giao-dien/UCxx-y-<mô tả>.png, khớp mã ca sử dụng ở Chương 3.
+% ============================================================
+\subsection{Giao diện đã hiện thực theo ca sử dụng}
+\label{subsec:giao-dien-thuc-te}
+
+Mục này trình bày giao diện thực tế của SprintHub theo đúng thứ tự 22 ca sử dụng ở Chương~3. Với mỗi ca sử dụng, nhóm mô tả các thành phần chính của màn hình, sau đó đưa ra ảnh chụp \emph{thao tác} và ảnh chụp \emph{kết quả} sau khi thao tác hoàn tất. Tên tệp ảnh bắt đầu bằng mã ca sử dụng (ví dụ \texttt{UC06-2-gan-chip.png} thuộc UC06.2) để tiện đối chiếu với bảng đặc tả.
+
+\textbf{Môi trường chụp.} Ảnh được chụp ngày 20/12/2026 từ ứng dụng chạy cục bộ: giao diện Next.js ở cổng 3000, máy chủ NestJS ở cổng 3001, PostgreSQL cục bộ, thư gửi ở chế độ ghi ra tệp. Màn hình máy tính rộng 1440\,px; màn hình điện thoại rộng 390\,px. Dữ liệu gồm hai giải mẫu do nhóm tạo:
+\begin{itemize}[noitemsep]
+  \item \textbf{Giải chạy phong trào SprintHub 2026} (đã diễn ra): hai cự ly 5K và 10K, 12 vận động viên thử, lượt đọc RFID phát từ kịch bản mô phỏng, trong đó có một VĐV bỏ cuộc và một VĐV thiếu lượt đọc tại CP1.
+  \item \textbf{Giải chạy SprintHub mùa 2 - 2027} (đang mở đăng ký): đơn ở nhiều trạng thái khác nhau (chưa thanh toán, chờ đối soát, đã duyệt, đã nhận race-kit).
+\end{itemize}
+Mọi họ tên, email, số điện thoại và mã QR trong ảnh đều là dữ liệu thử. Ảnh biên lai và mã QR ngân hàng là ảnh minh họa do nhóm tự tạo.
+
+Giao diện dùng chung một bố cục: khu vực công khai có thanh điều hướng phía trên (Giải chạy, Kết quả, Tra cứu BIB); khu vực quản lý của Ban tổ chức (BTC) và Phụ trách chuyên môn (PTCM) có thanh bên trái chia theo giai đoạn của giải (Bắt đầu, Thiết lập giải, Trước ngày chạy, Ngày chạy, Sau giải) và ô chọn giải đang quản lý; màn hình nhân viên hiện trường tối ưu cho điện thoại. Mọi trang đều có nút chuyển ngôn ngữ Việt và Anh.
+
+% ------------------------------------------------------------
+\subsubsection{UC01.1: Đăng ký tài khoản và xác minh email}
+Người dùng mới chọn mục đích sử dụng (Chạy bộ hoặc Tổ chức giải chạy), nhập họ tên, email, số điện thoại và mật khẩu. Biểu mẫu kiểm tra ngay độ dài tối thiểu 12 ký tự và yêu cầu có cả chữ và số. Ngày sinh và giới tính chỉ được hỏi khi đăng ký giải đầu tiên để giảm số trường lúc tạo tài khoản.
+
+\hinhui{UC01-1-dang-ky-tai-khoan}{.42}{UC01.1: Biểu mẫu tạo tài khoản, chọn vai trò Ban tổ chức}
+
+Sau khi gửi, hệ thống chuyển sang màn hình chờ xác minh, có nút gửi lại thư và sửa địa chỉ email. Khi người dùng mở đường dẫn trong thư, tài khoản được kích hoạt.
+
+\haihinhui{UC01-1-cho-xac-minh-email}{Chờ xác minh email}{UC01-1-xac-minh-email}{Xác minh thành công}{UC01.1: Kết quả sau khi tạo tài khoản và sau khi mở đường dẫn xác minh}
+
+% ------------------------------------------------------------
+\subsubsection{UC01.2: Đăng nhập và quản lý tài khoản}
+Trang đăng nhập có liên kết quên mật khẩu. Sau khi đăng nhập, mục \emph{Hồ sơ và tài khoản} cho phép cập nhật thông tin cá nhân, liên hệ khẩn cấp, đổi mật khẩu và đăng xuất khỏi mọi thiết bị. Ngày sinh và số điện thoại không hiển thị công khai.
+
+\haihinhui{UC01-2-dang-nhap}{Đăng nhập}{UC01-2-ho-so-tai-khoan}{Hồ sơ và tài khoản}{UC01.2: Đăng nhập và trang quản lý hồ sơ}
+
+% ------------------------------------------------------------
+\subsubsection{UC02: Quản lý giải chạy}
+Ban tổ chức tạo giải qua trình hướng dẫn năm bước: Thông tin chung, Cự ly, Tuyến đường, Lịch xuất phát và Gửi hồ sơ. Ở bước 1, BTC nhập tên giải, đơn vị tổ chức, địa điểm, ngày giờ chạy, lịch mở và đóng đăng ký, hạn khiếu nại, đường dẫn điều lệ, và phải đánh dấu đồng ý \emph{Điều khoản dành cho Ban tổ chức} trước khi tạo bản nháp. Khung bên phải liệt kê các mục còn thiếu trước khi nộp hồ sơ.
+
+\hinhui{UC02-tao-giai-buoc-1}{.55}{UC02: Bước 1 của trình tạo giải, có điều khoản dành cho Ban tổ chức}
+\hinhui{UC02-tao-giai-buoc-2-cu-ly}{.45}{UC02: Kết quả bước 1, bản nháp được tạo và chuyển sang bước khai báo cự ly}
+
+Trang \emph{Tổng quan} của một giải hiển thị vòng đời giải theo ngày (mở đăng ký, đóng đăng ký, ngày chạy), danh sách việc cần xử lý ngay và tình hình đăng ký, nhận kit, xuất phát, về đích.
+
+\hinhui{UC02-tong-quan-giai}{.55}{UC02: Trang tổng quan của giải đang mở đăng ký}
+\hinhui{UC02-danh-sach-giai-cua-toi}{.4}{UC02: Danh sách giải của một Ban tổ chức, gồm trạng thái và việc tiếp theo}
+\hinhui{UC02-thong-tin-giai}{.55}{UC02: Thông tin chung của giải đã duyệt bị khóa; BTC vẫn bật hoặc tắt theo dõi trực tiếp và quản lý mã QR nhận tiền}
+
+% ------------------------------------------------------------
+\subsubsection{UC03: Hồ sơ và xác nhận phê duyệt tổ chức giải}
+Mục \emph{Hồ sơ xin phép} cho phép xuất đơn đề nghị dạng Word theo mẫu hành chính, sau đó tải lên bản đã có dấu của cơ quan có thẩm quyền và cam kết tính trung thực. Khi hồ sơ hợp lệ, giải chuyển sang trạng thái \emph{Đã duyệt} và thông tin chung bị khóa.
+
+\hinhui{UC03-ho-so-xin-phep}{.5}{UC03: Hồ sơ xin phép của giải đã được duyệt}
+
+% ------------------------------------------------------------
+\subsubsection{UC04.1: Cấu hình cự ly, nhóm tuổi, tuyến đường, trạm và lịch xuất phát}
+Mỗi cự ly có chiều dài, sức chứa, tuổi tối thiểu, lệ phí và dải số BIB riêng. Nhóm tuổi được cấu hình theo khoảng tuổi và giới tính. Tuyến đường nhận tệp GPX; các trạm (Xuất phát, CP, Về đích) có vị trí km và COT tính bằng phút. Lịch xuất phát cho phép tạo nhiều wave trong một cự ly.
+
+\hinhui{UC04-1-cu-ly-nhom-tuoi}{.5}{UC04.1: Cự ly và nhóm tuổi}
+\hinhui{UC04-1-tuyen-duong-checkpoint}{.45}{UC04.1: Tuyến đường và các trạm bấm giờ kèm COT của cự ly 5K}
+\hinhui{UC04-1-lich-xuat-phat-wave}{.45}{UC04.1: Lịch xuất phát theo wave}
+
+% ------------------------------------------------------------
+\subsubsection{UC04.2: Phân quyền PTCM và nhân sự giải chạy}
+Trang \emph{Nhân sự, phân quyền} chia hai phần. Phần PTCM mời qua email và chọn từng quyền chuyên môn (xem kết quả tạm thời, xác minh bất thường, xác nhận DNS/DNF/DSQ, xử lý khiếu nại, xem thống kê). Phần nhân viên tác nghiệp chọn nhiệm vụ quầy race-kit hoặc trạm bấm giờ, chọn trạm phụ trách và khu vực trực. Danh sách bên dưới hiển thị lời mời đang chờ và phân công đã có hiệu lực theo từng trạm.
+
+\hinhui{UC04-2-moi-nhan-vien}{.4}{UC04.2: Mời nhân viên trực trạm CP1 của cự ly 5K}
+\hinhui{UC04-2-da-moi-nhan-vien}{.55}{UC04.2: Kết quả, trạm CP1 hiện một lời mời đang chờ nhận}
+
+Người được mời mở đường dẫn trong thư, đăng nhập bằng đúng email được mời và bấm \emph{Nhận lời mời}. Quyền mới được cập nhật ngay vào phiên đăng nhập. PTCM khi đăng nhập thấy menu rút gọn theo quyền được cấp.
+
+\haihinhui{UC04-2-nhan-loi-moi}{Trang nhận lời mời}{UC04-2-da-nhan-loi-moi}{Đã chấp nhận (điện thoại)}{UC04.2: Nhận lời mời làm nhân sự giải}
+\hinhui{UC04-2-ptcm-viec-cua-toi}{.5}{UC04.2: Trang \emph{Việc của tôi} của PTCM, menu chỉ gồm các mục trong phạm vi quyền}
+
+% ------------------------------------------------------------
+\subsubsection{UC05: Đăng ký tham gia và thanh toán}
+Vận động viên đăng ký qua bốn bước: chọn cự ly, xác nhận thông tin (lấy sẵn từ hồ sơ, hệ thống tự xếp nhóm tuổi theo ngày sinh và giới tính), đọc điều lệ và thanh toán. Khung \emph{Đơn của bạn} bên phải luôn hiển thị cự ly, ngày chạy, giờ xuất phát, nhóm tuổi và lệ phí.
+
+\haihinhui{UC05-dang-ky-chon-cu-ly}{Bước 1: chọn cự ly}{UC05-dang-ky-thong-tin}{Bước 2: thông tin VĐV}{UC05: Hai bước đầu của luồng đăng ký}
+\hinhui{UC05-dang-ky-dieu-le}{.45}{UC05: Bước 3, tóm tắt điều lệ, trong đó nêu rõ quy tắc Gun Time và Chip Time trước khi giữ chỗ}
+
+Sau khi đồng ý điều lệ, suất được giữ 30 phút. Vì SprintHub là dự án phi lợi nhuận, bước thanh toán hiển thị mã QR ngân hàng do chính Ban tổ chức tải lên, số tiền và nội dung chuyển khoản sinh tự động. VĐV tải ảnh biên lai lên; đơn chuyển sang \emph{Chờ đối soát}.
+
+\haihinhui{UC05-thanh-toan-qr}{Bước 4: QR của BTC}{UC05-nop-bien-lai}{Chọn ảnh biên lai}{UC05: Thanh toán bằng chuyển khoản qua mã QR của Ban tổ chức}
+\hinhui{UC05-da-gui-bien-lai}{.45}{UC05: Kết quả, đơn ở trạng thái chờ đối soát, BIB được cấp sau khi duyệt}
+\hinhui{UC05-giai-cua-toi}{.45}{UC05: Trang \emph{Giải của tôi} theo dõi năm bước từ đăng ký đến nhận chứng nhận}
+
+% ------------------------------------------------------------
+\subsubsection{UC06.1: Đối soát thanh toán, duyệt đăng ký và cấp BIB}
+Trang \emph{Đăng ký và BIB} có các thẻ đếm theo trạng thái (chờ duyệt, đã duyệt, đã nhận kit, cần đối soát tiền) và bộ lọc theo cự ly, trạng thái thanh toán. Khi chọn một đơn, khung chi tiết hiển thị hồ sơ, tuổi ngày đua, cỡ áo, lệ phí, nội dung chuyển khoản và ảnh biên lai. BTC xác nhận biên lai hợp lệ trước, sau đó mới duyệt đơn và chọn wave.
+
+\hinhui{UC06-1-danh-sach-dang-ky}{.45}{UC06.1: Danh sách đơn đăng ký và các bộ lọc}
+\haihinhui{UC06-1-doi-soat-bien-lai}{Đối soát biên lai}{UC06-1-duyet-cap-bib}{Đã duyệt, cấp BIB A3}{UC06.1: Đối soát biên lai rồi duyệt đơn và cấp BIB}
+
+% ------------------------------------------------------------
+\subsubsection{UC06.2: Check-in, gán chip RFID và phát race-kit}
+Màn hình quầy race-kit dành cho điện thoại. Nhân viên chọn quầy, quét mã QR của VĐV hoặc nhập số BIB. Hệ thống hiển thị BIB, họ tên, cự ly và cỡ áo; nhân viên đánh dấu đã kiểm tra giấy tờ, quét mã chip rồi xác nhận đã phát. Phần \emph{Tiến độ phát kit} và danh sách \emph{Đã phát} ghi người phát và giờ phát.
+
+\haihinhui{UC06-2-quay-race-kit}{Màn hình quầy}{UC06-2-tra-cuu-bib}{Tra cứu BIB A3}{UC06.2: Màn hình quầy race-kit trên điện thoại}
+\haihinhui{UC06-2-gan-chip}{Gán chip và xác nhận}{UC06-2-da-phat-kit}{Đã phát xong}{UC06.2: Gán chip RFID và kết quả bàn giao race-kit}
+
+% ------------------------------------------------------------
+\subsubsection{UC07: Điều hành giải và kích hoạt Start Wave}
+Bảng điều hành tự cập nhật mỗi 5 giây, hiển thị giờ máy chủ, trạng thái từng cự ly, wave chờ xuất phát và bảng các trạm (nhịp tim, số VĐV đã qua, độ lệch đồng hồ đầu đọc, dữ liệu chưa đồng bộ). Nút \emph{Bắn súng lệnh} bị chặn khi còn trạm chưa sẵn sàng; thông báo nêu rõ trạm nào chưa gửi nhịp tim.
+
+\hinhui{UC07-dieu-hanh-truoc-gio-sung}{.5}{UC07: Trước giờ súng, hệ thống chặn bắn súng vì sáu trạm chưa sẵn sàng}
+\hinhui{UC07-dieu-hanh-sau-gio-sung}{.5}{UC07: Sau khi chạy, hai cự ly đã đóng, mỗi trạm ghi nhận đủ 4 VĐV và độ lệch đồng hồ dưới 1 ms}
+
+% ------------------------------------------------------------
+\subsubsection{UC08: Ghi nhận thời gian tại Start, Checkpoint và Finish}
+Lượt đọc chip đi từ trình mô phỏng ba thảm qua RFID Bridge lên máy chủ (Hình~\ref{fig:rfid}). Khi chip không đọc được hoặc có sự cố, nhân viên trực trạm ghi phiếu dự phòng trên điện thoại: chọn loại sự cố, nhập BIB, giờ qua trạm (để trống thì lấy giờ bấm) và ghi chú. Phiếu được chuyển cho người xác minh kết quả ở UC10.1.
+
+\haihinhui{UC08-ghi-phieu-du-phong}{Nhập phiếu dự phòng}{UC08-da-ghi-phieu-du-phong}{Phiếu đã gửi}{UC08: Màn hình trạm bấm giờ CP1 và phiếu dự phòng}
+
+% ------------------------------------------------------------
+\subsubsection{UC09: Tính thành tích, Pace và xếp hạng}
+Sau khi đóng cự ly, hệ thống tính bảng kết quả phiên bản 1 ở trạng thái \emph{Tạm thời}. Thanh tiến trình bốn bước (Tạm thời, Đã xác minh, Đã chốt, Đã công bố) cho biết bảng đang ở đâu. Bảng xếp hạng có hạng theo giới tính (Gun Time) và hạng nhóm tuổi (Chip Time); VĐV có dữ liệu bất thường chưa được xếp hạng.
+
+\hinhui{UC09-bang-ket-qua-tam-thoi}{.55}{UC09: Bảng kết quả tạm thời của cự ly 5K, BIB A7 được đề xuất DNF}
+
+% ------------------------------------------------------------
+\subsubsection{UC10.1: Xác minh, chốt và công bố kết quả}
+Danh sách \emph{Kết quả cần kiểm tra} liệt kê VĐV có vấn đề. Khung chi tiết hiển thị các mốc qua trạm, lượt đọc gốc và phiếu dự phòng; người xử lý chọn kết luận (về đích hợp lệ, bổ sung mốc thiếu, sửa giờ qua trạm, DNF, DNS, DSQ) và bắt buộc ghi căn cứ.
+
+\hinhui{UC10-1-xu-ly-bat-thuong}{.5}{UC10.1: BTC kết luận DNF cho BIB A7 kèm ghi chú}
+\hinhui{UC10-1-da-xu-ly-bat-thuong}{.5}{UC10.1: Kết quả, không còn VĐV cần kiểm tra, sẵn sàng xác nhận đã xác minh}
+
+Với cự ly 10K, PTCM có quyền xác minh bổ sung mốc CP1 bị thiếu cho BIB B3 dựa trên phiếu dự phòng. Sau khi lưu, VĐV được xếp hạng lại.
+
+\hinhui{UC10-1-ptcm-bo-sung-moc}{.5}{UC10.1: PTCM bổ sung mốc CP1 bị thiếu, căn cứ phiếu dự phòng}
+\hinhui{UC10-1-ptcm-da-bo-sung}{.5}{UC10.1: Kết quả, BIB B3 chuyển sang Về đích, hạng nhóm tuổi 1}
+
+Sau khi xác minh, chỉ chủ giải được chốt và công bố. Chốt tạo phiên bản cố định để sinh chứng nhận; công bố mở trang kết quả chính thức và bắt đầu tính hạn khiếu nại.
+
+\haihinhui{UC10-1-da-xac-minh}{Đã xác minh}{UC10-1-da-chot}{Đã chốt v1}{UC10.1: Xác minh và chốt bảng kết quả}
+\hinhui{UC10-1-da-cong-bo}{.5}{UC10.1: Bảng 5K đã công bố phiên bản 1}
+
+% ------------------------------------------------------------
+\subsubsection{UC10.2: Gửi khiếu nại kết quả}
+Trong mục \emph{Kết quả và chứng nhận}, VĐV bấm \emph{Kết quả chưa đúng? Gửi khiếu nại}, chọn loại vấn đề, mô tả và đính kèm tối đa 5 tệp minh chứng. Khiếu nại đã gửi hiện trong mục \emph{Khiếu nại của tôi} kèm trạng thái.
+
+\haihinhui{UC10-2-gui-khieu-nai}{Biểu mẫu khiếu nại}{UC10-2-da-gui-khieu-nai}{Đã gửi, trạng thái Đang mở}{UC10.2: VĐV gửi khiếu nại sai thời gian}
+
+% ------------------------------------------------------------
+\subsubsection{UC10.3: Xử lý khiếu nại}
+Người xử lý xem nội dung, minh chứng VĐV gửi và các mốc hệ thống đã ghi nhận ngay trên cùng màn hình. Có ba lựa chọn: chấp nhận, yêu cầu bổ sung (VĐV có 48 giờ) hoặc từ chối. Khi bảng đã chốt, chấp nhận kèm đề xuất sửa sẽ chuyển khiếu nại sang \emph{Chờ hiệu chỉnh}; hệ thống kiểm tra đề xuất hợp lệ ngay lúc chấp nhận.
+
+\hinhui{UC10-3-chi-tiet-khieu-nai}{.5}{UC10.3: Chi tiết khiếu nại, minh chứng và mốc hệ thống}
+\hinhui{UC10-3-chap-nhan-de-xuat-sua}{.5}{UC10.3: Chấp nhận kèm đề xuất sửa giờ qua trạm Xuất phát}
+\hinhui{UC10-3-da-chap-nhan}{.5}{UC10.3: Kết quả, khiếu nại chuyển sang Chờ hiệu chỉnh}
+
+% ------------------------------------------------------------
+\subsubsection{UC10.4: Hiệu chỉnh kết quả sau khi chốt}
+Chủ giải mở \emph{Hiệu chỉnh kết quả}, chọn loại thay đổi, VĐV, trạm, giờ mới và ghi lý do mà VĐV bị ảnh hưởng sẽ thấy. Hệ thống tạo phiên bản 2, giữ phiên bản 1 trong lịch sử và cấp lại chứng nhận cho VĐV bị ảnh hưởng. Trang công khai ghi rõ \emph{Đã cập nhật} và cho chọn xem từng phiên bản.
+
+\hinhui{UC10-4-hieu-chinh-sau-chot}{.5}{UC10.4: Biểu mẫu hiệu chỉnh sau khi chốt}
+\hinhui{UC10-4-phien-ban-2}{.5}{UC10.4: Kết quả, phiên bản 2 đã công bố, Chip Time của BIB A1 đổi từ 00:22:28 thành 00:22:06}
+\hinhui{UC10-4-trang-cong-khai-da-cap-nhat}{.45}{UC10.4: Trang kết quả công khai ghi nhãn Đã cập nhật và danh sách phiên bản}
+
+% ------------------------------------------------------------
+\subsubsection{UC11.1: Gửi thông báo liên quan đến giải}
+BTC chọn nhóm nhận (tất cả VĐV, theo cự ly, theo wave, theo nhóm tuổi hoặc nhân sự), nhập tiêu đề và nội dung, xem trước hiển thị bên phải. Sau khi gửi, hệ thống báo số người nhận.
+
+\haihinhui{UC11-1-soan-thong-bao}{Soạn thông báo}{UC11-1-da-gui-thong-bao}{Đã gửi tới 12 người}{UC11.1: Gửi thông báo cho tất cả VĐV của giải}
+
+% ------------------------------------------------------------
+\subsubsection{UC11.2: Xem thông báo}
+Biểu tượng chuông trên thanh điều hướng hiển thị số thông báo chưa đọc. Hộp thư gồm thông báo do BTC gửi và thông báo tự động (đơn được duyệt, đã nhận race-kit, đã công bố kết quả), có nút đánh dấu đã đọc tất cả.
+
+\hinhui{UC11-2-hop-thu-thong-bao}{.45}{UC11.2: Hộp thư thông báo của VĐV}
+
+% ------------------------------------------------------------
+\subsubsection{UC12.1: Xem thống kê và xuất báo cáo}
+Trang thống kê lọc theo cự ly, giới tính và nhóm tuổi; hiển thị phễu từ đơn đăng ký đến về đích, kết cục của VĐV đã nhận kit (về đích, DNF, DSQ, DNS), số đăng ký mới theo tuần và bảng số liệu theo cự ly kèm phiên bản bảng kết quả. Nút \emph{Xuất Excel} và \emph{Xuất PDF} dùng cùng bộ lọc với màn hình.
+
+\haihinhui{UC12-1-thong-ke}{Toàn giải}{UC12-1-thong-ke-loc-5k}{Lọc cự ly 5K}{UC12.1: Thống kê của giải và kết quả khi áp dụng bộ lọc}
+
+% ------------------------------------------------------------
+\subsubsection{UC12.2: Quản lý mẫu và tạo chứng nhận}
+BTC kéo thả vị trí từng dòng trên mẫu chứng nhận (tên giải, ngày, họ tên, cự ly, BIB, Gun Time, Chip Time, Pace, hạng), đổi ảnh nền, lưu mẫu và xem trước PDF. Phần \emph{Tạo hàng loạt} chỉ cho phép tạo với cự ly đã chốt và hiển thị tiến độ theo số VĐV.
+
+\hinhui{UC12-2-mau-chung-nhan}{.55}{UC12.2: Trình chỉnh mẫu chứng nhận}
+\hinhui{UC12-2-tao-chung-nhan-xong}{.4}{UC12.2: Kết quả tạo chứng nhận hàng loạt cho hai cự ly}
+
+% ------------------------------------------------------------
+\subsubsection{UC12.3: Xem và tải chứng nhận}
+VĐV xem Gun Time, Chip Time, Pace và thứ hạng trong mục \emph{Kết quả và chứng nhận}, kèm giải thích ngắn về hai loại thời gian, rồi tải chứng nhận PDF.
+
+\hinhui{UC12-3-ket-qua-va-chung-nhan}{.45}{UC12.3: Kết quả của VĐV và nút tải chứng nhận}
+\hinhui{UC12-3-chung-nhan-pdf}{.4}{UC12.3: Chứng nhận PDF tải về của BIB A1 (phiên bản 1, trước khi hiệu chỉnh)}
+
+% ------------------------------------------------------------
+\subsubsection{UC13: Tra cứu thông tin giải, tiến trình và kết quả công khai}
+Khách không cần đăng nhập vẫn xem được danh sách giải (lọc theo trạng thái, cự ly, tỉnh thành, thời gian, lệ phí), trang chi tiết giải, bảng xếp hạng và tiến trình của một BIB. Bảng xếp hạng ghi rõ đang xếp theo Gun Time hay Chip Time. Trang tra cứu BIB hiển thị thanh tiến trình theo km, nhật ký qua trạm kèm thời gian và pace từng đoạn; chỉ hiện tên, BIB và thành tích, không hiện email, số điện thoại hay ngày sinh.
+
+\hinhui{UC13-danh-sach-giai}{.45}{UC13: Danh sách giải công khai và bộ lọc}
+\hinhui{UC13-chi-tiet-giai}{.55}{UC13: Trang chi tiết giải đang mở đăng ký}
+\haihinhui{UC13-bang-xep-hang-chung-cuoc}{Hạng chung cuộc (Gun Time)}{UC13-bang-xep-hang-nhom-tuoi}{Hạng nhóm tuổi (Chip Time)}{UC13: Bảng xếp hạng công khai theo hai thước đo}
+\hinhui{UC13-tra-cuu-tien-trinh}{.5}{UC13: Tra cứu tiến trình BIB B3 với nhật ký qua trạm và pace từng đoạn}
+\begin{figure}[H]\centering
+\fbox{\includegraphics[height=.5\textheight,keepaspectratio]{Images/giao-dien/UC13-tra-cuu-dien-thoai.png}}
+\caption{UC13: Tra cứu tiến trình trên điện thoại (390\,px)}\label{fig:UC13-tra-cuu-dien-thoai}
+\end{figure}
+
+\textbf{Đối chiếu với prototype.} So với bản prototype Figma ở Mục~\ref{subsec:thiet-ke-giao-dien}, giao diện thực tế giữ nguyên luồng chính và bố cục của từng vai trò. Khác biệt đáng kể là bước thanh toán dùng chuyển khoản qua mã QR của Ban tổ chức kèm ảnh biên lai, và một số màn hình được tách hoặc gộp lại khi hiện thực (ví dụ trang thông tin giải chia thành các mục cự ly, tuyến đường, lịch xuất phát và hồ sơ).

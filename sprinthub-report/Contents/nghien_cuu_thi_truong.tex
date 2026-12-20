@@ -1,0 +1,210 @@
+% ============================================================
+% MỤC 2.1: NGHIÊN CỨU THỊ TRƯỜNG VÀ CÁC HỆ THỐNG LIÊN QUAN
+% Nguồn: khảo sát trực tiếp 09/11/2026 của nhóm, tài liệu công khai của các nền tảng.
+% ============================================================
+\subsection{Nghiên cứu thị trường và các hệ thống liên quan}
+\label{subsec:khao-sat}
+
+Trước khi phân tích yêu cầu, nhóm tìm hiểu các hệ thống đã có trên thị trường để trả lời ba câu hỏi: các nền tảng hiện nay giải quyết được những khâu nào của một giải chạy, người dùng còn gặp khó khăn ở đâu, và SprintHub nên khác biệt ở điểm nào thay vì lặp lại những gì thị trường đã làm tốt.
+
+\subsubsection{Phương pháp khảo sát}
+\label{subsec:phuong-phap-khao-sat}
+
+Ngày 09/11/2026, nhóm đóng vai một vận động viên lần đầu đăng ký và khảo sát trực tiếp 13 website đăng ký giải chạy tại Việt Nam trên hai kích thước màn hình: máy tính (1280$\times$800) và điện thoại (390$\times$844). Nhóm tự đặt ràng buộc: không tạo tài khoản, không đăng nhập, không gửi biểu mẫu có dữ liệu và không thanh toán. Mọi biểu mẫu đều dừng trước nút ``Tiếp tục''. Bên cạnh đó, nhóm đọc tài liệu công khai của ba hệ thống quốc tế về tính giờ và vận hành ngày thi đấu.
+
+Mỗi nhận định được gắn với một trong ba mức bằng chứng:
+\begin{itemize}[noitemsep]
+  \item \textbf{Quan sát trực tiếp:} thấy trên trình duyệt, có ảnh chụp lưu lại.
+  \item \textbf{Nguồn thứ cấp:} điều lệ, hướng dẫn hoặc bài báo đọc được nhưng chưa thử thao tác.
+  \item \textbf{Tự công bố:} lời giới thiệu của chính nền tảng, chưa được kiểm chứng độc lập.
+\end{itemize}
+
+\textbf{Giới hạn của khảo sát.} Phần lớn giải đã đóng đăng ký vào tháng 11/2026 nên trang thanh toán, mã QR vé, thư xác nhận và mọi màn hình sau đăng nhập của đa số nền tảng không kiểm tra được. Một số trang chặn truy cập tự động hoặc không phản hồi. Số liệu quy mô (số giải, số vận động viên) đều do nền tảng tự công bố và mâu thuẫn giữa các trang, nên báo cáo không dùng chúng để xếp hạng nền tảng. Giao diện dành cho ban tổ chức của các đối thủ cũng không công khai, nên nhóm chỉ so sánh những gì người dùng cuối nhìn thấy.
+
+\subsubsection{Bức tranh thị trường}
+\label{subsec:buc-tranh-thi-truong}
+
+Thị trường đăng ký giải chạy trong nước chưa có đơn vị độc quyền: cùng một giải có thể được bán đồng thời trên nhiều cổng. Nhóm chia các hệ thống khảo sát thành năm mô hình (Bảng~\ref{tab:mo-hinh-thi-truong}). Đối thủ trực tiếp của SprintHub là những bên cung cấp công cụ cho ban tổ chức, không chỉ những bên bán vé.
+
+\begin{table}[H]
+\centering
+\caption{Năm mô hình trên thị trường đăng ký và vận hành giải chạy}
+\label{tab:mo-hinh-thi-truong}
+\small
+\begin{tabular}{L{4.2cm} L{4.8cm} L{5.4cm}}
+\toprule
+\textbf{Mô hình} & \textbf{Hệ thống tiêu biểu} & \textbf{Quan hệ với SprintHub} \\
+\midrule
+Nền tảng vé đa giải, một số kèm tính giờ và kết quả & 5BIB, RaceTime, VietRunning, VietRace365/TimVe365, Pace8, bibchung.pro & Cạnh tranh trực tiếp. 5BIB và RaceTime phủ gần trọn chuỗi; các bên còn lại chủ yếu phủ khâu bán vé. \\
+Website riêng của một giải lớn & VnExpress Marathon, VPBank Hanoi Marathon, Techcombank HCMC Marathon & Gián tiếp. Mỗi giải ghép nhiều hệ thống của bên thứ ba; là chuẩn tham chiếu về điều lệ và kết quả. \\
+Gom nhóm, chuyển nhượng BIB & Vựa BIB Miền Nam, My BestMarathon & Phản ánh nhu cầu chuyển nhượng mà cổng chính thức chưa đáp ứng. \\
+Lịch giải quốc tế & Ahotu & Kênh tìm giải, không cạnh tranh trực tiếp. \\
+Giải chạy trực tuyến & VietRace365 (đồng bộ Strava, Garmin) & Ngoài phạm vi đề tài. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Hệ thống quốc tế về tính giờ và vận hành ngày thi đấu}
+
+Ba hệ thống quốc tế được chọn vì chúng tách rõ dữ liệu ghi nhận, kết quả tính toán và hình thức công bố. Đây cũng là tách lớp mà SprintHub áp dụng.
+
+\begin{table}[H]
+\centering
+\caption{Đối chiếu tài liệu công khai của các hệ thống quốc tế}
+\label{tab:he-thong-quoc-te}
+\small
+\begin{tabular}{L{3.2cm} L{5.6cm} L{5.6cm}}
+\toprule
+\textbf{Hệ thống, nguồn} & \textbf{Chức năng được nguồn mô tả} & \textbf{Bài học cho đề tài} \\
+\midrule
+RunSignup RaceDay Results \cite{ref6} & Tra BIB/tên, nhận dữ liệu kết quả từ nhiều nguồn, hạng nhóm tuổi, split time, thông báo. & Tách dữ liệu ghi nhận, kết quả tính toán và hình thức công bố; cho biết trạng thái kết quả. \\
+RunSignup RaceDay CheckIn \cite{ref7} & Cấu hình nhãn và hạn chế nhân viên thay đổi cấu hình tác nghiệp. & Giao diện và quyền phù hợp công việc tại hiện trường. \\
+RACE RESULT \cite{ref8} & Đăng ký, gán BIB, check-in, điểm ghi nhận, nhóm tuổi, kết quả và công cụ nhập BIB ghi thời gian thủ công. & Liên kết cấu hình với dữ liệu thi đấu; vẫn cần đường ghi tay dự phòng khi chip không đọc được. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Các nền tảng trong nước}
+\label{subsec:khao-sat-trong-nuoc}
+
+Phần này trình bày từng nền tảng theo cùng một khung: mô tả ngắn, điểm mạnh, điểm yếu và mức bằng chứng. Ảnh minh họa được chụp ngày 09/11/2026; các trang có thể đã thay đổi sau thời điểm đó.
+
+\paragraph{5BIB.}
+5BIB gồm trang bán vé \texttt{5bib.com}, cổng kết quả \texttt{result.5bib.com} và dịch vụ cho ban tổ chức 5Solution \cite{ref11,ref18}. Đây là hệ sinh thái liền mạch nhất mà nhóm quan sát được từ góc nhìn vận động viên.
+
+\hinhkhaosat{5bib-su-kien}{.42}{Danh sách sự kiện của 5BIB: các giải đã hết mọi giai đoạn giá vẫn hiển thị nút ``Mua vé'' (09/11/2026)}
+
+\textit{Điểm mạnh:}
+\begin{itemize}[noitemsep]
+  \item Cổng kết quả công khai, không cần đăng nhập, tra theo tên giải, tên hoặc BIB; bảng xếp hạng có Gun Time và Chip Time riêng, lọc theo trạng thái hoàn thành, giới tính và nhóm tuổi.
+  \item Trang vận động viên có split theo checkpoint, chứng nhận tải về và nút khiếu nại kèm bằng chứng.
+  \item Giao diện điện thoại không tràn ngang, song ngữ, có ứng dụng iOS và Android.
+\end{itemize}
+\textit{Điểm yếu:}
+\begin{itemize}[noitemsep]
+  \item Trạng thái giải không tự cập nhật: cả bảy giải đều mang nhãn ``Mở đăng ký'' dù các giai đoạn giá đã kết thúc (Hình~\ref{fig:5bib-su-kien}).
+  \item Dữ liệu mâu thuẫn: cùng một cự ly hiển thị ngày 30/6 ở phần đầu trang và 30/8 ở ô giờ xuất phát (Hình~\ref{fig:5bib-ket-qua}); bảng giá và chính sách chuyển nhượng chỉ là ảnh poster.
+  \item Bộ lọc nhóm tuổi trộn nhiều cách chia chồng lấn nhau do ban tổ chức nhập tự do.
+\end{itemize}
+
+\hinhkhaosat{5bib-ket-qua}{.42}{Trang kết quả 5BIB: ngày ở đầu trang (30/6) khác ngày xuất phát và COT (30/8) của cùng cự ly}
+
+\paragraph{RaceTime.}
+RaceTime có cổng bán vé, cổng kết quả và trang ký miễn trừ trách nhiệm điện tử (e-waiver) \cite{ref12}. Cổng kết quả liệt kê khoảng 101 giải.
+
+\textit{Điểm mạnh:} kết quả có cả Chip Time và Gun Time, hạng chung, giới tính, nhóm tuổi, split, biểu đồ pace và chứng nhận; vận động viên tự đổi hình thức nhận BIB và cập nhật thông tin qua mã OTP gửi email; trang giải công khai đợt giá, COT theo cự ly và phí chuyển nhượng.
+
+\textit{Điểm yếu:} bắt buộc tạo và kích hoạt tài khoản trước khi chọn vé (Hình~\ref{fig:racetime-dang-nhap}); tài liệu nêu hai cổng thanh toán khác nhau; bảng kết quả xếp hạng theo Gun Time nên một vận động viên có Chip Time 15:58 nhưng Gun Time 24:03 đứng hạng 24; kết quả của giải kết thúc 06/09/2026 vẫn gắn nhãn ``sơ bộ'' vào ngày khảo sát; danh sách chỉ lọc theo giới tính.
+
+\hinhkhaosat{racetime-dang-nhap}{.36}{RaceTime chuyển người dùng sang màn hình đăng nhập ngay sau khi bấm đăng ký}
+
+\paragraph{VietRunning.}
+VietRunning vừa tổ chức giải vừa vận hành cổng đăng ký \cite{ref13}. Luồng mua vé có bốn bước rõ ràng, không cần đăng nhập, tổng tiền cập nhật ngay và có ô mã giảm giá (Hình~\ref{fig:vietrunning-dang-ky}).
+
+\textit{Điểm yếu:} không có tìm kiếm hay bộ lọc giải; giải đã diễn ra vẫn nằm trong mục ``sắp tới'' và vẫn có nút đăng ký; đổi cự ly, chuyển nhượng làm thủ công qua email hoặc fanpage; điều lệ là liên kết Google Drive; không tìm thấy cổng kết quả.
+
+\hinhkhaosat{vietrunning-dang-ky}{.5}{Luồng đăng ký bốn bước của VietRunning, không yêu cầu tài khoản}
+
+\paragraph{Pace8.}
+Pace8 cho mua vé không cần tài khoản, có tab mua cá nhân và mua nhóm, giá nhóm thấp hơn giá lẻ và ký e-waiver qua OTP \cite{ref14}.
+
+\textit{Điểm yếu:} không có trang kết quả; nhiều trang chính sách để trống hoặc là ảnh; danh sách nhóm công khai tên trưởng nhóm và thông tin liên hệ; biểu mẫu thu CCCD, nhóm máu, thuốc đang dùng ngay từ lúc mua (Hình~\ref{fig:pace8-dang-ky}).
+
+\hinhkhaosat{pace8-dang-ky}{.62}{Biểu mẫu đăng ký một trang của Pace8 thu cả thông tin y tế và giấy tờ tùy thân}
+
+\paragraph{VietRace365 và TimVe365.}
+Nhóm nền tảng này rộng nhất về loại sản phẩm: giải trực tuyến đồng bộ Strava/Garmin, bán vé giải thực tế và tìm ảnh bằng nhận diện khuôn mặt hoặc số BIB \cite{ref15}. Điểm yếu là bắt buộc đăng nhập, dịch vụ tách thành ba website, và giải thực tế không thấy Gun/Chip Time hay hạng nhóm tuổi.
+
+\hinhkhaosat{timve365-anh}{.42}{TimVe365 tìm ảnh giải chạy theo khuôn mặt và số BIB, một tính năng SprintHub không đặt trong phạm vi}
+
+\paragraph{bibchung.pro (RunningTicket).}
+Đăng ký khách hai bước, giữ chỗ 15 phút, thanh toán VietQR và ghi rõ mục đích sử dụng dữ liệu (Hình~\ref{fig:bibchung-dang-ky}) \cite{ref16}. Tuy nhiên trang tra cứu đăng ký công khai liệt kê họ tên, mã đơn hàng và trạng thái thanh toán của hàng trăm vận động viên mà không cần xác thực; điều khoản còn đoạn văn mẫu; chuyển nhượng chỉ ghi ``liên hệ hỗ trợ''.
+
+\hinhkhaosat{bibchung-dang-ky}{.62}{Biểu mẫu đăng ký của bibchung.pro với thông tin giữ chỗ 15 phút và VietQR}
+
+\paragraph{Website riêng của các giải lớn.}
+VnExpress Marathon, VPBank Hanoi Marathon và Techcombank HCMC Marathon có điều lệ đầy đủ và bảng kết quả tốt (Chip/Gun Time, hạng giới tính, nhóm tuổi) \cite{ref17}. Điểm yếu chung là mỗi giải ghép từ hai đến bốn hệ thống không dùng chung tài khoản: trang giải, cổng bán vé của bên thứ ba, hạ tầng kết quả và trang ảnh. Điều lệ VPBank ghi dùng Gun Time để xếp hạng nhưng trang kết quả ghi cập nhật theo Chip Time. Techcombank HCMC Marathon xử lý đổi cự ly và chuyển nhượng qua email và chuyển khoản tay; khiếu nại có phí 500.000 đồng.
+
+\subsubsection{So sánh tính năng}
+\label{subsec:so-sanh-tinh-nang}
+
+Bảng~\ref{tab:so-sanh-tinh-nang} tổng hợp các quan sát theo những tiêu chí gắn với bài toán của đề tài. Ký hiệu: $\checkmark$ quan sát thấy; ``--'' không quan sát thấy hoặc không có; ``?'' chưa kiểm tra được hoặc nguồn không nêu. Cột SprintHub thể hiện chức năng đã hiện thực và được minh họa ở Mục~\ref{subsec:giao-dien-thuc-te}.
+
+\begin{table}[H]
+\centering
+\caption{So sánh tính năng giữa các nền tảng khảo sát và SprintHub}
+\label{tab:so-sanh-tinh-nang}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{L{5.2cm} c c c c c c c}
+\toprule
+\textbf{Tiêu chí} & \textbf{\shortstack{5BIB}} & \textbf{\shortstack{Race\\Time}} & \textbf{\shortstack{Viet\\Running}} & \textbf{Pace8} & \textbf{\shortstack{bib\\chung}} & \textbf{\shortstack{Giải\\lớn}} & \textbf{\shortstack{Sprint\\Hub}} \\
+\midrule
+Đăng ký không cần tài khoản & ? & -- & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- \\
+Trạng thái mở/đóng đăng ký đúng thời điểm & -- & $\checkmark$ & -- & $\checkmark$ & ? & -- & $\checkmark$ \\
+Gun Time và Chip Time riêng & $\checkmark$ & $\checkmark$ & -- & -- & ? & $\checkmark$ & $\checkmark$ \\
+Quy tắc xếp hạng công bố trên trang kết quả & -- & -- & -- & -- & -- & -- & $\checkmark$ \\
+Hạng nhóm tuổi theo cấu hình chuẩn của giải & -- & -- & -- & -- & ? & $\checkmark$ & $\checkmark$ \\
+Split time theo checkpoint & $\checkmark$ & $\checkmark$ & -- & -- & ? & ? & $\checkmark$ \\
+Theo dõi tiến trình qua từng trạm & ? & ? & -- & -- & -- & ? & $\checkmark$ \\
+Khiếu nại kết quả trực tuyến & $\checkmark$ & ? & -- & -- & ? & -- & $\checkmark$ \\
+Phiên bản kết quả và lịch sử hiệu chỉnh & -- & -- & -- & -- & -- & -- & $\checkmark$ \\
+Chứng nhận điện tử & $\checkmark$ & $\checkmark$ & -- & -- & ? & $\checkmark$ & $\checkmark$ \\
+Tra cứu công khai không lộ dữ liệu cá nhân & $\checkmark$ & $\checkmark$ & ? & -- & -- & $\checkmark$ & $\checkmark$ \\
+Màn hình quầy race-kit và gán chip & ? & ? & ? & ? & ? & ? & $\checkmark$ \\
+Giám sát trạm RFID và đồng bộ khi mất mạng & ? & ? & ? & -- & -- & ? & $\checkmark$ \\
+Một hệ thống từ đăng ký đến chứng nhận & $\checkmark$ & $\checkmark$ & -- & -- & -- & -- & $\checkmark$ \\
+\midrule
+Thanh toán cổng điện tử (thẻ, ví) & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & -- \\
+Ứng dụng di động cài riêng & $\checkmark$ & -- & -- & $\checkmark$ & -- & $\checkmark$ & -- \\
+Tìm ảnh theo BIB hoặc khuôn mặt & $\checkmark$ & -- & -- & -- & -- & $\checkmark$ & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cột ``Giải lớn'' gộp ba website riêng nêu trên; ô $\checkmark$ nghĩa là ít nhất một trong ba giải có tính năng đó. Ba dòng cuối là những điểm thị trường làm tốt hơn SprintHub.
+
+\subsubsection{Những điểm yếu chung của thị trường}
+\label{subsec:diem-yeu-thi-truong}
+
+Từ các quan sát trên, nhóm rút ra sáu vấn đề lặp lại ở gần như mọi nền tảng:
+\begin{enumerate}[noitemsep]
+  \item \textbf{Hệ thống rời rạc.} Giải lớn ghép từ hai đến bốn hệ thống không dùng chung tài khoản. Khi một mảnh gặp sự cố, trải nghiệm của vận động viên bị đứt quãng.
+  \item \textbf{Quy trình sau khi bán vé làm thủ công.} Đổi cự ly, chuyển nhượng và đối soát thanh toán thường đi qua email, fanpage và chuyển khoản tay.
+  \item \textbf{Trạng thái lỗi thời.} Nhãn ``mở đăng ký'' và ``kết quả sơ bộ'' được nhập tay nên không phản ánh đúng giai đoạn giá, sức chứa hay việc công bố.
+  \item \textbf{Thông tin mâu thuẫn.} Điều lệ và trang kết quả dùng hai thước đo xếp hạng khác nhau; bảng giá và chính sách nằm trong ảnh nên không tìm kiếm, không dịch và không đọc được bằng trình đọc màn hình.
+  \item \textbf{Lộ dữ liệu cá nhân.} Có trang tra cứu đơn công khai họ tên, mã đơn và trạng thái thanh toán; có danh sách nhóm công khai số điện thoại.
+  \item \textbf{Không hoàn phí và thị trường BIB thứ cấp.} Hầu hết nền tảng không hoàn phí đăng ký. Báo chí đã ghi nhận BIB bị bán lại gấp đôi giá và BIB giả tại một số giải lớn \cite{ref19}.
+\end{enumerate}
+
+\subsubsection{SprintHub khác biệt ở đâu}
+\label{subsec:sprinthub-khac-biet}
+
+Hai đối thủ gần nhất là 5BIB và RaceTime đã phủ phần lớn chuỗi chức năng. Vì vậy, luận điểm của SprintHub không phải ``có nhiều tính năng hơn'' mà là \emph{một lõi dữ liệu nhất quán, quy tắc công khai, hướng tới ban tổ chức giải phong trào cần một công cụ gọn}. Bảng~\ref{tab:sprinthub-khac-biet} đối chiếu từng khoảng trống với cách SprintHub xử lý.
+
+\begin{longtable}{L{4.6cm} L{6cm} L{3.6cm}}
+\caption{Khoảng trống của thị trường và cách SprintHub xử lý}\label{tab:sprinthub-khac-biet}\\
+\toprule
+\textbf{Khoảng trống quan sát được} & \textbf{Cách SprintHub xử lý} & \textbf{Minh họa} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Khoảng trống quan sát được} & \textbf{Cách SprintHub xử lý} & \textbf{Minh họa} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Thước đo xếp hạng mâu thuẫn giữa điều lệ và bảng kết quả & Quy tắc cố định và hiển thị ngay trên trang kết quả: bảng chung cuộc theo giới tính dùng Gun Time, bảng nhóm tuổi dùng Chip Time; chỉ xếp hạng VĐV hoàn thành hợp lệ. & UC09, UC13 \\
+Trạng thái giải nhập tay, lỗi thời & Trạng thái tính từ lịch mở/đóng đăng ký, ngày chạy và việc công bố kết quả; trang tổng quan của BTC hiển thị vòng đời giải theo ngày. & UC02, UC05 \\
+Kết quả sửa xong không rõ đã sửa gì & Mỗi lần chốt tạo một phiên bản; hiệu chỉnh sau khi chốt bắt buộc lý do và giữ lịch sử phiên bản cũ; chứng nhận cũ bị thu hồi khi kết quả đổi. & UC10.1, UC10.4, UC12.2 \\
+Khiếu nại qua email hoặc có phí & Vận động viên gửi khiếu nại trực tuyến trong hạn do BTC cấu hình, bổ sung minh chứng, theo dõi trạng thái xử lý. & UC10.2, UC10.3 \\
+Lộ dữ liệu ở trang tra cứu công khai & Tra cứu công khai theo BIB trong phạm vi một giải, chỉ hiển thị tên, cự ly, mốc thời gian; không công khai danh sách đơn hay trạng thái thanh toán. & UC13 \\
+Nhóm tuổi do BTC nhập tự do & Nhóm tuổi cấu hình theo khoảng tuổi và giới tính cho từng cự ly; máy chủ kiểm tra chồng lấn trước khi phê duyệt giải. & UC04.1 \\
+Quầy nhận kit và gán chip không minh bạch & Màn hình điện thoại cho nhân viên quầy: quét QR hoặc nhập BIB, gán chip, xác nhận bàn giao, có nhật ký người giao và giờ giao. & UC06.2 \\
+Ngày thi đấu phụ thuộc hoàn toàn vào nhà cung cấp tính giờ & Bảng điều hành hiển thị nhịp trạm, độ lệch đồng hồ, lượt đọc chờ đồng bộ; trạm lưu tạm khi mất mạng và gửi lại không trùng; nhân viên ghi phiếu dự phòng. & UC07, UC08 \\
+Phí nền tảng cộng vào giá vé & SprintHub là dự án phi lợi nhuận: VĐV chuyển khoản trực tiếp qua mã QR ngân hàng của chính BTC, BTC đối soát biên lai trên hệ thống, không qua trung gian thu phí. & UC05, UC06.1 \\
+\end{longtable}
+
+\textbf{Những điểm SprintHub chưa bằng thị trường.} Nhóm không tuyên bố SprintHub ngang bằng các nền tảng thương mại về quy mô và độ phủ. SprintHub chưa có cổng thanh toán thẻ hoặc ví điện tử ở giao diện (máy chủ vẫn giữ luồng VNPay Sandbox nhưng giao diện chỉ dùng chuyển khoản qua QR của BTC), chưa có ứng dụng di động cài riêng, tìm ảnh theo khuôn mặt, chuyển nhượng BIB tự động hay hàng chờ ảo khi mở bán. SprintHub cũng bắt buộc tài khoản khi đăng ký, đổi lại vận động viên tự xem đơn, kết quả, khiếu nại và chứng nhận của mình ở cùng một nơi. Chưa có số liệu chuyển đổi để kết luận cách nào tốt hơn.
+
+\textbf{Đối tượng phù hợp.} Khảo sát không tìm thấy dữ liệu công khai về nhu cầu riêng hay mức giá dịch vụ cho giải phong trào quy mô nhỏ (5Solution báo giá theo quy mô; trang giá của RaceTime trả lỗi 404). Vì vậy, nhóm định vị SprintHub cho các câu lạc bộ, trường học và đơn vị tổ chức giải 50--500 vận động viên cần một công cụ thống nhất, nhưng mức độ phù hợp này cần được kiểm chứng bằng khảo sát người dùng ở giai đoạn sau.

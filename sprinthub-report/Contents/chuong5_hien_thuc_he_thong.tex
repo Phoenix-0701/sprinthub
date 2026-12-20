@@ -1,6 +1,6 @@
 \section{Hiện thực hệ thống}\label{sec:hien-thuc-he-thong}
 \subsection{Phạm vi đã hiện thực}
-Tại phiên bản \texttt{e67701f}, dự án có máy chủ NestJS, ứng dụng RFID gồm trình mô phỏng, decoder TCP, Bridge và giao diện điều khiển, cùng dự án Next.js mới khởi tạo. Tệp \texttt{app/page.tsx} của Next.js vẫn là trang mẫu. Các phác thảo nghiệp vụ mô tả giao diện dự kiến. Hình chụp trình mô phỏng và nhật ký RFID cung cấp bằng chứng cho riêng mô-đun RFID \cite{src,test}.
+Tại phiên bản \texttt{e67701f}, dự án có máy chủ NestJS và ứng dụng RFID gồm trình mô phỏng, decoder TCP, Bridge và giao diện điều khiển \cite{src,test}. Giao diện web Next.js cho toàn bộ các vai trò (khách, VĐV, Ban tổ chức, PTCM, nhân viên quầy và nhân viên trạm) được hoàn thiện sau đó trên nhánh \texttt{Huy-frontend} (commit \texttt{3532da4}, 20/12/2026) và được minh họa theo từng ca sử dụng ở Mục~\ref{subsec:giao-dien-thuc-te}.
 
 \subsubsection{Đối chiếu yêu cầu với chức năng đã có}\label{subsec:pham-vi-thuc-te}
 Bảng~\ref{tab:doi-chieu-hien-thuc} đối chiếu các yêu cầu ở Chương 2 với dữ liệu máy chủ thực sự xử lý và trả về. Các tiêu chí còn mở được giữ lại để đánh giá ở giai đoạn tiếp theo \cite{pt,api,src}.
@@ -136,3 +136,5 @@ Nhóm cũng ghi nhận TypeScript, Nest build và Prisma validate không phát s
 \minhhoa{kiem-thu-v4}{Chụp tổng kết các bộ kiểm thử backend, PGlite, E2E và RFID tại e67701f. Ghi rõ số ca mỗi bộ, che đường dẫn cá nhân và biến môi trường.}{Minh chứng kiểm thử tự động tại e67701f}
 \minhhoa{dong-thoi-v4}{Chụp kết quả kiểm tra đa kết nối PostgreSQL 17.12 và mốc UTC ở hai múi giờ. Che chuỗi kết nối.}{Đối chiếu giao dịch đồng thời và múi giờ}
 \input{Contents/giao_dien}
+\clearpage
+\input{Contents/giao_dien_thuc_te}

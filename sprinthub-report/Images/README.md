@@ -42,3 +42,11 @@ Cả 22 hình tuần tự đều được kết xuất từ mô hình draw.io. C
 Báo cáo dùng A4 dọc. Hình 22 và 27 đã chuyển về chiều đọc thẳng. Hình 39 và 43 được xoay riêng trong LaTeX. Khi thay ảnh giữ đúng tên tệp, kể cả khoảng trắng và dấu tiếng Việt.
 
 Xem [bảng đối chiếu UC](../docs/so-do-v4/DOI_CHIEU_22_UC.md) để tìm từng trang trong PDF ngày 20/12/2026.
+
+## Ảnh giao diện đã hiện thực (Mục 5, "Giao diện đã hiện thực theo ca sử dụng")
+
+Thư mục `giao-dien/` chứa 71 ảnh chụp ngày 20/12/2026 từ nhánh `Huy-frontend` chạy cục bộ. Tên tệp bắt đầu bằng mã ca sử dụng: `UC06-2-gan-chip.png` thuộc UC06.2 (dấu chấm trong mã UC đổi thành gạch ngang để LaTeX không nhầm phần mở rộng). Mỗi ca sử dụng có ít nhất một ảnh thao tác và một ảnh kết quả. Dữ liệu là hai giải mẫu "Giải chạy phong trào SprintHub 2026" và "Giải chạy SprintHub mùa 2 - 2027" với tài khoản thử `demo-bc-*@example.com`.
+
+## Ảnh khảo sát thị trường (Mục 2.1)
+
+Thư mục `khao-sat/` chứa 7 ảnh chọn từ bộ ảnh khảo sát ngày 09/11/2026 (Specialized-Project/research_notes). Đã loại các ảnh có họ tên VĐV thật hoặc thông tin liên hệ cá nhân.

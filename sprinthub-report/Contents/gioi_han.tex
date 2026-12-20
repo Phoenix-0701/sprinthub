@@ -1,0 +1,48 @@
+% ============================================================
+% MỤC 6.x: GIỚI HẠN CỦA ĐỀ TÀI
+% ============================================================
+\subsection{Giới hạn của đề tài}
+\label{subsec:gioi-han}
+
+Phần này nêu những gì nhóm \emph{chưa thể} kiểm chứng trong điều kiện thực tế, lý do và ảnh hưởng của từng giới hạn đến các kết luận ở Chương~5. Mục đích là để người đọc phân biệt kết quả đã đo được với kết quả chỉ mới đúng trên môi trường mô phỏng.
+
+\subsubsection{Không tiếp cận được chip và đầu đọc RFID tính giờ thật}
+\label{subsec:gioi-han-rfid}
+
+Đây là giới hạn lớn nhất của đề tài. Nhóm đã tìm mua hoặc mượn chip RFID dùng cho giải chạy cùng đầu đọc và thảm ăng-ten để nối với RFID Bridge, nhưng không thực hiện được vì các lý do sau.
+
+\begin{itemize}
+  \item \textbf{Chip tính giờ được bán theo lô và qua kênh dành cho đơn vị tính giờ.} Các hãng lớn không bán lẻ cho cá nhân. RACE RESULT sản xuất sẵn chip dán dùng một lần theo khối 100 chiếc và bán qua cửa hàng trực tuyến cho khách có tài khoản đơn vị tính giờ \cite{ref20}. MYLAPS niêm yết chip BibTag khoảng 0,85 USD/chiếc nhưng việc đặt hàng đi qua cổng MYLAPS Portal, quyền truy cập do nhân viên kinh doanh của hãng cấp; người cần dịch vụ được chuyển tới mạng lưới đối tác tính giờ \cite{ref21}. ChronoTrack bán chip và thiết bị thông qua mạng lưới đối tác tính giờ \cite{ref22}.
+  \item \textbf{Đầu đọc và thảm ăng-ten có giá vượt khả năng của một nhóm sinh viên.} Bộ đầu đọc RACE RESULT 5000 kèm thảm 4,8\,m được niêm yết khoảng 4.290 EUR chưa thuế, giá thuê khoảng 320 EUR mỗi lần \cite{ref23}. Một đầu đọc UHF đa dụng như Impinj R700 có giá bán lẻ khoảng 1.400--2.100 USD, và một số nhà phân phối yêu cầu xác nhận là đối tác trước khi bán \cite{ref24}.
+  \item \textbf{Tại Việt Nam, tính giờ được cung cấp dưới dạng dịch vụ trọn gói.} Các đơn vị như 5Solution hay RaceTime cung cấp chip, thảm, nhân sự và phần mềm cho từng giải theo báo giá, không bán rời thiết bị \cite{ref18,ref12}. Nhóm không tìm thấy nơi bán lẻ chip tính giờ cho cá nhân.
+  \item \textbf{Ràng buộc tần số.} Thiết bị RFID UHF dùng tại Việt Nam phải hoạt động trong băng tần được phép (918--923\,MHz theo Thông tư 46/2016/TT-BTTTT, sửa đổi bởi Thông tư 18/2018/TT-BTTTT) \cite{ref25}. Thiết bị mua từ thị trường khác có thể dùng băng tần không phù hợp, nên không thể mua tạm một đầu đọc giá rẻ trên sàn thương mại điện tử để thử.
+\end{itemize}
+
+\textbf{Cách nhóm xử lý.} Nhóm xây dựng trình mô phỏng ba thảm (START, CP1, FINISH) phát lượt đọc theo cùng định dạng TCP của decoder, cùng RFID Bridge có kho đệm tại trạm, chống gửi trùng và đồng bộ lại khi mất mạng. 71 phép thử tự động của mô-đun RFID đều đạt \cite{test}. Phần giao thức, hàng chờ, xác nhận (ACK), đối soát và xử lý lượt trùng vì vậy đã được kiểm tra trên phần mềm.
+
+\textbf{Những gì chưa kiểm chứng được.}
+\begin{itemize}[noitemsep]
+  \item Tỷ lệ đọc sót khi nhiều vận động viên qua thảm cùng lúc, khi chip gắn trên BIB bị cơ thể hoặc nước che chắn.
+  \item Ảnh hưởng của vị trí và góc đặt ăng-ten, chiều rộng thảm, tốc độ chạy qua thảm.
+  \item Độ lệch đồng hồ thật của đầu đọc theo thời gian và khi mất nguồn; các con số ở Chương~5 dùng đồng hồ máy tính mô phỏng.
+  \item Khả năng tương thích với định dạng dữ liệu riêng của từng hãng (RACE RESULT, MYLAPS, ChronoTrack); Bridge hiện đọc định dạng do nhóm định nghĩa theo mô tả công khai.
+  \item Thời gian thực tế từ lúc chip qua thảm đến lúc trang theo dõi công khai cập nhật.
+\end{itemize}
+Vì vậy các kịch bản KT-10, KT-11 và KT-19 đến KT-22 trong Bảng truy vết ở Mục~\ref{subsec:danh-gia} mới được kiểm tra ở mức phần mềm.
+
+\subsubsection{Thanh toán chưa dùng tiền thật}
+Giao diện hiện chỉ cho vận động viên chuyển khoản qua mã QR ngân hàng do chính ban tổ chức tải lên, rồi nộp ảnh biên lai để BTC đối soát. Cách này phù hợp định hướng phi lợi nhuận nhưng việc đối soát vẫn làm tay, chưa nối với API ngân hàng để tự xác nhận giao dịch. Luồng VNPay chỉ được thử trên môi trường Sandbox ở phía máy chủ và không được dùng trên giao diện. Nhóm chưa thực hiện giao dịch bằng tiền thật, chưa thử hoàn tiền thật.
+
+\subsubsection{Chưa thử nghiệm với giải chạy và người dùng thật}
+\begin{itemize}[noitemsep]
+  \item Toàn bộ ảnh chụp và số liệu dùng dữ liệu thử do nhóm tạo. Hệ thống chưa được dùng cho một giải có vận động viên thật.
+  \item Nhóm chưa khảo sát mức độ dễ dùng với ban tổ chức, nhân viên quầy hay vận động viên ngoài nhóm phát triển.
+  \item Chưa chạy kiểm thử tải với 50--100 vận động viên đồng thời trên môi trường triển khai thật (Vercel, Supabase); quy mô này mới là quy mô mô phỏng.
+  \item Chưa kiểm chứng việc gửi thư số lượng lớn qua Brevo; phần lớn kiểm thử dùng chế độ ghi thư ra tệp cục bộ.
+\end{itemize}
+
+\subsubsection{Giới hạn của khảo sát thị trường}
+Khảo sát ở Mục~\ref{subsec:khao-sat} chỉ quan sát các trang công khai tại một thời điểm, không đăng nhập và không thanh toán, nên không đánh giá được giao diện dành cho ban tổ chức của các đối thủ. Số liệu quy mô do nền tảng tự công bố. Nhận định ``SprintHub khác biệt'' là đối chiếu của nhóm, chưa phải đánh giá độc lập.
+
+\subsubsection{Ngoài phạm vi}
+Theo dõi GPS trực tiếp, ứng dụng di động cài riêng, tìm ảnh theo khuôn mặt, chuyển nhượng BIB tự động và cấp phép tổ chức giải với cơ quan nhà nước nằm ngoài phạm vi. Hồ sơ đề nghị cấp phép chỉ được xuất ra tệp Word để ban tổ chức tự nộp.

@@ -91,6 +91,32 @@
   \begin{figure}[H]\centering
   \includegraphics[angle=#1,width=\linewidth,totalheight=#2\textheight,keepaspectratio]{Images/#3}%
   \caption{#4}\label{fig:#5}\end{figure}}
+% Ảnh khảo sát thị trường: \hinhkhaosat{tệp}{chiều cao tối đa (phần trang)}{chú thích}
+\newcommand{\hinhkhaosat}[3]{%
+  \begin{figure}[H]\centering
+  \fbox{\includegraphics[width=.9\linewidth,height=#2\textheight,keepaspectratio]{Images/khao-sat/#1.png}}%
+  \caption{#3}\label{fig:#1}\end{figure}}
+% Ảnh giao diện SprintHub: \hinhui{tệp trong Images/giao-dien}{chiều cao tối đa}{chú thích}
+\newcommand{\hinhui}[3]{%
+  \begin{figure}[H]\centering
+  \fbox{\includegraphics[width=.92\linewidth,height=#2\textheight,keepaspectratio]{Images/giao-dien/#1.png}}%
+  \caption{#3}\label{fig:#1}\end{figure}}
+% Hai ảnh giao diện cạnh nhau: \haihinhui{tệp1}{chú thích 1}{tệp2}{chú thích 2}{chú thích chung}
+\newcommand{\haihinhui}[5]{%
+  \begin{figure}[H]\centering
+  \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.42\textheight,keepaspectratio]{Images/giao-dien/#1.png}}\caption{#2}\label{fig:#1}\end{subfigure}\hfill
+  \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.42\textheight,keepaspectratio]{Images/giao-dien/#3.png}}\caption{#4}\label{fig:#3}\end{subfigure}
+  \caption{#5}\end{figure}}
+% Ảnh prototype Figma: \hinhfg[phone]{tệp trong Images/figma}{chiều cao tối đa}{chú thích}
+\newcommand{\hinhfg}[4][]{%
+  \begin{figure}[H]\centering
+  \fbox{\includegraphics[width=.92\linewidth,height=#3\textheight,keepaspectratio]{Images/figma/#2.png}}%
+  \caption{#4}\label{fig:fg-#2}\end{figure}}
+\newcommand{\haihinhfg}[5]{%
+  \begin{figure}[H]\centering
+  \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.4\textheight,keepaspectratio]{Images/figma/#1.png}}\caption{#2}\end{subfigure}\hfill
+  \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.4\textheight,keepaspectratio]{Images/figma/#3.png}}\caption{#4}\end{subfigure}
+  \caption{#5}\end{figure}}
 \newcommand{\mucdau}[1]{\clearpage\phantomsection\section*{#1}\addcontentsline{toc}{section}{#1}}
 \newcommand{\sodo}[2]{\begin{figure}[H]\centering\begin{tikzpicture}[>=stealth,font=\small,
  box/.style={draw=navy,rounded corners=2pt,fill=blue!4,align=center,minimum height=9mm,text width=3.1cm},

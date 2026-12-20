@@ -91,6 +91,12 @@
   \begin{figure}[H]\centering
   \includegraphics[angle=#1,width=\linewidth,totalheight=#2\textheight,keepaspectratio]{Images/#3}%
   \caption{#4}\label{fig:#5}\end{figure}}
+% Sơ đồ lớn chiếm trọn một trang, được phép tràn ra lề: \hinhtrang[góc xoay]{tệp trong Images}{chú thích}{nhãn}
+\newcommand{\hinhtrang}[4][0]{%
+  \begin{figure}[p]\centering
+  \makebox[\linewidth][c]{\includegraphics[angle=#1,width=\dimexpr\paperwidth-2.4cm\relax,height=.9\textheight,keepaspectratio]{Images/#2}}%
+  \caption{#3}\label{fig:#4}\end{figure}}
+\hyphenation{Supabase Vercel Brevo}
 % Ảnh khảo sát thị trường: \hinhkhaosat{tệp}{chiều cao tối đa (phần trang)}{chú thích}
 \newcommand{\hinhkhaosat}[3]{%
   \begin{figure}[H]\centering
@@ -104,8 +110,8 @@
 % Hai ảnh giao diện cạnh nhau: \haihinhui{tệp1}{chú thích 1}{tệp2}{chú thích 2}{chú thích chung}
 \newcommand{\haihinhui}[5]{%
   \begin{figure}[H]\centering
-  \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.42\textheight,keepaspectratio]{Images/giao-dien/#1.jpg}}\caption{#2}\label{fig:#1}\end{subfigure}\hfill
-  \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.42\textheight,keepaspectratio]{Images/giao-dien/#3.jpg}}\caption{#4}\label{fig:#3}\end{subfigure}
+  \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.3\textheight,keepaspectratio]{Images/giao-dien/#1.jpg}}\caption{#2}\label{fig:#1}\end{subfigure}\hfill
+  \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.3\textheight,keepaspectratio]{Images/giao-dien/#3.jpg}}\caption{#4}\label{fig:#3}\end{subfigure}
   \caption{#5}\end{figure}}
 % Ảnh prototype Figma: \hinhfg[phone]{tệp trong Images/figma}{chiều cao tối đa}{chú thích}
 \newcommand{\hinhfg}[4][]{%
@@ -118,7 +124,7 @@
   \begin{subfigure}[t]{.48\linewidth}\centering\fbox{\includegraphics[width=.95\linewidth,height=.4\textheight,keepaspectratio]{Images/figma/#3.png}}\caption{#4}\end{subfigure}
   \caption{#5}\end{figure}}
 \newcommand{\mucdau}[1]{\clearpage\phantomsection\section*{#1}\addcontentsline{toc}{section}{#1}}
-\newcommand{\sodo}[2]{\begin{figure}[H]\centering\begin{tikzpicture}[>=stealth,font=\small,
+\newcommand{\sodo}[2]{\begin{figure}[htbp]\centering\begin{tikzpicture}[>=stealth,font=\small,
  box/.style={draw=navy,rounded corners=2pt,fill=blue!4,align=center,minimum height=9mm,text width=3.1cm},
  link/.style={->,thick,teal},tag/.style={font=\footnotesize,fill=white,inner sep=2pt}]
  #2\end{tikzpicture}\caption{#1}\end{figure}}
@@ -128,8 +134,8 @@
 \fancyhead{}
 \fancyhead[L]{
  \begin{tabular}{rl}
-    \begin{picture}(25,15)(0,0)
-    \put(0,-8){\includegraphics[width=8mm, height=8mm]{hcmut.png}}
+    \begin{picture}(36,15)(0,0)
+    \put(0,-8){\includegraphics[height=8mm,keepaspectratio]{hcmut.png}}
    \end{picture}&
 	\begin{tabular}{l}
 		\textbf{\ttfamily Trường Đại học Bách khoa}\\
@@ -213,18 +219,17 @@
 \end{center}
 
 \vspace{0.45cm}
-\begin{center}
-\small Chuyên ngành: Công nghệ phần mềm\quad Hội đồng: \thieu{Mã hội đồng}
-\end{center}
 \begin{table}[H]\centering\renewcommand{\arraystretch}{1.02}
 \begin{tabular}{rll}
-\hspace{0cm} 
+\hspace{0cm}
+& \Large{Chuyên ngành:} & \Large{Công nghệ phần mềm}\\
+& \Large{Hội đồng:} & \Large{Hội đồng 1A Đồ án chuyên ngành}\\
 & \Large{GVHD:} & \Large{ThS. Mai Đức Trung} \\
 & \Large{Lớp:}  & \Large{L25}\\
 & \Large{Nhóm:} & \Large{15}\\
-& \Large{Thành viên:} & \Large{2310143 - Phạm Nguyễn Thế Anh}\\
-&                       & \Large{2310197 - Mai Xuân Bách}\\
-&                       & \Large{2252265 - Trần Ngọc Khánh Huy}
+& \Large{Thành viên:} & \Large{Phạm Nguyễn Thế Anh - 2310143}\\
+&                   & \Large{Mai Xuân Bách - 2310197}\\
+&                   & \Large{Trần Ngọc Khánh Huy - 2252265}
 \end{tabular}
 \end{table}
 
@@ -247,14 +252,15 @@
 % ====== MAIN CONTENT ======
 \clearpage\input{Contents/chuong1_gioi_thieu}
 \clearpage\input{Contents/chuong2_phan_tich_yeu_cau}
-\clearpage\input{Contents/chuong3_thiet_ke_he_thong}
 \clearpage\input{Contents/chuong4_nghien_cuu_cong_nghe}
+\clearpage\input{Contents/chuong3_thiet_ke_he_thong}
 \clearpage\input{Contents/chuong5_hien_thuc_he_thong}
 \clearpage\input{Contents/chuong6_tong_ket}
 
 \clearpage\input{Contents/tai_lieu}
 \appendix
 \clearpage\input{Contents/member_list}
+\clearpage\input{Contents/tien_do}
 \clearpage\input{Contents/api}
 \clearpage\input{Contents/luoc_do}
 \end{document}

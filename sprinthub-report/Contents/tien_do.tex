@@ -1,0 +1,42 @@
+% Phụ lục: Tiến độ thực hiện đồ án (hệ thống hóa từ sheet G15 và lịch sử Git)
+% Chèn vào main.tex sau \input{Contents/member_list}:  \clearpage\input{Contents/tien_do}
+\section{Tiến độ thực hiện đồ án}\label{sec:tien-do}
+Quá trình thực hiện đề tài kéo dài 15 tuần (tuần 1 bắt đầu ngày 07/09/2026, tuần 15 kết thúc ngày 20/12/2026) và được chia thành sáu giai đoạn như tóm tắt tại Bảng~\ref{tab:tien-do}. Bảng được tổng hợp từ các buổi báo cáo tiến độ với giảng viên hướng dẫn và lịch sử Git của dự án.
+
+{\small
+\begin{longtable}{@{}>{\centering\arraybackslash}p{1.9cm}p{3.3cm}p{\dimexpr\linewidth-5.2cm-6\tabcolsep\relax}@{}}
+\caption{Tiến độ thực hiện đồ án chuyên ngành}\label{tab:tien-do}\\
+\toprule
+\textbf{Thời gian} & \textbf{Giai đoạn} & \textbf{Nội dung công việc chính}\\\midrule
+\endfirsthead
+\toprule
+\textbf{Thời gian} & \textbf{Giai đoạn} & \textbf{Nội dung công việc chính}\\\midrule
+\endhead
+\bottomrule
+\endfoot
+Tuần 1--4\newline{\footnotesize 07/09--04/10} & Khảo sát và phân tích yêu cầu &
+-- Khảo sát các hệ thống tương tự (RunSignup, RACE RESULT) và quy trình tổ chức giải chạy offline trước, trong và sau giải.\newline
+-- Xác định bốn nhóm tác nhân (Admin, Ban tổ chức, Nhân viên/TNV, Vận động viên) và giới hạn quyền.\newline
+-- Soạn yêu cầu chức năng, phi chức năng, quy tắc nghiệp vụ; phác thảo đặc tả UC01--UC12 và hoàn thành báo cáo phân tích yêu cầu.\\\midrule
+Tuần 5--7\newline{\footnotesize 05/10--25/10} & Đặc tả Use Case và sơ đồ tuần tự &
+-- Đối chiếu báo cáo phân tích với đặc tả, hoàn thiện đặc tả UC01--UC13.\newline
+-- Thống nhất quy tắc nghiệp vụ: ghi nhận thời gian bằng chip RFID, tính thành tích và xếp hạng, chốt kết quả, khiếu nại, chứng nhận, phân quyền.\newline
+-- Vẽ sơ đồ Use Case và sơ đồ tuần tự; đề xuất công nghệ cho web app hỗ trợ điện thoại.\\\midrule
+Tuần 8--10\newline{\footnotesize 26/10--15/11} & Thiết kế hệ thống, cơ sở dữ liệu và giao diện &
+-- Bổ sung sơ đồ Use Case tổng thể, sơ đồ lớp và sơ đồ hoạt động.\newline
+-- Thiết kế lược đồ cơ sở dữ liệu và phác thảo giao diện.\newline
+-- Lựa chọn công nghệ (Next.js, NestJS, Prisma, PostgreSQL) và khởi tạo kho mã nguồn chung (monorepo) trên GitHub với các phân hệ xác thực, người dùng và gửi thư.\\\midrule
+Tuần 11--12\newline{\footnotesize 16/11--29/11} & Hoàn thiện thiết kế và bắt đầu hiện thực máy chủ &
+-- Hoàn thiện lược đồ cơ sở dữ liệu.\newline
+-- Xây dựng dần các API đầu tiên của máy chủ (khoảng 70 API) theo lược đồ dữ liệu đã thiết kế.\newline
+-- Hoàn thành thiết kế giao diện và prototype trên Figma.\\\midrule
+Tuần 13--14\newline{\footnotesize 30/11--13/12} & Hiện thực máy chủ và mô phỏng RFID &
+-- Hoàn thiện máy chủ với 90 API nghiệp vụ: vận hành (cấp BIB, gán chip, phát race kit), ghi nhận thời gian, tính kết quả và xếp hạng, khiếu nại, thống kê và chứng nhận điện tử.\newline
+-- Viết kiểm thử tự động (unit, e2e, cơ sở dữ liệu) cho các luồng nghiệp vụ chính.\newline
+-- Xây dựng trình mô phỏng đầu đọc RFID, Bridge chuyển dữ liệu về máy chủ và màn hình điều khiển do chưa có thiết bị thật.\newline
+-- Viết các chương phân tích yêu cầu và thiết kế hệ thống của báo cáo.\\\midrule
+Tuần 15\newline{\footnotesize 14/12--20/12} & Hiện thực giao diện, tích hợp, triển khai và hoàn thiện báo cáo &
+-- Lập trình giao diện cho các nhóm người dùng và kết nối API; bổ sung API-91 đến API-101 và dữ liệu mẫu.\newline
+-- Điều chỉnh nghiệp vụ: chọn vai trò khi đăng ký, Ban tổ chức nhận chuyển khoản qua mã QR; hỗ trợ song ngữ Việt--Anh.\newline
+-- Kiểm thử và triển khai bản POC lên các nền tảng hosting (Vercel, Render, Supabase) để dùng thử và demo; hoàn thiện báo cáo.\\
+\end{longtable}}

@@ -8,7 +8,7 @@
 \subsection{Lý do chọn đề tài}
 \label{subsec:ly-do}
 
-Việc tổ chức một giải chạy phong trào bao gồm nhiều công việc có quan hệ chặt chẽ với nhau: xây dựng điều lệ, thiết lập cự ly, tiếp nhận đăng ký, kiểm tra điều kiện tham gia, chuẩn bị số báo danh (BIB), phân công nhân sự, thực hiện thủ tục trước thi đấu, ghi nhận quá trình chạy và công bố kết quả. Các hoạt động này tạo ra dữ liệu ở nhiều thời điểm và do nhiều người phụ trách.
+Việc tổ chức một giải chạy phong trào bao gồm nhiều công việc có quan hệ chặt chẽ với nhau: xây dựng điều lệ, thiết lập cự ly, tiếp nhận đăng ký, kiểm tra điều kiện tham gia, chuẩn bị số báo danh (BIB), phân công nhân sự, thực hiện thủ tục trước thi đấu, ghi nhận quá trình chạy và công bố kết quả. Các hoạt động này tạo ra dữ liệu ở nhiều thời điểm và do nhiều người phụ trách \cite{ref4,ref5,ref9}.
 
 Một hồ sơ đăng ký cần được liên kết với đúng vận động viên, giải chạy, cự ly và số báo danh. Dữ liệu ghi nhận tại các checkpoint phải tiếp tục gắn với hồ sơ đó để xác định tiến trình, kiểm tra điều kiện hoàn thành và tính thứ hạng. Khi có thay đổi hoặc sai sót, các bộ phận liên quan cần dùng thông tin thống nhất. Nếu dữ liệu được quản lý rời rạc, việc đối chiếu dễ phát sinh sai lệch, đặc biệt ở các khâu sau:
 
@@ -23,16 +23,16 @@ Một hồ sơ đăng ký cần được liên kết với đúng vận động 
 
 Qua khảo sát tài liệu công khai của các website đăng ký giải chạy trong nước (xem Mục~\ref{subsec:khao-sat-trong-nuoc}), nhóm nhận thấy các nền tảng hiện có mạnh ở khâu bán vé và hiển thị kết quả, nhưng phần \emph{nối} giữa các khâu (đổi cự ly, chuyển nhượng, hoàn phí, đồng bộ trạng thái đăng ký, thống nhất quy tắc Gun Time/Chip Time giữa điều lệ và bảng kết quả) vẫn được xử lý thủ công hoặc bị hạn chế. Đây là cơ sở để nhóm đề xuất xây dựng một hệ thống nhất quán, dùng một nguồn dữ liệu duy nhất xuyên suốt vòng đời giải chạy.
 
-Khảo sát ngày 09/11/2026 của nhóm trên 13 website với hai kích thước màn hình cho thấy người dùng có thể phải chuyển giữa trang thông tin giải, nơi mua vé và nơi xem kết quả \cite{pt}. Vì vậy, SprintHub dùng BIB trong phạm vi giải làm điểm tra cứu và giữ liên kết đến đơn đăng ký ngay cả khi chip được thay.
+Khi khảo sát 13 website ngày 09/11/2026 (Mục~\ref{subsec:khao-sat-trong-nuoc}), nhóm thấy người dùng thường phải chuyển qua lại giữa trang thông tin giải, trang mua vé và trang kết quả. Vì vậy, SprintHub dùng BIB trong phạm vi giải làm điểm tra cứu và giữ liên kết đến đơn đăng ký ngay cả khi chip được thay.
 
-Cần nhấn mạnh rằng phần mềm chỉ \emph{hỗ trợ} quản lý thông tin và thực thi các quy tắc đã xác định; các quyết định chuyên môn tại hiện trường, an toàn, y tế và tổ chức đường chạy vẫn thuộc trách nhiệm thực tế của ban tổ chức.
+Phần mềm chỉ hỗ trợ quản lý thông tin và áp dụng các quy tắc đã định. Các quyết định chuyên môn tại hiện trường, an toàn, y tế và tổ chức đường chạy vẫn thuộc trách nhiệm thực tế của ban tổ chức.
 
 \subsection{Phạm vi và mục tiêu dự án}
 \label{subsec:pham-vi-muc-tieu}
 
 \subsubsection{Phát biểu bài toán}
 
-Xây dựng một ứng dụng web hỗ trợ một ban tổ chức quản lý nhiều giải chạy phong trào qua các đợt, với quy mô mô phỏng 50--100 vận động viên (VĐV) mỗi giải. Hệ thống liên kết dữ liệu từ cấu hình và hồ sơ tổ chức giải, đăng ký/thanh toán, xét duyệt, cấp BIB và bàn giao vật phẩm, đến wave, checkpoint, kết quả, khiếu nại, công bố và báo cáo.
+Xây dựng một ứng dụng web hỗ trợ các ban tổ chức quản lý giải chạy phong trào của mình qua các đợt, với quy mô mô phỏng 50--100 vận động viên (VĐV) mỗi giải \cite{ref1,ref2}. Hệ thống liên kết dữ liệu từ cấu hình và hồ sơ tổ chức giải, đăng ký/thanh toán, xét duyệt, cấp BIB và bàn giao vật phẩm, đến wave, checkpoint, kết quả, khiếu nại, công bố và báo cáo.
 
 Các thao tác được thực hiện theo quyền hạn và phân công của từng nhân sự. Vận động viên có thể quản lý thông tin tham gia; người xem có thể tra cứu tiến trình và kết quả công khai. Những dữ liệu bất thường hoặc quyết định cần đánh giá chuyên môn được chuyển đến người có thẩm quyền xử lý.
 
@@ -41,7 +41,7 @@ Các thao tác được thực hiện theo quyền hạn và phân công của t
 Trong phạm vi đồ án, nhóm chọn tình huống mô phỏng với các đặc điểm sau:
 
 \begin{itemize}[noitemsep]
-  \item Một ban tổ chức quản lý nhiều giải chạy qua các đợt; mỗi giải có thông tin, cấu hình, danh sách đăng ký và kết quả riêng.
+  \item Nhiều ban tổ chức cùng dùng hệ thống; mỗi ban tổ chức quản lý các giải của mình qua các đợt, mỗi giải có thông tin, cấu hình, danh sách đăng ký và kết quả riêng.
   \item Quy mô mục tiêu 50--100 VĐV mỗi giải; hoạt động thi đấu diễn ra trực tiếp tại địa điểm tổ chức.
   \item Người tham gia đăng ký qua web; Organizer xét duyệt và cấp BIB.
   \item Mỗi giải có ít nhất một cự ly; có thể cấu hình nhiều Start Wave trong một cự ly.
@@ -52,18 +52,18 @@ Trong phạm vi đồ án, nhóm chọn tình huống mô phỏng với các đ�
 
 Hệ thống được thiết kế dưới dạng ứng dụng web có giao diện thích ứng: giao diện máy tính phục vụ công tác quản lý của ban tổ chức; giao diện điện thoại phục vụ đăng ký, tra cứu và thao tác của nhân viên tại hiện trường.
 
-Phạm vi chức năng của giai đoạn 1 được xác định theo 22 ca sử dụng thuộc 13 nhóm UC01--UC13:
+Phạm vi chức năng gồm 22 ca sử dụng thuộc 13 nhóm UC01--UC13:
 
 \begin{itemize}[noitemsep]
   \item \textbf{UC01--UC04:} tài khoản và hồ sơ; quản lý giải; hồ sơ phê duyệt giải; cấu hình cự ly, nhóm tuổi, tuyến, checkpoint, wave.
   \item \textbf{UC05--UC06:} đăng ký, lệ phí, thanh toán và đối soát; xét duyệt, cấp/đổi BIB, phát race kit.
   \item \textbf{UC07--UC08:} kích hoạt Start Wave; ghi nhận lượt đọc RFID tại Start, checkpoint, đích.
   \item \textbf{UC09--UC10:} tính thời gian, xếp hạng; xác minh, chốt, công bố; khiếu nại; hiệu chỉnh sau khi chốt.
-  \item \textbf{UC11--UC12.} Gửi thông báo, xem thống kê, xuất báo cáo tổng hợp dạng Excel hoặc PDF và cấp chứng nhận điện tử.
-  \item \textbf{UC13:} tra cứu công khai thông tin giải, tiến trình trên bản đồ và kết quả.
+  \item \textbf{UC11--UC12:} gửi thông báo, xem thống kê, xuất báo cáo tổng hợp dạng Excel hoặc PDF và cấp chứng nhận điện tử.
+  \item \textbf{UC13:} tra cứu công khai thông tin giải, tiến trình thi đấu và kết quả.
 \end{itemize}
 
-Mỗi cự ly có một tuyến và có thể đi qua cùng thảm nhiều lần theo lộ trình. Mỗi lần qua dự kiến ứng với một checkpoint riêng. Nếu bỏ sót lượt, việc xác định vòng cần bằng chứng bổ sung. Giai đoạn 1 dùng trình mô phỏng và Bridge, cần kiểm tra tương thích với đầu đọc thật. Máy chủ có luồng VNPay Sandbox và đối soát biên lai.
+Mỗi cự ly có một tuyến và có thể đi qua cùng thảm nhiều lần theo lộ trình. Mỗi lần qua được khai báo thành một checkpoint riêng. Do chưa có đầu đọc thật, nhóm dùng trình mô phỏng decoder và RFID Bridge để thử phần ghi nhận. Thanh toán trên giao diện là chuyển khoản qua mã QR ngân hàng do ban tổ chức tải lên, VĐV nộp biên lai để ban tổ chức đối soát. 
 
 \textbf{Ngoài phạm vi:} theo dõi GPS trực tiếp, xe chổi, ứng dụng di động cài riêng, cấp phép và đóng dấu ngoài thực tế, chuyển tiền hoàn qua ngân hàng.
 
@@ -73,11 +73,10 @@ Hệ thống phục vụ các nhóm người dùng chính sau; chi tiết trình
 
 \begin{itemize}[noitemsep]
   \item \textbf{Ban tổ chức (Organizer):} cấu hình giải, duyệt đăng ký, điều hành, chốt và công bố kết quả.
-  \item \textbf{Phụ trách chuyên môn.} Theo quyền được cấp, xem bảng điều hành, xác minh bất thường, xác nhận trạng thái thi đấu, xử lý khiếu nại hoặc xem thống kê.
+  \item \textbf{Phụ trách chuyên môn:} theo quyền được cấp, xem bảng điều hành, xác minh bất thường, xác nhận trạng thái thi đấu, xử lý khiếu nại hoặc xem thống kê.
   \item \textbf{Nhân viên phát kit/check-in} và \textbf{nhân viên checkpoint/đích}: tác nghiệp tại hiện trường.
   \item \textbf{Vận động viên (Runner):} đăng ký, thanh toán, theo dõi hồ sơ, khiếu nại, tải chứng nhận.
   \item \textbf{Người xem:} tra cứu công khai, không cần đăng nhập.
-  \item \textbf{Quản trị hệ thống (Admin):} vai trò nêu trong đặc tả đăng nhập, chưa có nhóm API quản trị độc lập trong hợp đồng v4.
 \end{itemize}
 
 Quyền được xét theo hành động, giải và checkpoint, không chỉ theo tên vai trò: nhân viên giải A không được thao tác trên giải B nếu chưa được giao.
@@ -107,11 +106,6 @@ Quyền được xét theo hành động, giải và checkpoint, không chỉ th
   \item Xác định giới hạn của phương án ghi nhận bằng RFID (tỷ lệ sót lượt đọc, sai lệch thời gian) thông qua thử nghiệm có dữ liệu đối chiếu.
 \end{itemize}
 
-Các chỉ tiêu định lượng sẽ được xác lập cùng điều kiện thử nghiệm, thay vì đưa ra các cam kết hiệu năng hoặc độ chính xác chưa có căn cứ.
-
-\subsubsection{Phạm vi bằng chứng}
-
-Báo cáo sử dụng đặc tả hệ thống v4 \cite{pt}, đặc tả ca sử dụng \cite{ref10}, hợp đồng API v4 ngày 18/12/2026 \cite{api} và mã nguồn \cite{src}. Khi tài liệu khác nhau, chương 2 phân biệt mục tiêu ban đầu với quy tắc cụ thể của API. Chương 5 phân biệt số liệu kiểm thử do nhóm tổng hợp ở mục 9.4 của đặc tả với nhật ký RFID đính kèm báo cáo. Mức 50--100 VĐV là quy mô mô phỏng. Nhóm chưa có phép đo độc lập tại giải thực.
 
 \subsection{Cấu trúc báo cáo}
 \label{subsec:cau-truc-bao-cao}
@@ -121,8 +115,8 @@ Báo cáo gồm sáu chương:
 \begin{itemize}[noitemsep]
   \item \textbf{Chương~1 -- Giới thiệu:} lý do chọn đề tài, phạm vi, mục tiêu và cấu trúc báo cáo.
   \item \textbf{Chương~2 -- Thu thập và phân tích yêu cầu:} khảo sát hệ thống liên quan, các bên liên quan, yêu cầu chức năng và phi chức năng.
-  \item \textbf{Chương~3 -- Thiết kế hệ thống:} biểu đồ use case, hoạt động, tuần tự; thiết kế cơ sở dữ liệu, kiến trúc, thành phần và lớp.
-  \item \textbf{Chương~4 -- Nghiên cứu công nghệ:} so sánh và lựa chọn công nghệ front-end, back-end, hệ quản trị CSDL và công cụ kiểm thử.
-  \item \textbf{Chương~5 -- Hiện thực hệ thống:} phạm vi đã hiện thực, luồng chuyển trang, prototype Figma và giao diện đã hiện thực theo từng ca sử dụng.
+  \item \textbf{Chương~3 -- Cơ sở lý thuyết và công nghệ sử dụng:} nguyên lý tính giờ bằng RFID và lý do chọn công nghệ giao diện, máy chủ, lưu trữ và kiểm thử.
+  \item \textbf{Chương~4 -- Thiết kế hệ thống:} ca sử dụng, biểu đồ hoạt động, tuần tự và trạng thái; cơ sở dữ liệu, kiến trúc, triển khai và prototype giao diện.
+  \item \textbf{Chương~5 -- Hiện thực và kiểm thử:} các phần đã hiện thực, giao diện theo từng ca sử dụng và kết quả kiểm thử.
   \item \textbf{Chương~6 -- Tổng kết và hướng phát triển:} đánh giá kết quả đạt được và kế hoạch giai đoạn tiếp theo.
 \end{itemize}

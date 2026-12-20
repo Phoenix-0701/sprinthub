@@ -1,59 +1,13 @@
-\subsection{Thiết kế giao diện dự kiến}\label{subsec:thiet-ke-giao-dien}
-Các hình dưới đây là ảnh chụp màn hình bản prototype của nhóm trên Figma (tệp \textit{Sprinthub - Thiết kế giao diện}, trang \textit{Prototype - Toàn bộ màn hình}, khoảng 35 màn hình chia theo vai trò Khán giả, Runner, Ban tổ chức, PTCM và Staff). Bản prototype có thể xem trực tiếp tại \href{https://www.figma.com/design/VYfOApylFrHo1oX7BwWkG1}{\textcolor{blue}{\underline{liên kết Figma của nhóm}}}\footnote{\url{https://www.figma.com/design/VYfOApylFrHo1oX7BwWkG1}}. Prototype mô tả dữ liệu cần xem và thao tác dự kiến theo vai trò; dữ liệu trong ảnh là dữ liệu giả của bản thiết kế. Khi người dùng đổi giải, giao diện chỉ hiển thị những thao tác trong phạm vi được cấp. Máy chủ kiểm tra lại quyền và trạng thái ở thời điểm xử lý.
-\subsubsection{Tài khoản và phiên}
-Người dùng xác minh email trước khi đăng ký thi đấu. Màn hình gửi lại thư hiển thị phản hồi chung và giới hạn số yêu cầu. Hồ sơ cá nhân có ngày sinh, giới tính và liên hệ khẩn cấp. Giám hộ được khai theo đơn dự thi.
-\haihinhfg{dang-nhap}{Đăng nhập}{dang-ky-tai-khoan}{Đăng ký tài khoản}{Prototype Figma: Tài khoản và phiên}
-\subsubsection{Thiết lập giải}
-Chủ giải kiểm tra nhóm tuổi, dải BIB, thứ tự trạm và wave của từng cự ly. Phân biệt cảnh báo với điều kiện chặn phê duyệt. Khi đã có dấu và các cự ly đã sẵn sàng, cho phép nộp thẳng từ bản nháp.
-\haihinhfg{tao-giai}{Bước 1: thông tin chung}{tao-giai-tuyen-duong}{Bước 3: tuyến đường và trạm}{Prototype Figma: Thiết lập giải}
-\subsubsection{Phân công nhân sự}
-Chủ giải chọn quyền cho PTCM hoặc nhiệm vụ và trạm cho nhân viên. Hiển thị riêng lời mời đang chờ và phân công đã có hiệu lực. Người nhận chấp nhận qua API-11. Sau thu hồi, phiên đang mở cũng phải kiểm tra lại quyền.
-\hinhfg{nhan-su}{.42}{Prototype Figma: Phân công nhân sự}
-\clearpage
-\subsubsection{Đăng ký tham gia}
-VĐV chọn cự ly, xác nhận điều lệ và khai giám hộ khi cần. Đơn có phí hiển thị giá chốt và hạn giữ suất. Đơn miễn phí hiển thị đã thanh toán và đang chờ duyệt. Nếu mất phản hồi, tra lại đơn trước khi thử lại.
-\haihinhfg{dang-ky-giai}{Chọn cự ly}{dang-ky-giai-buoc-4}{Thông tin VĐV}{Prototype Figma: Đăng ký tham gia}
-\subsubsection{Thanh toán}
-Khi VĐV quay về từ cổng thanh toán, giao diện tra trạng thái của đơn trên máy chủ. Khi nộp biên lai, giao diện hiển thị chờ đối soát. Tách kết quả thanh toán khỏi quyết định duyệt thi đấu.
-\haihinhfg{dang-ky-giai-buoc-6}{Đồng ý điều lệ và giữ chỗ}{trang-cua-toi}{Trang của tôi: đơn chờ thanh toán}{Prototype Figma: Giữ chỗ và theo dõi trạng thái thanh toán}
-\subsubsection{Đối soát và duyệt}
-Chủ giải xem năm nhóm giao dịch của API-47, số dư và lý do hoàn. Khi thiếu BIB hợp lệ, giữ đơn ở trạng thái chờ và hiển thị lý do. Sau tiếng súng đầu, khóa thao tác duyệt, từ chối và đổi BIB hoặc wave, vẫn cho đối soát.
-\hinhfg{dang-ky-va-bib}{.42}{Prototype Figma: Đối soát và duyệt đăng ký}
-\clearpage
-\subsubsection{Bàn giao vật phẩm}
-Chọn giải rồi quét QR hoặc nhập BIB. Xóa giá trị cũ khi đổi cách tra cứu để tránh gửi cả hai. Quầy đối chiếu hồ sơ, xác nhận giám hộ nếu cần rồi quét chip. Khóa thao tác bàn giao sau khi nhận phản hồi và hiển thị giờ giao.
-\haihinhfg{staff-quay-race-kit}{Quầy race-kit (Staff)}{runner-bib-qr}{BIB và QR của VĐV}{Prototype Figma: Bàn giao vật phẩm trên điện thoại}
-\subsubsection{Điều hành wave}
-Hiển thị từng đầu đọc bắt buộc và lý do chưa sẵn sàng. Trước phát súng đầu tiên, cảnh báo rằng việc duyệt, từ chối và đổi BIB hoặc wave sẽ bị khóa toàn giải. Quầy kit vẫn phục vụ wave còn chờ nếu đủ điều kiện. Sau khi bấm, dùng giờ máy chủ trả về.
-\hinhfg{dieu-hanh}{.42}{Prototype Figma: Điều hành ngày chạy}
-\subsubsection{Phiếu dự phòng}
-Nhân viên ghi BIB và thời điểm quan sát tại trạm được phân công. Khi lưu, giao diện hiển thị mã biên bản. Người có quyền xác minh xem bằng chứng trước khi quyết định bổ sung mốc.
-\hinhfg[phone]{staff-giam-sat-tram}{.5}{Prototype Figma: Staff giám sát trạm và ghi dự phòng}
-\clearpage
-\subsubsection{Xác minh chuyên môn}
-Mở màn hình chỉ đọc cờ qua API-66 và lịch sử qua API-67. Người có quyền ghi lý do khi thay hoặc bổ sung mốc. Chỉ gọi API-65 khi chủ động tính lại rồi hiển thị hai bảng hạng trả về. Nếu bảng đã xác minh, thao tác này đưa bảng về trạng thái tạm. PTCM không có nút chốt.
-\hinhfg{xac-minh-chot-cong-bo}{.45}{Prototype Figma: Xác minh kết quả và xử lý bất thường}
-\subsubsection{Quản lý phiên bản}
-Chủ giải chốt sau khi đóng cự ly và xác minh bảng. Khi thiếu đồng bộ trạm, thao tác chốt ngoại lệ cần lý do. Chỉ cho phép hiệu chỉnh sau chốt qua API-77. Hiển thị phiên bản mới cùng lịch sử phiên bản cũ.
-\hinhfg{chot-bat-chap}{.48}{Prototype Figma: Chốt bảng kết quả khi còn thiếu đối soát (chốt ngoại lệ có lý do)}
-\subsubsection{Tra cứu công khai}
-Khách chọn giải và BIB để tra tiến trình, hoặc chọn cự ly và loại bảng để xem thứ hạng đã công bố. Tiến trình tạm cần giải đã bắt đầu và chủ giải bật theo dõi. Bản đồ chỉ tô đến mốc liên tục đã xác nhận.
+\subsection{Thiết kế giao diện (prototype Figma)}\label{subsec:thiet-ke-giao-dien}
+Trước khi lập trình giao diện, nhóm dựng prototype trên Figma với khoảng 35 màn hình, chia theo vai trò Khán giả, Runner, Ban tổ chức, PTCM và nhân viên (Staff). Toàn bộ prototype có thể xem tại \href{https://www.figma.com/design/VYfOApylFrHo1oX7BwWkG1}{\textcolor{blue}{\underline{liên kết Figma của nhóm}}}\footnote{\url{https://www.figma.com/design/VYfOApylFrHo1oX7BwWkG1}}; dữ liệu trong ảnh là dữ liệu giả. Mục này chỉ trích sáu màn hình tiêu biểu, giao diện thực tế của cả 22 ca sử dụng được trình bày ở Mục~\ref{subsec:giao-dien-thuc-te}.
+
+Màn hình của BTC dùng trên máy tính và đi theo từng bước: tạo giải được chia thành thông tin chung, cự ly, tuyến đường và trạm, lịch xuất phát. Ở bước đăng ký, VĐV chọn cự ly, khai thông tin và giám hộ nếu cần, đồng ý điều lệ rồi giữ chỗ.
+\haihinhfg{tao-giai}{BTC: bước 1 tạo giải}{dang-ky-giai}{VĐV: chọn cự ly}{Prototype Figma: Tạo giải và đăng ký tham gia}
+
+Màn hình của nhân viên được thiết kế cho điện thoại. Ở quầy, nhân viên quét mã QR trên trang của VĐV hoặc nhập BIB, kiểm tra điều kiện, quét chip rồi xác nhận bàn giao.
+\haihinhfg{staff-quay-race-kit}{Quầy race kit}{runner-bib-qr}{BIB và QR của VĐV}{Prototype Figma: Bàn giao vật phẩm trên điện thoại}
+
+Khách không cần đăng nhập vẫn tra được tiến trình của một BIB và xem bảng xếp hạng đã công bố.
 \haihinhfg{tra-cuu-bib}{Tra cứu BIB}{bang-xep-hang}{Bảng xếp hạng}{Prototype Figma: Tra cứu công khai}
-\clearpage
-\subsubsection{Khiếu nại}
-VĐV xem hạn khiếu nại và hạn bổ sung riêng. Nếu bảng đổi phiên bản, người xử lý đọc lại kết quả rồi gửi \texttt{phienBanDaDoiChieu}. Với bảng đã chốt, hiển thị hồ sơ chờ chủ giải hiệu chỉnh cho đến khi API-77 xử lý thành công.
-\hinhfg{xu-ly-khieu-nai}{.42}{Prototype Figma: Xử lý khiếu nại}
-\subsubsection{Thông báo}
-Chủ giải xác nhận phạm vi trước khi gửi. Màn hình phân biệt không có người nhận với đã xếp hàng. Người dùng đánh dấu từng thông báo hoặc toàn bộ hộp thư đã đọc. Trạng thái đọc được lưu độc lập với việc chuyển email.
-\hinhfg{thong-bao}{.42}{Prototype Figma: Gửi thông báo}
 
-\textbf{Tình huống đối chiếu.} Khi chủ giải chấp nhận đề xuất sửa một kết quả đã công bố, màn hình của VĐV phải cho biết hồ sơ còn chờ hiệu chỉnh. Chỉ sau khi API-77 xử lý thành công, VĐV mới thấy quyết định hoàn tất và phiên bản mới. Việc email đến chậm không làm thay đổi trạng thái hồ sơ.
-\clearpage
-\subsubsection{Thống kê và xuất tệp}
-Lọc theo cự ly, wave, nhóm tuổi và giới tính. Hiển thị thời điểm, phiên bản và mẫu số của tỷ lệ hoàn thành. PTCM đủ quyền chỉ được xem. Chủ giải đối chiếu từng chỉ tiêu tổng hợp và từng nhóm trong tệp với màn hình ở cùng bộ lọc, cùng thời điểm.
-\hinhfg{thong-ke}{.45}{Prototype Figma: Thống kê và xuất tệp}
-\subsubsection{Chứng nhận}
-Chủ giải lưu mẫu và xem trước với dữ liệu minh họa. Sau khi yêu cầu tạo lô, giao diện theo dõi tiến độ qua API-87. VĐV tải chứng nhận sau công bố. Phân biệt bản bị thu hồi, hồ sơ chưa từng được cấp và tệp đang tạo.
-\hinhfg{mau-chung-nhan}{.42}{Prototype Figma: Mẫu chứng nhận}
-
-\textbf{Tình huống đối chiếu.} Một VĐV đã có chứng nhận ở phiên bản 1 và bị loại ở phiên bản 2. Thống kê phiên bản mới phải đưa VĐV sang nhóm DSQ. Tra chứng nhận cũ đã thu hồi trả 410. Tra mã kết quả mới chưa từng được cấp trả 404. Các VĐV có nội dung chứng nhận giữ nguyên vẫn sử dụng được tệp còn hiệu lực.
+So với prototype, bản hiện thực giữ luồng chính và bố cục của từng vai trò. Thay đổi lớn nhất là bước thanh toán: prototype vẽ bước chuyển sang cổng thanh toán, còn bản hiện thực dùng chuyển khoản qua mã QR của ban tổ chức.

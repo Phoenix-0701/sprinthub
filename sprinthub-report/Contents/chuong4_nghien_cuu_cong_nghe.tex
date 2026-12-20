@@ -1,48 +1,46 @@
-\section{Nghiên cứu công nghệ}\label{sec:nghien-cuu-cong-nghe}
-\subsection{Tiêu chí và phạm vi so sánh}
-Bài toán đặt ra ba yêu cầu khác nhau. Tại quầy, người dùng cần thấy rõ đơn nào đã nhận kit. Tại trạm, một lần mất mạng không được làm mất lượt đã ghi. Khi chủ giải gửi đồng thời hai yêu cầu duyệt, máy chủ phải bảo đảm sức chứa và cấp BIB duy nhất trong giải. Các tiêu chí so sánh dưới đây xuất phát từ các tình huống đó. Phiên bản công nghệ lấy từ tệp khai báo phụ thuộc của dự án \cite{src}. Những phương án thay thế được đánh giá theo công việc cần làm nếu áp dụng vào SprintHub, chưa có phép đo tốc độ giữa các công nghệ.
+\section{Cơ sở lý thuyết và công nghệ sử dụng}\label{sec:nghien-cuu-cong-nghe}
+\subsection{Tính giờ giải chạy bằng RFID}\label{subsec:rfid-ly-thuyet}
+Các giải chạy hiện nay thường tính giờ bằng RFID thụ động dải UHF. Mỗi VĐV mang một chip dán sau BIB hoặc buộc vào giày. Chip không có pin: khi VĐV chạy qua thảm ăng-ten đặt ngang đường, ăng-ten phát sóng cấp năng lượng cho chip và chip phản hồi lại mã định danh của nó \cite{ref20,ref21}. Trong một lần chạy qua, chip thường bị đọc nhiều lần liên tiếp, nên hệ thống tính giờ phải gộp các lượt đọc gần nhau thành một lần qua thảm.
+
+Thảm ăng-ten được nối với đầu đọc, thường gọi là decoder hoặc hộp tính giờ. Decoder ghi lại mã chip, thời điểm đọc theo đồng hồ của chính nó và mã thiết bị, rồi chuyển các bản ghi này cho phần mềm tính giờ, thường qua TCP trong mạng cục bộ \cite{ref8,ref23}. Vì kết quả phụ thuộc vào đồng hồ của từng decoder, các trạm phải được đồng bộ giờ trước khi xuất phát. Tại Việt Nam, đầu đọc UHF phải dùng băng tần 918--923 MHz \cite{ref25}.
+
+Một giải thường đặt thảm ở vạch xuất phát (START), một số trạm kiểm soát trên đường (CP) và vạch đích (FINISH). Từ các mốc này, phần mềm tính hai loại thời gian:
+\begin{itemize}[noitemsep]
+\item \textbf{Gun Time}: từ giờ súng của đợt xuất phát (wave) đến khi VĐV qua vạch đích. Các giải lớn dùng Gun Time để xếp hạng chung cuộc.
+\item \textbf{Chip Time}: từ lúc chính VĐV qua thảm START đến khi qua vạch đích. Thời gian này công bằng hơn với người xuất phát ở cuối đoàn và thường dùng cho hạng nhóm tuổi.
+\end{itemize}
+Mỗi CP có giới hạn thời gian (COT); VĐV qua CP muộn hơn COT bị xem là không hoàn thành. Khi chip không được đọc, nhân viên tại trạm ghi tay hoặc quay video làm bằng chứng để bổ sung mốc. SprintHub mô phỏng toàn bộ chuỗi này: trình mô phỏng đóng vai decoder, RFID Bridge đặt tại trạm nhận dữ liệu qua TCP rồi gửi lên máy chủ.
 
 \subsection{Giao diện web}
+Ứng dụng có nhiều vai trò dùng chung các thành phần như bộ lọc cự ly và bảng kết quả, nên nhóm cần một khung ứng dụng có định tuyến và quản lý trạng thái sẵn. Bảng~\ref{tab:chon-giao-dien} so ba phương án.
 \begin{table}[H]\centering\small
-\caption{Lựa chọn giao diện theo bối cảnh sử dụng}
+\caption{Lựa chọn công nghệ giao diện}\label{tab:chon-giao-dien}
 \begin{tabularx}{\linewidth}{L{3.5cm}XX}\toprule
-Phương án & Lợi ích & Chi phí và giới hạn\\\midrule
-Next.js và React & Có sẵn khung ứng dụng TypeScript, có thể dùng chung thành phần lọc cự ly và bảng kết quả. & Cần xây dựng trang nghiệp vụ, quản lý phiên và ngăn hiển thị dữ liệu cũ khi đổi tài khoản.\\
-Vue với bộ định tuyến & Có thể chia màn hình thành biểu mẫu, thẻ trạng thái và bảng độc lập. & Cần thiết lập lại khung ứng dụng và quy ước thành phần hiện tại.\\
-HTML, CSS và JavaScript trực tiếp & Phù hợp với bàn mô phỏng ít màn hình, dễ xem từng bản ghi TCP. & Khi thêm nhiều vai trò, nhóm phải tự quản lý điều hướng, trạng thái và biểu mẫu dùng chung.\\\bottomrule
+Phương án & Ưu điểm & Hạn chế với SprintHub\\\midrule
+Next.js và React & Có sẵn định tuyến, TypeScript và hệ sinh thái thành phần lớn; dùng chung được bộ lọc và bảng giữa các vai trò. & Nhóm vẫn phải tự xử lý phiên đăng nhập và tránh hiển thị dữ liệu cũ khi đổi tài khoản.\\
+Vue với bộ định tuyến & Cú pháp gọn, dễ chia màn hình thành thành phần nhỏ. & Hệ sinh thái thư viện thành phần nhỏ hơn React; phải tự chọn và ghép thêm thư viện.\\
+HTML, CSS và JavaScript thuần & Nhẹ, đủ cho một công cụ ít màn hình. & Với nhiều vai trò, phải tự viết định tuyến, trạng thái và biểu mẫu dùng chung.\\\bottomrule
 \end{tabularx}\end{table}
-Thư mục client khai báo Next.js 16.4.5, React 19.3.0 và Tailwind CSS 4. Giao diện cho mọi vai trò được trình bày ở Mục~\ref{subsec:giao-dien-thuc-te}. Đối với công cụ RFID độc lập, nhóm đã dùng HTML, CSS và JavaScript trực tiếp. Cách tách này cho phép thử trạm ngay cả khi chưa có giao diện quản lý giải.
+Nhóm chọn Next.js 16 với React 19 và Tailwind CSS 4 cho giao diện chính. Riêng bàn điều khiển RFID chỉ có vài màn hình nên dùng HTML, CSS và JavaScript thuần, nhờ vậy có thể thử trạm khi giao diện quản lý giải chưa xong.
 
 \subsection{Máy chủ ứng dụng}
 \begin{table}[H]\centering\small
-\caption{Đánh giá phương án tổ chức API}
+\caption{Lựa chọn công nghệ máy chủ}\label{tab:chon-may-chu}
 \begin{tabularx}{\linewidth}{L{3.5cm}XX}\toprule
-Phương án & Phù hợp & Giới hạn khi áp dụng\\\midrule
-NestJS trên Express & Phân tách controller, DTO, guard và service. Dùng lại cấu hình HTTP trong kiểm thử. & Phải giữ tài liệu Swagger, DTO và kiểm tra nghiệp vụ nhất quán khi thay đổi phiên bản.\\
-Express trực tiếp & Ít lớp trung gian cho một dịch vụ nhỏ nhận dữ liệu. & Phải tự chuẩn hóa cách xác thực, mô tả lỗi và tổ chức các tuyến thuộc tám nhóm API.\\
-Django & Có thể tổ chức theo ứng dụng nghiệp vụ và mô hình dữ liệu. & Đòi hỏi chuyển dịch vụ TypeScript, kiểm thử và phần tích hợp Prisma sang cách tiếp cận khác.\\\bottomrule
+Phương án & Ưu điểm & Hạn chế với SprintHub\\\midrule
+NestJS (chạy trên Express) & Chia sẵn controller, DTO, guard và service; tự sinh tài liệu Swagger; cùng ngôn ngữ TypeScript với giao diện. & Nhiều lớp trung gian hơn; phải giữ tài liệu Swagger khớp với mã.\\
+Express thuần & Ít lớp, dễ bắt đầu. & Phải tự chuẩn hóa xác thực, kiểm tra dữ liệu vào và định dạng lỗi cho tám nhóm API.\\
+Django & Có sẵn ORM và trang quản trị. & Khác ngôn ngữ với giao diện, không dùng chung kiểu dữ liệu được.\\\bottomrule
 \end{tabularx}\end{table}
-Máy chủ hiện dùng NestJS 12 với bộ điều hợp Express. Ví dụ, cùng một TimingController nhận lệnh của Organizer và lượt đọc của thiết bị. Phương thức phát súng chuyển người dùng đã xác thực cho dịch vụ điều hành. Phương thức nhận lượt đọc chuyển thông tin trạm cho ReadsService. Cách phân chia này giúp kiểm thử hai loại danh tính độc lập.
+Nhóm chọn NestJS 12. Ví dụ, \texttt{TimingController} nhận cả lệnh phát súng của BTC lẫn lượt đọc gửi từ trạm: lệnh phát súng đi qua guard kiểm tra người dùng đăng nhập, còn lượt đọc đi qua guard kiểm tra khóa trạm. Hai loại danh tính vì vậy được tách rõ và kiểm thử riêng.
 
-\subsection{Lưu trữ trung tâm và tại trạm}
-PostgreSQL lưu các đơn, giao dịch, kết quả và phiên bản công bố. Prisma 6 cung cấp mô hình có kiểu cho dịch vụ. Các migration SQL còn tạo ràng buộc và trigger. Chỉ đối chiếu mô hình Prisma sẽ bỏ sót một phần quy tắc toàn vẹn. Nếu chuyển sang MySQL, nhóm cần chuyển đổi SQL và chạy lại kiểm thử đồng thời, nhất là khi nhiều người tranh suất cuối cùng.
+\subsection{Lưu trữ dữ liệu}
+Máy chủ dùng PostgreSQL vì nhiều thao tác cần giao dịch và khóa dòng, chẳng hạn khi nhiều VĐV cùng giành suất cuối hoặc hai yêu cầu duyệt cùng cấp BIB. Prisma 6 sinh kiểu dữ liệu cho mã TypeScript; các ràng buộc và trigger mà Prisma không diễn tả được nằm trong các tệp migration SQL.
 
-SQLite phục vụ Bridge vì tiến trình tại trạm cần ghi được khi máy chủ ở xa không thể kết nối. Hàng đợi chỉ nằm trong bộ nhớ đơn giản hơn nhưng không đáp ứng tình huống khởi động lại trong KT-11. Với SQLite, cần kiểm tra khóa tệp và giới hạn chờ. Khi có nhiều trạm, mỗi kho cục bộ vẫn cần một bước đối soát với máy chủ trước khi chốt.
+Tại trạm, Bridge lưu dữ liệu vào SQLite. Trạm thường đặt ở nơi mạng chập chờn, nên mỗi lượt đọc phải được ghi xuống đĩa trước khi gửi; nếu Bridge khởi động lại, các lượt chưa được máy chủ xác nhận vẫn còn để gửi tiếp. Danh sách ánh xạ giữa chip và BIB cũng lưu tại trạm, có đánh phiên bản để biết trạm đang dùng bản nào.
 
-\subsubsection{Ánh xạ thẻ và khôi phục dữ liệu tại trạm}
-Bridge nhận dữ liệu từ từng hộp theo địa chỉ, cổng và mã thiết bị. Danh mục ánh xạ được đánh phiên bản bằng SHA-256 và giữ liên kết hai chiều giữa chip và mã thẻ vật lý. Khi thay chip, lượt đang chờ trên thảm tính vòng tương đối vẫn dùng kế hoạch vòng đã lưu lúc nhận. Bản lưu này không chứa khóa API. ACK xác nhận xử lý một lượt, kể cả lượt chỉ có giá trị chứng cứ. Chỉ lượt đủ điều kiện mới làm tăng số vòng \cite{pt,api}.
+\subsection{Thư viện tích hợp}
+Mô-đun cấu hình dùng saxes để đọc tệp tuyến GPX. Hồ sơ xin phép được xuất thành tệp Word bằng fflate. ExcelJS đọc danh sách đăng ký nhóm và xuất thống kê; PDFKit tạo báo cáo và chứng nhận. Thư được gửi qua Brevo bởi một tiến trình nền đọc hàng đợi trong cơ sở dữ liệu, nên lỗi gửi thư không làm mất thao tác nghiệp vụ đã lưu. Thanh toán dùng chuyển khoản qua mã QR ngân hàng do BTC tải lên; VĐV nộp ảnh biên lai để BTC đối soát.
 
-Kho SQLite phân biệt lỗi khung cả lô với lỗi từng lượt, chẳng hạn một ngày không tồn tại. Lệnh \texttt{-{}-exclude} ghi quyết định loại khỏi luồng gửi nhưng giữ dấu vết cách ly. Lệnh \texttt{-{}-review} ghi quyết định đối soát và bằng chứng vào lịch sử riêng. Các quyết định tại trạm không sửa trực tiếp kết quả máy chủ. Thời gian chờ khóa là 3 giây.
-
-\subsection{Tích hợp và xử lý tệp}
-\begin{itemize}
-\item \textbf{Tuyến đường.} Mô-đun cấu hình dùng saxes để đọc GPX. Việc tách được tọa độ là bước đầu. BTC còn phải kiểm tra chiều tuyến, thứ tự và vị trí thực tế của trạm.
-\item \textbf{Tài liệu.} Hồ sơ giải dùng DOCX với fflate. ExcelJS đọc danh sách nhóm và xuất bảng thống kê tổng hợp. PDFKit phục vụ báo cáo và chứng nhận. Khi kiểm tra phải so nội dung, dấu tiếng Việt và phiên bản dữ liệu với API nguồn.
-\item \textbf{Thông báo.} MailWorker xử lý tác vụ gửi thư, MailService có tích hợp Brevo. Cần đối chiếu trạng thái nghiệp vụ riêng với trạng thái chuyển thư.
-\item \textbf{Thanh toán.} Dự án tích hợp VNPay Sandbox và biên lai chuyển khoản. Thông báo máy chủ từ cổng thanh toán (IPN) có thể đến lặp hoặc trễ. Biên lai đòi hỏi Organizer kiểm tra thủ công.
-\end{itemize}
-
-\subsection{Lựa chọn công cụ kiểm thử}
-Swagger UI hỗ trợ gửi yêu cầu thủ công khi chưa có biểu mẫu. Nhóm dùng Vitest và Supertest cho máy chủ, PGlite để kiểm tra ràng buộc và nâng cấp lược đồ, bộ kiểm thử Node.js cho RFID. PostgreSQL 17.12 với 23 migration được dùng để kiểm tra tranh khóa giữa nhiều phiên \cite{pt}.
-
-Khi đo tải bằng JMeter, cần so dữ liệu sau chạy với danh sách lượt tham chiếu để phát hiện mốc sai hoặc mất. Đây là phép đo đề xuất cho giai đoạn tiếp theo.
+\subsection{Công cụ kiểm thử}
+Máy chủ dùng Vitest và Supertest cho kiểm thử đơn vị và kiểm thử qua API, PGlite để chạy PostgreSQL trong bộ nhớ khi kiểm tra ràng buộc và nâng cấp lược đồ. Mô-đun RFID và giao diện dùng trình kiểm thử có sẵn của Node.js. Swagger UI được dùng để gửi thử từng API trong lúc phát triển.

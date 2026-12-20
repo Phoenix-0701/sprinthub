@@ -1,21 +1,21 @@
 \section{Thiết kế hệ thống}\label{sec:thiet-ke-he-thong}
 \subsection{Tổng hợp ca sử dụng}\label{subsec:use-case}
-Tài liệu UC chia 13 nhóm thành 22 ca sử dụng \cite{ref10}. Bảng dưới dùng mã API để nối mục tiêu của tác nhân với thao tác có thể kiểm tra được ở Phụ lục~\ref{app:api}. Mỗi bảng chi tiết dẫn đến hình tuần tự tương ứng. Một thao tác có thể phục vụ nhiều luồng.
+Hệ thống có 22 ca sử dụng chia thành 13 nhóm. Bảng dưới dùng mã API để nối mục tiêu của tác nhân với thao tác có thể kiểm tra được ở Phụ lục~\ref{app:api}. Mỗi bảng chi tiết dẫn đến hình tuần tự tương ứng. Một thao tác có thể phục vụ nhiều luồng.
 \begingroup\small
 \begin{longtable}{L{1.85cm}L{6.4cm}L{4.4cm}L{1.8cm}}
 \caption{Ca sử dụng, tác nhân và mã API}\\
 \toprule \textbf{Mã UC} & \textbf{Mục tiêu} & \textbf{Tác nhân} & \textbf{API}\\\midrule\endfirsthead
 \toprule \textbf{Mã UC} & \textbf{Mục tiêu} & \textbf{Tác nhân} & \textbf{API}\\\midrule\endhead
 \bottomrule\endfoot
-UC01.1 & Đăng ký tài khoản và xác minh Email & Người mới, dịch vụ thư & 01--03\\
+UC01.1 & Đăng ký tài khoản và xác minh email & Người mới, dịch vụ thư & 01--03\\
 UC01.2 & Đăng nhập và quản lý tài khoản & Người dùng, dịch vụ thư & 04--10\\
 UC02 & Quản lý giải chạy & Organizer, PTCM xem theo quyền & 14--19\\
 UC03 & Quản lý hồ sơ và xác nhận phê duyệt tổ chức giải & Organizer & 20--21\\
 UC04.1 & Cấu hình cự ly, nhóm tuổi, tuyến đường, trạm và lịch wave. Đặt hạn khiếu nại cấp giải. & Organizer & 15, 16, 18, 22--32\\
 UC04.2 & Phân quyền Phụ trách chuyên môn và nhân sự giải chạy & Chủ giải, PTCM, Staff, dịch vụ email & 11, 33--37\\
-UC05 & Đăng ký tham gia và thanh toán & Runner, đại diện nhóm, VNPay & 12--13, 38--44\\
+UC05 & Đăng ký tham gia và thanh toán & Runner, đại diện nhóm & 12--13, 38--44\\
 UC06.1 & Đối soát thanh toán, duyệt đăng ký và cấp BIB & Organizer & 45--51\\
-UC06.2 & Check-in, gán chip RFID với BIB và phát Race-kit tại sự kiện & Nhân viên quầy, Organizer, VĐV & 52--55\\
+UC06.2 & Check-in, gán chip RFID với BIB và phát race kit tại sự kiện & Nhân viên quầy, Organizer, VĐV & 52--55\\
 UC07 & Điều hành giải và kích hoạt wave & Chủ giải, PTCM, Bridge, nhân viên trực trạm & 56--60\\
 UC08 & Ghi nhận thời gian tại START, checkpoint và FINISH & Bridge, nhân viên trạm, chủ giải & 57, 61--64\\
 UC09 & Tính thành tích, Pace và xếp hạng vận động viên & Organizer, PTCM có quyền & 60, 65\\
@@ -37,19 +37,19 @@ Sơ đồ tổng quát thể hiện các tác nhân của 13 nhóm ca sử dụn
 \hinhtk{.77}{UC_Diagram/DACN_261_UCdiagram-UC tổng.drawio.png}{Sơ đồ ca sử dụng tổng thể của SprintHub}{uc-tong}
 \clearpage
 \subsection{Đặc tả chi tiết các ca sử dụng}\label{subsec:dactauc}
-Mỗi sơ đồ phân rã đi kèm bảng đặc tả và liên kết tới luồng tuần tự. Mã ca sử dụng theo UC v3 \cite{ref10}. Quyền, điều kiện và phản hồi được đối chiếu với đặc tả v4 và mã nguồn \cite{pt,api,src}.
+Mỗi sơ đồ phân rã đi kèm bảng đặc tả và liên kết tới luồng tuần tự.
 \begingroup
 \setlength{\intextsep}{6pt}
 \setlength{\abovecaptionskip}{4pt}
 \renewcommand{\arraystretch}{1.04}
 \hinhtk{0.347}{UC_Diagram/DACN_261_UCdiagram-UC1.drawio.png}{UC01 --- Tài khoản và xác thực}{uc-1}
 \begin{table}[H]\centering\small
-\caption{UC01.1 --- Đăng ký tài khoản và xác minh Email}\label{tab:uc-1.1}
+\caption{UC01.1 --- Đăng ký tài khoản và xác minh email}\label{tab:uc-1.1}
 \begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
 \textbf{Tác nhân} & Người mới, dịch vụ email\\
 \textbf{Mã API} & 01--03. Xem Hình~\ref{fig:uc-1} và Hình~\ref{fig:sq-1.1}.\\
 \textbf{Tiền điều kiện} & Địa chỉ email nhận được thư.\\
-\textbf{Luồng chính} & Gửi họ tên, email, điện thoại, mật khẩu và xác nhận. API-01 tạo tài khoản VĐV chờ xác minh và xếp thư. Người dùng mở liên kết, API-02 kiểm tra mã một lần có hạn 24 giờ.\\
+\textbf{Luồng chính} & Chọn vai trò Chạy bộ hoặc Tổ chức giải, gửi họ tên, email, điện thoại, mật khẩu và xác nhận. API-01 tạo tài khoản chờ xác minh theo vai trò đã chọn (người tổ chức giải đồng thời có hồ sơ VĐV) và xếp thư. Người dùng mở liên kết, API-02 kiểm tra mã một lần có hạn 24 giờ.\\
 \textbf{Luồng phụ} & API-03 giới hạn 3 yêu cầu trong 15 phút. Hạn mức cấp mã theo tài khoản và mục đích tính cả mã ban đầu. Nếu cấp lại, mã cũ bị thu hồi.\\
 \textbf{Ngoại lệ} & Từ chối email trùng, xác nhận mật khẩu sai hoặc mã không còn hiệu lực.\\
 \textbf{Hậu điều kiện} & Xác minh thành công mới kích hoạt tài khoản.\\
@@ -128,7 +128,7 @@ Cơ quan cấp phép thẩm định và đóng dấu bên ngoài hệ thống. C
 \bottomrule\end{tabularx}\end{table}
 
 \medskip
-\noindent\textbf{Quyền chuyên môn theo giải.} Tên dưới đây là mã quyền chủ giải gửi khi mời hoặc cập nhật phân công. Phụ trách chuyên môn (PTCM) phải có phân công đang hoạt động trên đúng giải. Một người có thể được cấp nhiều quyền \cite{api,src}.
+\noindent\textbf{Quyền chuyên môn theo giải.} Tên dưới đây là mã quyền chủ giải gửi khi mời hoặc cập nhật phân công. Phụ trách chuyên môn (PTCM) phải có phân công đang hoạt động trên đúng giải. Mỗi PTCM có thể được cấp một hoặc nhiều quyền trong danh sách dưới đây.
 
 \begin{description}[leftmargin=0pt,labelwidth=0pt,labelsep=0pt,style=nextline,itemsep=5pt]
 \item[\texttt{VIEW\_PROVISIONAL}] Xem chi tiết giải, bảng điều hành, cờ bất thường, nhật ký lượt đọc và lịch sử phiên bản nội bộ qua API-15, 56, 66, 67 và 89. Riêng API-14 cho PTCM liệt kê giải được phân công ngay cả khi chưa có quyền xem chi tiết.
@@ -145,12 +145,12 @@ Cơ quan cấp phép thẩm định và đóng dấu bên ngoài hệ thống. C
 \begin{table}[H]\centering\small
 \caption{UC05 --- Đăng ký tham gia và thanh toán}\label{tab:uc-5}
 \begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
-\textbf{Tác nhân} & VĐV, đại diện nhóm, VNPay\\
+\textbf{Tác nhân} & VĐV, đại diện nhóm\\
 \textbf{Mã API} & 12--13, 38--44. Xem Hình~\ref{fig:uc-5} và Hình~\ref{fig:sq-5}.\\
 \textbf{Tiền điều kiện} & Tài khoản VĐV đã xác minh, có ngày sinh và giới tính. Cự ly còn nhận đơn. VĐV dưới 18 tuổi cần thông tin giám hộ.\\
-\textbf{Luồng chính} & Tra giải, chọn cự ly và chấp nhận điều lệ. API-38 chốt phí và phân hạng. Đơn có phí giữ suất 30 phút. API-42 tạo liên kết, API-43 nhận IPN. Đơn miễn phí là PAID và vẫn chờ duyệt.\\
-\textbf{Luồng phụ} & API-44 nhận biên lai. API-39 nhận Excel một trang tính, tối đa 50 VĐV, 2 MiB nén và 12 MiB giải nén. Nộp thay cần quyền đại diện. Một dòng lỗi thì hủy cả giao dịch.\\
-\textbf{Ngoại lệ} & Cho phép gia hạn đơn đủ điều kiện. Chặn trùng và hết chỗ. IPN đến trễ xử lý theo Mục~\ref{subsec:doi-soat-thu}.\\
+\textbf{Luồng chính} & Tra giải, chọn cự ly và chấp nhận điều lệ. API-38 chốt phí và phân hạng. Đơn có phí giữ suất 30 phút; VĐV quét mã QR ngân hàng của giải, chuyển khoản theo nội dung hướng dẫn và nộp ảnh biên lai qua API-44 để chủ giải đối soát. Đơn miễn phí là PAID và vẫn chờ duyệt.\\
+\textbf{Luồng phụ} & API-39 nhận Excel một trang tính, tối đa 50 VĐV, 2 MiB nén và 12 MiB giải nén. Nộp thay cần quyền đại diện. Một dòng lỗi thì hủy cả giao dịch.\\
+\textbf{Ngoại lệ} & Cho phép gia hạn đơn đủ điều kiện. Chặn trùng và hết chỗ. Máy chủ còn giữ luồng VNPay (API-42, API-43) không dùng ở giao diện; IPN đến trễ xử lý theo Mục~\ref{subsec:doi-soat-thu}.\\
 \textbf{Hậu điều kiện} & API-40/41 cho VĐV xem đơn của mình, tách trạng thái tiền và duyệt.\\
 \bottomrule\end{tabularx}\end{table}
 \clearpage
@@ -174,7 +174,7 @@ Ví dụ, chủ giải có thể duyệt đơn và cấp BIB trước khi chia w
 \renewcommand{\arraystretch}{1.16}
 \hinhtk{0.5}{UC_Diagram/DACN_261_UCdiagram-UC6.2.drawio.png}{UC06.2 --- Gán chip và bàn giao race kit}{uc-6.2}
 \begin{table}[H]\centering\small
-\caption{UC06.2 --- Check-in, gán chip RFID với BIB và phát Race-kit tại sự kiện}\label{tab:uc-6.2}
+\caption{UC06.2 --- Check-in, gán chip RFID với BIB và phát race kit tại sự kiện}\label{tab:uc-6.2}
 \begin{tabularx}{\linewidth}{@{}L{3.1cm}X@{}}\toprule
 \textbf{Tác nhân} & Chủ giải hoặc nhân viên quầy thao tác. VĐV xuất trình mã.\\
 \textbf{Mã API} & 52--55. Xem Hình~\ref{fig:uc-6.2} và Hình~\ref{fig:sq-6.2}.\\
@@ -352,7 +352,7 @@ Ví dụ, hai VĐV cùng giới tính xuất phát ở hai wave vẫn được s
 \bottomrule\end{tabularx}\end{table}
 
 \medskip
-\noindent\textbf{Xác định bản chứng nhận người dùng được nhận.} API-88 bắt đầu từ mã kết quả của VĐV. Với cùng một đơn, mã kết quả có thể thay đổi qua các phiên bản. Máy chủ đối chiếu kết quả được yêu cầu, kết quả công bố mới nhất và chứng nhận còn hiệu lực của đơn \cite{api,src}.
+\noindent\textbf{Xác định bản chứng nhận người dùng được nhận.} API-88 bắt đầu từ mã kết quả của VĐV. Với cùng một đơn, mã kết quả có thể thay đổi qua các phiên bản. Vì vậy máy chủ so ba thứ: kết quả VĐV yêu cầu, kết quả công bố mới nhất và chứng nhận còn hiệu lực của đơn đó.
 
 \begin{description}[leftmargin=0pt,labelwidth=0pt,labelsep=0pt,style=nextline,itemsep=5pt]
 \item[\texttt{ACTIVE}] Trả mã chứng nhận, phiên bản cấp, phiên bản hiện tại và liên kết tải. Nếu nội dung in giữ nguyên sau hiệu chỉnh, hai số phiên bản có thể khác nhau.

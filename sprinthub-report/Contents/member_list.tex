@@ -2,26 +2,41 @@
 \subsection{Danh sách thành viên và phân công}
 \begin{table}[H]\centering\small
 \caption{Phân công của nhóm 15}
-\begin{tabularx}{\linewidth}{@{}L{4.2cm}lXL{2cm}l@{}}\toprule
-Họ tên & MSSV & Nhiệm vụ & Đóng góp & Chữ ký\\\midrule
-Phạm Nguyễn Thế Anh & 2310143 & \thieu{Bổ sung} & \thieu{Tỷ lệ} & \\
-Mai Xuân Bách & 2310197 & \thieu{Bổ sung} & \thieu{Tỷ lệ} & \\
-Trần Ngọc Khánh Huy & 2252265 & \thieu{Bổ sung} & \thieu{Tỷ lệ} & \\
+\begin{tabularx}{\linewidth}{@{}L{3.2cm}lXl@{}}\toprule
+Họ tên & MSSV & Nhiệm vụ & Đóng góp\\\midrule
+Phạm Nguyễn Thế Anh & 2310143 & \begin{minipage}[t]{\linewidth}\begin{itemize}[nosep,leftmargin=*,label=--]\item Tìm hiểu công nghệ chip RFID và quy trình tính giờ trong giải chạy.\item Khảo sát, phân tích các nền tảng đăng ký giải chạy hiện có trên thị trường.\item Xây dựng sơ đồ use-case, sequence và activity cho hệ thống.\item Xây dựng bản đặc tả API cho hệ thống.\item Phát triển phần back-end của hệ thống.\item Kiểm thử hệ thống, gồm unit test và kiểm thử API.\item Biên soạn và hoàn thiện báo cáo đồ án.\end{itemize}\end{minipage} & 100\% \\\midrule
+Mai Xuân Bách & 2310197 & \begin{minipage}[t]{\linewidth}\begin{itemize}[nosep,leftmargin=*,label=--]\item Tìm hiểu công nghệ chip RFID và quy trình tính giờ trong giải chạy.\item Xây dựng lược đồ cơ sở dữ liệu cho hệ thống.\item Xây dựng bản đặc tả API cho hệ thống.\item Tìm hiểu bộ công nghệ phù hợp với dự án.\item Hỗ trợ phát triển phần back-end của hệ thống.\item Biên soạn chính và hoàn thiện báo cáo đồ án.\end{itemize}\end{minipage} & 100\% \\\midrule
+Trần Ngọc Khánh Huy & 2252265 & \begin{minipage}[t]{\linewidth}\begin{itemize}[nosep,leftmargin=*,label=--]\item Tìm hiểu công nghệ chip RFID và quy trình tính giờ trong giải chạy.\item Khảo sát, phân tích các nền tảng đăng ký giải chạy hiện có trên thị trường.\item Xây dựng sơ đồ use-case, sequence và activity cho hệ thống.\item Thiết kế giao diện và trải nghiệm người dùng (UI/UX), dựng prototype trên Figma.\item Phát triển phần front-end của hệ thống.\item Kiểm thử hệ thống, gồm unit test và kiểm thử chức năng trên giao diện.\item Biên soạn và hoàn thiện báo cáo đồ án.\end{itemize}\end{minipage} & 100\% \\
 \bottomrule\end{tabularx}\end{table}
 \subsection{Quy trình làm việc}
-Tài liệu phân tích ghi nhận bước tìm hiểu đề bài, khảo sát công khai và phân tích tình huống \cite{pt}. Các đầu ra có thể đối chiếu tiếp theo gồm đặc tả UC, hợp đồng API, mã nguồn và kịch bản kiểm thử. Ví dụ, yêu cầu chống gửi lặp FR-13 được cụ thể hóa ở UC08, API-61 và API-62, kiểm tra ở Bridge và cần đối chiếu tiếp với dữ liệu máy chủ.
+Nhóm bắt đầu bằng việc tìm hiểu đề bài, khảo sát các website đăng ký giải chạy và phân tích tình huống thực tế. Từ đó nhóm lần lượt viết đặc tả ca sử dụng, đặc tả API, mã nguồn và kịch bản kiểm thử, giữ được dấu vết của từng yêu cầu qua các bước. Ví dụ, yêu cầu chống gửi lặp FR-13 ứng với UC08, API-61, API-62 và các phép thử của Bridge.
 
-Lịch sử phiên bản của dự án ghi nhận các mốc sau \cite{src}.
+Các mốc chính trong lịch sử Git của dự án được liệt kê dưới đây.
 \begin{table}[H]\centering\small
 \caption{Các mốc hiện thực theo lịch sử Git}
 \begin{tabularx}{\linewidth}{lX}\toprule
 Commit & Nội dung theo thông điệp commit\\\midrule
+\multicolumn{2}{@{}l}{\textit{Máy chủ và RFID}}\\
 \texttt{758820e} & Khởi tạo kho mã chung của SprintHub.\\
 \texttt{4335bb7} & Bổ sung phần máy chủ.\\
 \texttt{1675820} & Bổ sung mô phỏng RFID.\\
 \texttt{38e38f9} & Điều chỉnh xử lý nghiệp vụ phía máy chủ.\\
-\texttt{e67701f} & Cập nhật logic kết quả, sức chứa, BIB, thanh toán và Bridge RFID.\\\bottomrule
+\texttt{e67701f} & Cập nhật logic kết quả, sức chứa, BIB, thanh toán và Bridge RFID.\\\midrule
+\multicolumn{2}{@{}l}{\textit{Giao diện, nhánh Huy-frontend}}\\
+\texttt{9d49162} & Giao diện đợt 1: nền tảng, trang công khai và tài khoản.\\
+\texttt{4ff15d7} & Giao diện đợt 2: đăng ký giải, thanh toán, Trang của tôi.\\
+\texttt{d77144a} & Giao diện đợt 3: khu Ban tổ chức.\\
+\texttt{75f45ac} & Giao diện đợt 4: ngày chạy, kết quả, khiếu nại, thống kê, chứng nhận, khu PTCM.\\
+\texttt{5be047e} & Giao diện đợt 5: màn hình điện thoại cho quầy race kit và trạm.\\
+\texttt{0fba703} & Bản tiếng Anh cho mọi trang, thống nhất thuật ngữ.\\
+\texttt{f28a8ff} & Chọn vai trò khi đăng ký, điều khoản BTC, thanh toán qua QR của BTC.\\
+\bottomrule
 \end{tabularx}\end{table}
 Các mốc trên mô tả thay đổi của sản phẩm. Tỷ lệ đóng góp cần tính cả công việc phân tích, thiết kế và kiểm thử bên ngoài kho mã.
 
-\thieu{Nhóm xác nhận lịch họp, cách phân công, công cụ theo dõi và người rà soát từng phần trước khi nộp.}
+Nhóm họp trực tuyến qua Google Meet vào cuối mỗi tuần để báo cáo tiến độ, thống nhất phân công và rà soát phần việc của từng người. Giữa các buổi họp, nhóm làm việc chung trên các công cụ sau:
+\begin{itemize}[noitemsep]
+\item \textbf{Google Drive:} lưu tài liệu phân tích, đặc tả và bản nháp báo cáo.\newline{\small \url{https://drive.google.com/drive/folders/1RM19xgO-2ZhXfH_gSRtL-rCB7Qs_SsHW}}
+\item \textbf{Figma:} thiết kế giao diện và prototype.\newline{\small \url{https://www.figma.com/design/VYfOApylFrHo1oX7BwWkG1}}
+\item \textbf{GitHub:} quản lý mã nguồn, mỗi phần việc phát triển trên nhánh riêng rồi gộp lại.\newline{\small \url{https://github.com/Phoenix-0701/sprinthub}}
+\end{itemize}

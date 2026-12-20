@@ -6,15 +6,17 @@
 
 \subsubsection{Các hạng mục đã hoàn thành}
 
-Qua giai đoạn tìm hiểu và phân tích, nhóm đã hoàn thành:
+Sau một học kỳ, nhóm đã hoàn thành các phần việc sau:
 
 \begin{itemize}[noitemsep]
-  \item Phân tích bối cảnh, vấn đề, mục tiêu và phát biểu bài toán; xác định phạm vi giai đoạn 1 theo 22 ca sử dụng trong 13 nhóm UC01--UC13.
-  \item Khảo sát các hệ thống tương tự (quốc tế và 13 website đăng ký giải chạy trong nước), rút ra hướng cải tiến.
+  \item Phân tích bối cảnh, vấn đề, mục tiêu và phát biểu bài toán; xác định phạm vi gồm 22 ca sử dụng trong 13 nhóm UC01--UC13.
+  \item Khảo sát các hệ thống tương tự (quốc tế và 13 website đăng ký giải chạy trong nước), rút ra những điểm SprintHub cần làm khác.
   \item Xác định các bên liên quan, tác nhân và nguyên tắc phân quyền.
   \item Phân tích quy trình nghiệp vụ từ thiết lập giải đến chứng nhận.
   \item Đặc tả 26 yêu cầu chức năng (FR-01--FR-26), 23 quy tắc nghiệp vụ (BR-01--BR-23), 9 yêu cầu phi chức năng (NFR-01--NFR-09) và 26 kịch bản kiểm chứng (KT-01--KT-26), có truy vết đến UC và đến yêu cầu của đề bài.
   \item Nhận diện ràng buộc, rủi ro và các điểm cần thống nhất (P-01--P-05).
+  \item Hiện thực máy chủ NestJS với 103 API, RFID Bridge cùng trình mô phỏng ba thảm, và giao diện Next.js song ngữ cho cả 22 ca sử dụng.
+  \item Viết 439 ca kiểm thử tự động, chạy 63 ca kiểm thử chức năng trên giao diện và triển khai bản POC tại \url{https://sprinthub-vn.vercel.app}.
 \end{itemize}
 
 Truy vết giữa yêu cầu của đề bài và nội dung phân tích:
@@ -39,55 +41,23 @@ Phân quyền, thông báo, thống kê & FR-03, FR-20--FR-22 & KT-09, NFR-02--N
 
 
 \subsubsection{Đánh giá mức hoàn thành}
-Máy chủ có mã cho cả tám phân hệ của hợp đồng v4. Mục~\ref{subsec:kiemthu-v4} tổng hợp 422 ca kiểm thử tự động đã đạt \cite{pt}. Mỗi kịch bản KT có thể cần nhiều phép thử. Việc đạt các ca hiện có chưa xác nhận mọi tiêu chí. Mục~\ref{subsec:pham-vi-thuc-te} phân biệt dữ liệu đã cung cấp với các yêu cầu còn mở về tuyến, pace và tệp xuất. Phần RFID đã có bộ mô phỏng cùng các phép thử mất mạng, khởi động lại và gửi lặp. Giao diện nghiệp vụ cho cả 22 ca sử dụng đã được hiện thực và chạy thử với dữ liệu mẫu (Mục~\ref{subsec:giao-dien-thuc-te}).
+Về chức năng, cả 22 ca sử dụng đều có giao diện và đã được chạy thử trọn vòng đời một giải, từ tạo giải đến hiệu chỉnh kết quả sau công bố (Mục~\ref{subsec:giao-dien-thuc-te}). Toàn bộ 439 ca kiểm thử tự động đều đạt (Mục~\ref{subsec:kiemthu-v4}). Một số yêu cầu mới đáp ứng một phần và được ghi ở Bảng~\ref{tab:doi-chieu-hien-thuc}: phát hiện tuyến GPX bị đứt, pace từng đoạn do giao diện tự tính, và tệp xuất chưa có danh sách chi tiết từng VĐV. Phần ghi nhận RFID mới được kiểm tra trên trình mô phỏng. Trong các kịch bản ở Bảng~\ref{tab:kich-ban-kiem-chung}, KT-10 (tải 50 và 100 VĐV) chưa được chạy, còn các kịch bản về thiết bị RFID (KT-11, KT-19 đến KT-22) mới được kiểm tra trên trình mô phỏng.
 
-\begin{longtable}{L{2cm}L{4.3cm}L{8.3cm}}
-\caption{Truy vết 26 kịch bản và các điểm cần đối chiếu khi kiểm thử lại}\\
-\toprule Mã & Căn cứ & Điểm đối chiếu khi kiểm thử lại\\\midrule\endfirsthead
-\toprule Mã & Căn cứ & Điểm đối chiếu khi kiểm thử lại\\\midrule\endhead
-\bottomrule\endfoot
-KT-01 & RegistrationService, AT-26 & Lặp lại tranh suất cuối trên PostgreSQL, đối chiếu số đơn và số suất.\\
-KT-02 & RaceKitService & Dùng tài khoản giả có giám hộ, đối chiếu thời điểm gán và giao.\\
-KT-03 & API-51 & Khi chỉ đổi wave, giữ BIB, lưu lý do và kiểm điều kiện wave mới muộn hơn.\\
-KT-04 & TAP 10, 64 và AT-17 & Kiểm tra số dòng gốc và mốc đã chọn trong PostgreSQL.\\
-KT-05 & AT-02, 15, 16 & Đóng cự ly khi thiếu START, đối chiếu cờ sau đồng bộ muộn.\\
-KT-06 & AT-07, 09 & So sánh mốc đúng hạn và trễ 1 ms, kiểm tra quyền xác nhận trạng thái.\\
-KT-07 & AT-01a, 01b, 05 & So hai bảng hạng, phiên bản sau sửa và hiệu lực chứng nhận.\\
-KT-08 & API-90, AT-08 & Kiểm tra tiến trình ở hai giải trùng BIB; đối chiếu dữ liệu API với thanh tiến trình và nhật ký trạm trên trang tra cứu (Mục~\ref{subsec:giao-dien-thuc-te}).\\
-KT-09 & API-78--83 & Đối chiếu quyền xem và xuất, kiểm tra khi thư lỗi và khi gửi thông báo không có người nhận.\\
-KT-10 & Kế hoạch 50 và 100 VĐV & Chưa có số đo P95, tỷ lệ bỏ sót và sai số đồng hồ trên tải mục tiêu.\\
-KT-11 & TAP 5, 8, 64, 68 & Đo đồng hồ thật và đối chiếu hàng chờ, ACK, thời gian gốc cùng số vòng sau khi kết nối lại.\\
-KT-12 & AT-04, 10, 11, 25 & Chạy phản hồi VNPay Sandbox lặp, muộn và khoản thu dư. Kiểm tra yêu cầu hoàn.\\
-KT-13 & API-20--21, AT-03, 05 & So tệp hồ sơ, lịch sử duyệt, hạn khiếu nại và kết quả sau hiệu chỉnh.\\
-KT-14 & API-57, 61--64, AT-12 & Phân biệt khóa bị thu hồi, sai mã đầu đọc và đầu đọc đã ngừng. Kiểm tra quyền nhập tệp dự phòng.\\
-KT-15 & AT-13, AT-14 & Đo lại ranh giới sai số 500 và 501 ms khi đủ hoặc thiếu điều kiện sẵn sàng.\\
-KT-16 & AT-15 & Phân biệt lượt trước súng chỉ làm bằng chứng với START hợp lệ đến sau.\\
-KT-17 & AT-16, API-70 & Kiểm lại số xác nhận và mốc đóng khi xuất hiện thêm lượt sau đối soát.\\
-KT-18 & AT-18 & Ngắt hộp chính rồi khôi phục. Đối chiếu từng nguồn trên thảm dùng chung.\\
-KT-19 & AT-20 & Đảo thứ tự nhận hai lượt cách ranh giới UTC 5 ms mỗi phía. Không tạo hạng từ mốc tranh chấp.\\
-KT-20 & AT-21 & Thử lệch giờ FINISH sau súng, kiểm tra thu hồi hạng và xác minh lại.\\
-KT-21 & AT-22 & Không cho đổi phạm vi tệp làm mất lượt đang chờ ánh xạ.\\
-KT-22 & AT-23 & Thử quét khởi động, mất ACK và mở lại kho. Kiểm tra START và số vòng.\\
-KT-23 & AT-24 & Thử ngưỡng 10.000 và 10.001 ms, giữ quyết định thủ công và cờ xung đột sau lượt dội.\\
-KT-24 & AT-25 & Đảo thứ tự IPN và từ chối biên lai. Đơn có phí chỉ tạo một khoản hoàn khi cần. Đơn miễn phí không tạo hoàn.\\
-KT-25 & AT-26 & Lặp lại thử đồng thời, múi giờ và phát lại yêu cầu hiệu chỉnh khi đổi quyền.\\
-KT-26 & AT-27 & Phân loại lỗi lô và lỗi lượt, giữ lịch sử thẻ và kiểm tra năm lệnh khi SQLite bị khóa.\\
-\end{longtable}
-Mã AT dẫn tới ma trận chấp nhận trong đặc tả API \cite{api}. Số hiệu TAP dẫn tới phép thử trong nhật ký \cite{test}. Một mã AT xác định tình huống cần kiểm tra. Việc nghiệm thu còn cần kết quả thực thi trên môi trường tương ứng.
 
-Ưu tiên chạy lại KT-19 đến KT-22 bằng đầu đọc thật để đo độ lệch đồng hồ, tỷ lệ mất lượt và khả năng đọc bù khi nhiều VĐV qua thảm. Phạm vi kiểm chứng hiện tại chưa bao gồm giao dịch và gửi thư thật, triển khai Supabase, tải ngoài hiện trường và giao diện nghiệp vụ hoàn chỉnh.
 
-\textbf{Tiêu chí cần hoàn tất.} Với FR-06, cần xác định ngưỡng gián đoạn và thử cả tuyến hợp lệ có nhiều đoạn lẫn tuyến thực sự đứt quãng. Với FR-16 và BR-11, giao diện đã hiển thị pace từng đoạn; cần thống nhất cách làm tròn giữa giao diện và máy chủ, kiểm tra từng đoạn có đủ hai mốc và quãng đường dương. Với FR-22, cần kiểm tra riêng đầu ra theo từng VĐV nếu bổ sung danh sách chi tiết. Tệp thống kê hiện tại được nghiệm thu theo tổng số và từng nhóm trên cùng bộ lọc.
+
+Các kịch bản KT-19 đến KT-22 nên được chạy lại đầu tiên khi có đầu đọc thật, để đo độ lệch đồng hồ, tỷ lệ mất lượt và khả năng đọc bù khi nhiều VĐV qua thảm cùng lúc.
+
 
 \input{Contents/gioi_han}
 
 \subsection{Kế hoạch phát triển đề xuất}\label{subsec:ke-hoach}
-Giao diện cho cả 22 ca sử dụng đã được hiện thực và chạy thử trọn vòng đời giải với dữ liệu mẫu (Mục~\ref{subsec:giao-dien-thuc-te}). Kế hoạch dưới đây tập trung vào các giới hạn ở Mục~\ref{subsec:gioi-han}. Mốc tuần tính từ đầu giai đoạn tiếp theo và chưa phải lịch cam kết của nhóm.
+Giao diện cho cả 22 ca sử dụng đã được hiện thực và chạy thử trọn vòng đời giải với dữ liệu mẫu (Mục~\ref{subsec:giao-dien-thuc-te}). Kế hoạch tám tuần dưới đây nhắm vào các giới hạn ở Mục~\ref{subsec:gioi-han}, tính từ đầu học kỳ sau.
 \begin{table}[H]\centering\small
 \caption{Kế hoạch tám tuần theo đầu ra có thể kiểm tra}
 \begin{tabularx}{\linewidth}{L{1.7cm}XX}\toprule
 Tuần & Hạng mục & Điều kiện đánh giá\\\midrule
-1--2 & Triển khai lên môi trường thật (Vercel, Supabase, Brevo), cấu hình tên miền và sao lưu. & Chạy lại trọn vòng đời một giải mẫu trên môi trường triển khai, gửi thư thật, khôi phục được từ bản sao lưu.\\
+1--2 & Chuyển bản POC đang chạy trên Vercel (giao diện Next.js), Render (máy chủ NestJS), Supabase (PostgreSQL) và Brevo (gửi thư) sang môi trường chính thức: mua tên miền riêng, cấu hình sao lưu. & Chạy lại trọn vòng đời một giải mẫu trên môi trường triển khai, gửi thư thật, khôi phục được từ bản sao lưu.\\
 3--4 & Thuê hoặc mượn bộ đầu đọc RFID và chip qua một đơn vị tính giờ; viết bộ chuyển định dạng cho Bridge. & Đo tỷ lệ đọc sót, độ lệch đồng hồ và độ trễ đến trang tra cứu khi nhiều VĐV qua thảm cùng lúc (KT-10, KT-11, KT-19--KT-22).\\
 5--6 & Kiểm thử tải 50--100 VĐV đồng thời và kiểm thử khả dụng với ban tổ chức, nhân viên quầy, VĐV ngoài nhóm. & Có số đo P95 của các API chính và danh sách lỗi khả dụng đã sửa.\\
 7 & Bổ sung đối soát tự động với ngân hàng hoặc cổng thanh toán, chuyển nhượng BIB. & Đơn được xác nhận thanh toán không cần đối soát tay; chuyển nhượng giữ lịch sử đầy đủ.\\
@@ -95,4 +65,4 @@ Tuần & Hạng mục & Điều kiện đánh giá\\\midrule
 \bottomrule\end{tabularx}\end{table}
 
 \subsection{Kết luận}
-Giá trị của thiết kế nằm ở khả năng giải thích một kết quả từ hồ sơ ban đầu đến phiên bản đã công bố. Một lượt đọc có thể được bảo toàn làm chứng cứ mà vẫn chưa đủ điều kiện tính hạng. Nhóm đã chạy trọn một giải mô phỏng trên giao diện, từ đăng ký, đối soát, phát kit, ghi nhận RFID mô phỏng đến xác minh, công bố, khiếu nại và hiệu chỉnh sau công bố. Việc tiếp theo cần ưu tiên là lặp lại kịch bản này với đầu đọc RFID thật và trên môi trường triển khai để đo các chỉ số còn thiếu.
+SprintHub liên kết hồ sơ đăng ký, BIB, chip và từng lượt đọc tại trạm, nên mỗi kết quả trên bảng xếp hạng đều truy ngược được tới dữ liệu gốc và các lần sửa. Một lượt đọc đáng ngờ vẫn được lưu làm bằng chứng nhưng không được tính hạng cho tới khi có người xác minh. Nhóm đã chạy trọn một giải mô phỏng trên giao diện, từ đăng ký, đối soát, phát kit, ghi nhận RFID đến xác minh, công bố, khiếu nại và hiệu chỉnh, và đã triển khai bản POC trên Internet. Bước tiếp theo là chạy lại kịch bản này với đầu đọc RFID thật và với một ban tổ chức thật.

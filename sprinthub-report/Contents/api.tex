@@ -1,7 +1,7 @@
-\section{Đối chiếu hợp đồng HTTP}\label{app:api}
-Hợp đồng v4 \cite{api} quy định 90 mã nghiệp vụ dưới tiền tố \texttt{/api/v1/}. API-39 mở rộng đăng ký nhóm. API-43 có hai phương thức nên danh mục gồm 91 thao tác. Đối chiếu với controller ở \texttt{e67701f} xác nhận đủ 91 cặp phương thức và đường dẫn. Năm đường GET khác phục vụ trang gốc, ba phép kiểm tra sức khỏe và tải minh chứng khiếu nại. Để đánh giá phản hồi, quyền và giao dịch, cần kiểm thử từng luồng.
+\section{Danh mục API}\label{app:api}
+Máy chủ cung cấp 103 API, tất cả nằm dưới tiền tố \texttt{/api/v1/}. API-43 nhận cả GET và POST trên cùng đường dẫn nên danh mục có 104 dòng. Ngoài ra còn năm đường GET phục vụ trang gốc, kiểm tra tình trạng máy chủ và tải minh chứng khiếu nại.
 \subsection{Các thao tác cần lưu ý khi tích hợp}
-Bảng~\ref{tab:luu-y-tich-hop} chọn 24 mã có điều kiện liên quan tới nhiều bước nghiệp vụ. Các số trong cột đầu mang tiền tố API-. Với API-43 cần kiểm tra cả hai phương thức trên cùng đường dẫn \cite{api,src}.
+Bảng~\ref{tab:luu-y-tich-hop} chọn 24 mã có điều kiện liên quan tới nhiều bước nghiệp vụ. Các số trong cột đầu mang tiền tố API-.
 
 \begin{table}[H]\centering\small
 \caption{Các điều kiện tích hợp và kiểm thử của 24 mã API}\label{tab:luu-y-tich-hop}
@@ -21,7 +21,7 @@ Mã API & Điểm cần kiểm tra khi tích hợp\\\midrule
 \subsection{Danh mục phương thức và đường dẫn}
 \begingroup\footnotesize\renewcommand{\arraystretch}{1.08}
 \begin{longtable}{L{1.5cm}L{2.05cm}L{1.6cm}L{9.2cm}}
-\caption{Danh mục thao tác theo hợp đồng v4}\\
+\caption{Danh mục thao tác của máy chủ}\\
 \toprule \textbf{Mã} & \textbf{Ca sử dụng} & \textbf{HTTP} & \textbf{Đường dẫn}\\\midrule\endfirsthead
 \toprule \textbf{Mã} & \textbf{Ca sử dụng} & \textbf{HTTP} & \textbf{Đường dẫn}\\\midrule\endhead
 \bottomrule\endfoot
@@ -116,5 +116,18 @@ API-87 & UC12.2 & GET & \texttt{organizer/\allowbreak{}distances/\allowbreak{}\{
 API-88 & UC12.3 & GET & \texttt{runner/\allowbreak{}results/\allowbreak{}\{ma\allowbreak{}KQ\_\allowbreak{}VDV\}/\allowbreak{}certificate}\\
 API-89 & UC13 & GET & \texttt{public/\allowbreak{}distances/\allowbreak{}\{ma\allowbreak{}Cu\allowbreak{}Ly\}/\allowbreak{}result-versions}\\
 API-90 & UC13 & GET & \texttt{public/\allowbreak{}\{scope\}/\allowbreak{}\{id\}/\allowbreak{}leaderboard}\\
+API-91 & UC10.1 & GET & \texttt{operator/\allowbreak{}distances/\allowbreak{}\{maCuLy\}/\allowbreak{}results}\\
+API-92 & UC08 & GET & \texttt{organizer/\allowbreak{}stations/\allowbreak{}\{maTram\}/\allowbreak{}credential}\\
+API-93 & UC08 & POST & \texttt{organizer/\allowbreak{}stations/\allowbreak{}\{maTram\}/\allowbreak{}credential}\\
+API-94 & UC08 & DELETE & \texttt{organizer/\allowbreak{}stations/\allowbreak{}\{maTram\}/\allowbreak{}credential}\\
+API-95 & UC08 & GET & \texttt{staff/\allowbreak{}stations/\allowbreak{}\{maTram\}/\allowbreak{}summary}\\
+API-96 & UC04.2 & GET & \texttt{users/\allowbreak{}me/\allowbreak{}assignments}\\
+API-97 & UC01.2 & PUT & \texttt{users/\allowbreak{}me/\allowbreak{}password}\\
+API-98 & UC12.2 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{maGiai\}/\allowbreak{}certificate-template}\\
+API-99 & UC12.2 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{maGiai\}/\allowbreak{}certificate-template/\allowbreak{}background}\\
+API-100 & UC11.1 & GET & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{maGiai\}/\allowbreak{}notifications}\\
+API-101 & UC06.2 & GET & \texttt{staff/\allowbreak{}races/\allowbreak{}\{maGiai\}/\allowbreak{}race-kit/\allowbreak{}handovers}\\
+API-102 & UC02 & PUT & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{maGiai\}/\allowbreak{}payment-qr}\\
+API-103 & UC02 & DELETE & \texttt{organizer/\allowbreak{}races/\allowbreak{}\{maGiai\}/\allowbreak{}payment-qr}\\
 \end{longtable}
 \endgroup

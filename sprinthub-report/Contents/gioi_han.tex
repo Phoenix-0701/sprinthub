@@ -18,14 +18,14 @@ Phần này nêu những gì nhóm \emph{chưa thể} kiểm chứng trong đi�
   \item \textbf{Ràng buộc tần số.} Thiết bị RFID UHF dùng tại Việt Nam phải hoạt động trong băng tần được phép (918--923\,MHz theo Thông tư 46/2016/TT-BTTTT, sửa đổi bởi Thông tư 18/2018/TT-BTTTT) \cite{ref25}. Thiết bị mua từ thị trường khác có thể dùng băng tần không phù hợp, nên không thể mua tạm một đầu đọc giá rẻ trên sàn thương mại điện tử để thử.
 \end{itemize}
 
-\textbf{Cách nhóm xử lý.} Nhóm xây dựng trình mô phỏng ba thảm (START, CP1, FINISH) phát lượt đọc theo cùng định dạng TCP của decoder, cùng RFID Bridge có kho đệm tại trạm, chống gửi trùng và đồng bộ lại khi mất mạng. 71 phép thử tự động của mô-đun RFID đều đạt \cite{test}. Phần giao thức, hàng chờ, xác nhận (ACK), đối soát và xử lý lượt trùng vì vậy đã được kiểm tra trên phần mềm.
+\textbf{Cách nhóm xử lý.} Nhóm xây dựng trình mô phỏng ba thảm (START, CP1, FINISH) phát lượt đọc theo cùng định dạng TCP của decoder, cùng RFID Bridge có kho đệm tại trạm, chống gửi trùng và đồng bộ lại khi mất mạng. Cả 71 phép thử tự động của mô-đun RFID đều đạt (Mục~\ref{subsec:kiemthu-v4}). Phần giao thức, hàng chờ, xác nhận (ACK), đối soát và xử lý lượt trùng vì vậy đã được kiểm tra trên phần mềm.
 
 \textbf{Những gì chưa kiểm chứng được.}
 \begin{itemize}[noitemsep]
   \item Tỷ lệ đọc sót khi nhiều vận động viên qua thảm cùng lúc, khi chip gắn trên BIB bị cơ thể hoặc nước che chắn.
   \item Ảnh hưởng của vị trí và góc đặt ăng-ten, chiều rộng thảm, tốc độ chạy qua thảm.
   \item Độ lệch đồng hồ thật của đầu đọc theo thời gian và khi mất nguồn; các con số ở Chương~5 dùng đồng hồ máy tính mô phỏng.
-  \item Khả năng tương thích với định dạng dữ liệu riêng của từng hãng (RACE RESULT, MYLAPS, ChronoTrack); Bridge hiện đọc định dạng do nhóm định nghĩa theo mô tả công khai.
+  \item Khả năng tương thích với định dạng dữ liệu riêng của từng hãng (RACE RESULT, MYLAPS, ChronoTrack); Bridge hiện đọc theo mô tả công khai của giao thức RACE RESULT 2.9 và mới thử với decoder mô phỏng; chưa hỗ trợ MYLAPS hay ChronoTrack.
   \item Thời gian thực tế từ lúc chip qua thảm đến lúc trang theo dõi công khai cập nhật.
 \end{itemize}
 Vì vậy các kịch bản KT-10, KT-11 và KT-19 đến KT-22 trong Bảng truy vết ở Mục~\ref{subsec:danh-gia} mới được kiểm tra ở mức phần mềm.
@@ -37,7 +37,7 @@ Giao diện hiện chỉ cho vận động viên chuyển khoản qua mã QR ng�
 \begin{itemize}[noitemsep]
   \item Toàn bộ ảnh chụp và số liệu dùng dữ liệu thử do nhóm tạo. Hệ thống chưa được dùng cho một giải có vận động viên thật.
   \item Nhóm chưa khảo sát mức độ dễ dùng với ban tổ chức, nhân viên quầy hay vận động viên ngoài nhóm phát triển.
-  \item Chưa chạy kiểm thử tải với 50--100 vận động viên đồng thời trên môi trường triển khai thật (Vercel, Supabase); quy mô này mới là quy mô mô phỏng.
+  \item Chưa chạy kiểm thử tải với 50--100 vận động viên đồng thời trên bản POC đã triển khai (Vercel, Render, Supabase); quy mô này mới là quy mô mô phỏng.
   \item Chưa kiểm chứng việc gửi thư số lượng lớn qua Brevo; phần lớn kiểm thử dùng chế độ ghi thư ra tệp cục bộ.
 \end{itemize}
 

@@ -1,18 +1,30 @@
+\begin{onehalfspace}
 \mucdau{Lời cam đoan}
-\thieu{Dự thảo để các thành viên kiểm tra và ký xác nhận}
+Chúng em, các thành viên Nhóm 15, lớp L25, xin cam đoan đồ án chuyên ngành \textit{Xây dựng hệ thống hỗ trợ tổ chức và điều hành giải chạy phong trào} do nhóm chúng em thực hiện dưới sự hướng dẫn của ThS. Mai Đức Trung.
 
-Nhóm chúng tôi cam đoan chịu trách nhiệm về nội dung đồ án “Xây dựng hệ thống hỗ trợ tổ chức và điều hành giải chạy phong trào” do nhóm thực hiện dưới sự hướng dẫn của ThS. Mai Đức Trung. Nhóm ghi rõ nguồn tài liệu tham khảo, phân biệt dữ liệu mô phỏng với quan sát thực tế và trình bày phạm vi của các phép thử đã thực hiện.
+Chúng em đã cùng thực hiện các công việc từ tìm hiểu nghiệp vụ tổ chức giải chạy, phân tích yêu cầu, thiết kế hệ thống đến xây dựng và kiểm thử phần mềm. Đối với những nội dung kế thừa từ các công trình, tài liệu và nguồn tham khảo khác, chúng em đã ghi rõ nguồn trong báo cáo.
 
-\begin{flushright}Nhóm thực hiện\\Phạm Nguyễn Thế Anh\\Mai Xuân Bách\\Trần Ngọc Khánh Huy\end{flushright}
+Các số liệu và kết quả kiểm thử trong báo cáo được trình bày trung thực, kèm theo mô tả về điều kiện thử nghiệm và phạm vi sử dụng dữ liệu mô phỏng.
+
+Chúng em xin cùng chịu trách nhiệm trước Khoa và Nhà trường về lời cam đoan trên.
+
+\begin{flushright}\textbf{Nhóm sinh viên thực hiện}\par Phạm Nguyễn Thế Anh\\Mai Xuân Bách\\Trần Ngọc Khánh Huy\end{flushright}
 
 \mucdau{Lời cảm ơn}
-Nhóm chúng em xin cảm ơn ThS. Mai Đức Trung đã hướng dẫn nhóm thực hiện đồ án chuyên ngành. Chúng em cảm ơn quý thầy cô Khoa Khoa học và Kỹ thuật Máy tính, Trường Đại học Bách khoa, đã trang bị cho nhóm kiến thức về phân tích yêu cầu, cơ sở dữ liệu và kỹ thuật phần mềm để vận dụng vào đề tài này.
+Chúng em xin gửi lời cảm ơn chân thành đến ThS. Mai Đức Trung, giảng viên đã trực tiếp hướng dẫn chúng em thực hiện đồ án chuyên ngành này. Chúng em trân trọng thời gian thầy đã dành để lắng nghe, trao đổi và góp ý cho nhóm trong suốt quá trình thực hiện đề tài.
+
+Trong quá trình xây dựng SprintHub, chúng em học được cách nhìn nhận cùng một vấn đề từ nhiều góc độ. Chẳng hạn, khi một vận động viên đã về đích nhưng thiếu dữ liệu tại một trạm, ban tổ chức cần có căn cứ để xác minh thành tích, còn vận động viên cần biết kết quả của mình được xem xét như thế nào. Sự hướng dẫn của thầy đã giúp chúng em cân nhắc kỹ hơn nhu cầu của từng người dùng khi thiết kế hệ thống.
+
+Chúng em cũng xin chân thành cảm ơn quý thầy cô Khoa Khoa học và Kỹ thuật Máy tính, Trường Đại học Bách khoa, Đại học Quốc gia Thành phố Hồ Chí Minh. Những kiến thức về phân tích yêu cầu, thiết kế cơ sở dữ liệu và kiểm thử phần mềm mà quý thầy cô đã truyền đạt là nền tảng để chúng em cùng xây dựng và đánh giá hệ thống.
+
+Qua đồ án này, chúng em nhận thấy mình vẫn còn nhiều điều cần học hỏi, nhất là về cách đánh giá phần mềm trong điều kiện vận hành thực tế. Chúng em kính mong nhận được những góp ý của quý thầy cô để tiếp tục hoàn thiện đề tài.
+
+Chúng em xin chân thành cảm ơn!
 
 \mucdau{Tóm tắt}
-Một vận động viên có thể đã thanh toán nhưng chưa được duyệt, đã nhận bộ vật phẩm nhưng chưa qua vạch xuất phát, hoặc đã qua đích nhưng thiếu bằng chứng ở một trạm bắt buộc. Nếu chỉ lưu một trạng thái chung, ban tổ chức khó giải thích vì sao vận động viên chưa có tên trên bảng xếp hạng.
+Tại một giải chạy phong trào, ban tổ chức cần đối chiếu hồ sơ đăng ký của từng vận động viên với thời gian qua các trạm kiểm soát để xác định thành tích và thứ hạng. Khi các bộ phận quản lý dữ liệu riêng lẻ, việc xác minh kết quả trở nên khó khăn, nhất là khi vận động viên đã về đích nhưng thiếu dữ liệu tại một trạm bắt buộc.
 
-SprintHub liên kết hồ sơ đăng ký, số báo danh, lịch sử gán thẻ RFID và các lượt đọc tại trạm. Ban tổ chức kiểm soát việc duyệt và công bố. Nhân sự tại chỗ ghi nhận bàn giao và bằng chứng dự phòng. Người phụ trách chuyên môn xử lý bất thường trong phạm vi được giao. Vận động viên có thể yêu cầu xem xét kết quả của mình. Người xem tra cứu dữ liệu mà giải cho phép công khai.
+Để giải quyết bài toán này, nhóm xây dựng \textbf{SprintHub}, một hệ thống web hỗ trợ tổ chức và điều hành giải chạy từ khâu tiếp nhận đăng ký đến khi công bố kết quả. Hệ thống liên kết hồ sơ đăng ký, số báo danh và lịch sử gán thẻ nhận dạng bằng sóng vô tuyến (RFID) với từng lượt đọc thẻ tại trạm. Nhờ đó, khi phát hiện bất thường, người phụ trách chuyên môn có thể đối chiếu dữ liệu từ đầu đọc với ghi nhận của nhân viên tại trạm trước khi xác nhận kết quả. Vận động viên có thể tra cứu thành tích và gửi yêu cầu xem xét lại kết quả của mình. Khán giả có thể theo dõi tiến trình thi đấu và bảng xếp hạng do ban tổ chức công bố.
 
-Báo cáo đối chiếu 22 ca sử dụng với đặc tả hệ thống và hợp đồng API phiên bản 4 và mã nguồn ngày 18/12/2026. Hệ thống đã có các mô-đun nghiệp vụ trên máy chủ và trình mô phỏng ba thảm. Theo kết quả nhóm ghi nhận tại phiên bản \texttt{e67701f}, 422/422 ca kiểm thử tự động đạt trên môi trường cục bộ, trong đó có 71 ca RFID. Các phép thử đồng thời trên PostgreSQL được thống kê riêng. Giao diện Next.js đã phủ cả 22 ca sử dụng và được chạy thử trọn một vòng đời giải với dữ liệu mẫu. Khả năng chịu tải và độ chính xác khi dùng thiết bị thật cần được đo riêng.
-
-\textbf{Từ khóa:} giải chạy phong trào, RFID, đối soát, xếp hạng, phiên bản kết quả.
+Trong phạm vi đồ án, nhóm đã xây dựng giao diện cho 22 ca sử dụng và chạy thử toàn bộ quy trình tổ chức một giải chạy với dữ liệu mẫu. Cả 422 ca kiểm thử tự động trên môi trường cục bộ đều đạt, trong đó có 71 ca kiểm thử liên quan đến RFID. Nhóm đã sử dụng bộ mô phỏng để kiểm tra cách hệ thống xử lý dữ liệu khi mất kết nối hoặc khi một lượt đọc được gửi nhiều lần. Khả năng chịu tải của hệ thống và độ chính xác khi ghi nhận thời gian bằng thiết bị RFID thực tế vẫn cần được đánh giá tại hiện trường.
+\end{onehalfspace}

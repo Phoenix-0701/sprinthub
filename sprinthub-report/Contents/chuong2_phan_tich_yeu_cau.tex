@@ -15,7 +15,7 @@
 
 Tác nhân là vai trò tương tác với hệ thống để đạt mục tiêu; bên liên quan có thể tham gia tổ chức nhưng không trực tiếp dùng phần mềm. Một người có thể kiêm nhiều vai trò được phân công; hệ thống không tạo một loại tài khoản cho mọi chức danh tại sự kiện.
 
-Chủ giải mời nhân sự bằng email, chọn nhiệm vụ và phạm vi quyền. Lời mời có hiệu lực bảy ngày, kể cả khi người nhận đã có tài khoản. Phân công chỉ có hiệu lực sau khi người nhận đăng nhập bằng tài khoản có email đã xác minh trùng với địa chỉ được mời và chấp nhận qua API-11. Người chưa có tài khoản cần đăng ký và xác minh email trước bước này \cite{pt,api}.
+Chủ giải mời nhân sự bằng email, chọn nhiệm vụ và phạm vi quyền. Lời mời có hiệu lực bảy ngày, kể cả khi người nhận đã có tài khoản. Phân công chỉ có hiệu lực sau khi người nhận đăng nhập bằng tài khoản có email đã xác minh trùng với địa chỉ được mời và chấp nhận qua API-11. Nếu người được mời chưa có tài khoản, họ phải đăng ký và xác minh email trước.
 
 Chủ giải có thể giao cho PTCM quyền kiểm tra hoặc bổ sung mốc. Nhân viên trạm lập phiếu dự phòng để cung cấp bằng chứng. Chủ giải giữ quyền chốt, công bố, hiệu chỉnh sau chốt, quản lý mẫu chứng nhận và xuất báo cáo.
 
@@ -39,8 +39,7 @@ Nhân viên phát kit & Tra QR hoặc BIB, kiểm tra giám hộ, gán hoặc th
 Nhân viên checkpoint/đích & Ghi BIB, giờ quan sát và sự cố tại trạm được giao. & Không tự sửa thành tích. Chỉ được báo nhịp bằng tài khoản ở trạm chưa gán Bridge. \\
 Vận động viên (Runner) & Đăng ký, thanh toán, theo dõi hồ sơ, kết quả; khiếu nại và tải chứng nhận. & Không tự sửa dữ liệu thi đấu. \\
 Người xem & Xem giải, tra BIB, bản đồ và kết quả công khai. & Không cần đăng nhập; không truy cập hồ sơ riêng tư. \\
-Quản trị hệ thống (Admin) & Vai trò dự kiến trong UC01.2. & Chưa có API quản trị độc lập. Organizer quản lý nhân sự của giải mình. \\
-Cổng thanh toán/ngân hàng & VNPay Sandbox gửi IPN qua GET. API-43 nhận POST để mô phỏng. & Chủ giải đối soát biên lai chuyển khoản thủ công. \\
+Ngân hàng của ban tổ chức & Nhận tiền chuyển khoản qua mã QR của giải; VĐV nộp ảnh biên lai qua API-44. & Chủ giải đối soát biên lai thủ công. Luồng VNPay Sandbox (API-42, API-43) chỉ còn ở máy chủ, giao diện không dùng. \\
 Đầu đọc và RFID Bridge & Bridge đọc dữ liệu từ decoder qua TCP, lưu cục bộ và gửi theo khóa trạm. & Kiểm thử với bộ mô phỏng. Cần đo riêng trên thiết bị thật. \\
 Dịch vụ email & Gửi thư xác minh, khôi phục tài khoản và thông báo. & Khi gửi lỗi, hệ thống giữ giao dịch nghiệp vụ đã ghi. \\
 \end{longtable}
@@ -62,9 +61,9 @@ Hệ thống kiểm tra quyền theo thao tác, giải và trạm ở từng yê
 \subsection{Yêu cầu chức năng}
 \label{subsec:yeu-cau-chuc-nang}
 
-Các bảng dưới đây trình bày 26 yêu cầu và tiêu chí kiểm chứng theo mục 6 của đặc tả hệ thống v4 \cite{pt}. Hợp đồng API v4 quy định quyền thực hiện từng thao tác \cite{api}. Mục~\ref{subsec:pham-vi-thuc-te} đối chiếu các tiêu chí với khả năng hiện có của máy chủ. Kết quả kiểm thử được trình bày riêng tại Mục~\ref{subsec:kiemthu-v4}.
+Từ các ca sử dụng, nhóm rút ra 26 yêu cầu chức năng, trình bày theo từng nhóm người dùng trong các bảng dưới đây. Mỗi yêu cầu đi kèm tiêu chí để kiểm tra; mức đáp ứng thực tế được đối chiếu ở Mục~\ref{subsec:pham-vi-thuc-te}.
 
-\subsubsection{Tài khoản và phân quyền (mọi người dùng, Admin)}
+\subsubsection{Tài khoản và phân quyền (mọi người dùng)}
 
 \begin{longtable}{L{1.4cm} L{5.4cm} L{8cm}}
 \caption{Tài khoản và phân quyền}\\
@@ -231,12 +230,11 @@ Nhân viên checkpoint/đích & FR-01, FR-03 (nhận lời mời), FR-12 (phiế
 Đầu đọc và RFID Bridge & FR-11 (nhịp trạm), FR-12, FR-13 \\
 Vận động viên (Runner) & FR-01, FR-02, FR-07, FR-18, FR-19, FR-24--FR-26 \\
 Người xem & FR-18, FR-19 \\
-Quản trị hệ thống & FR-01 theo UC01.2. Quyền FR-03 thuộc Organizer trong API-33 đến API-37. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-PTCM có quyền xem kết quả tạm được xem bảng điều hành qua API-56. Chỉ chủ giải được phát súng, chỉnh giờ súng và đóng hoặc hủy qua API-58 đến API-60. Trạm đã gán Bridge báo nhịp bằng khóa trạm. API-57 cũng nhận phiên của nhân viên trực đúng trạm khi trạm chưa gán Bridge. Nhân viên hoặc chủ giải lập phiếu dự phòng qua API-63. Chỉ chủ giải nhập tệp dự phòng qua API-64 \cite{api}.
+PTCM có quyền xem kết quả tạm thời thì được xem bảng điều hành qua API-56. Chỉ chủ giải được phát súng, chỉnh giờ súng và đóng hoặc hủy qua API-58 đến API-60. Trạm đã gán Bridge báo nhịp bằng khóa trạm. API-57 cũng nhận phiên của nhân viên trực đúng trạm khi trạm chưa gán Bridge. Nhân viên hoặc chủ giải lập phiếu dự phòng qua API-63. Riêng việc nhập cả tệp dự phòng (API-64) chỉ chủ giải được làm.
 
 \subsubsection{Dữ liệu hồ sơ đăng ký}
 
@@ -267,7 +265,7 @@ Thông tin giám hộ & Khi người tham gia dưới 18 tuổi vào ngày thi �
 
 \subsubsection{Quy tắc nghiệp vụ chính}
 
-Các quy tắc BR-01 đến BR-23 được tóm lược từ mục 7 của đặc tả hệ thống v4 \cite{pt}. Các trường hợp cần đối chiếu nhiều trạng thái được trình bày ở Mục~\ref{subsec:trangthai}.
+Bảng~\ref{tab:quy-tac-nghiep-vu} gồm 23 quy tắc nghiệp vụ mà máy chủ phải tuân theo. Các quy tắc liên quan đến chuyển trạng thái được giải thích thêm ở Mục~\ref{subsec:trangthai}.
 
 \begin{longtable}{L{1.5cm} L{3.4cm} L{9.5cm}}
 \caption{Tóm tắt quy tắc nghiệp vụ}\label{tab:quy-tac-nghiep-vu}\\
@@ -291,7 +289,7 @@ BR-07 & Thời gian & Gun Time tính từ giờ súng của wave. Chip Time tín
 BR-08 & COT & Hạn trạm bằng giờ súng của wave cộng COT. API dùng phút, CSDL lưu giây. So mốc gốc trước làm tròn. Đúng hạn đạt, trễ 1 ms đã vượt. \\
 BR-09 & Chuỗi điểm & Thiếu CP bắt buộc, sai thứ tự, mốc tranh chấp hoặc thiếu căn cứ phải xác minh. Vượt COT khi đang chạy tạo cảnh báo. Chỉ đề xuất DNF sau khi đóng cự ly và đủ bằng chứng. \\
 BR-10 & Nguồn thời gian & Lưu giờ gốc và giờ nhận. Bridge đo sai lệch qua TCP, máy chủ dùng bốn mốc HTTP để quy đồng thời gian. Mốc kỹ thuật theo UTC. Lưu mẫu đo và độ bất định theo trạm, đầu đọc và hộp tham chiếu. \\
-BR-11 & Độ chính xác & Gun Time và Chip Time làm tròn lên giây để xếp hạng. Đặc tả v4 yêu cầu cắt phần lẻ của pace. Mục~\ref{subsec:vi-du-hang} minh họa chênh lệch hiển thị trong mã hiện hành. \\
+BR-11 & Độ chính xác & Gun Time và Chip Time làm tròn lên giây để xếp hạng. Pace hiển thị được làm tròn đến giây gần nhất. Ví dụ ở Mục~\ref{subsec:vi-du-hang}. \\
 BR-12 & Trạng thái thi đấu & Sau khi đóng, chỉ đề xuất DNS nếu wave có giờ súng và VĐV không có lượt đọc nào. Wave bị hủy trước súng, không có dấu tham gia thì ghi WAVE\_\allowbreak{}CANCELED, không lưu thời gian hay hạng. Nếu dữ liệu mâu thuẫn, mở lại xác minh. \\
 BR-13 & Hoàn thành hợp lệ & Chỉ FINISHED được xếp hạng. Phải có giờ súng, START cá nhân, FINISH và chuỗi CP bắt buộc hợp lệ, đạt COT. Xung đột thảm chung hoặc nghi lệch giờ chặn xác nhận hoàn thành ở API-68 và API-77. \\
 BR-14 & Phân hạng và pace & Gộp các wave cùng cự ly. Chung cuộc theo giới tính dùng Gun Time. Nhóm tuổi theo giới tính dùng Chip Time. Đồng hạng 1, 2, 2, 4. Chỉ tính pace khi có thời gian hợp lệ và quãng đường dương. \\
@@ -310,7 +308,7 @@ BR-23 & Chứng nhận & Ghim mẫu theo phiên bản. BTC tạo lô ở FINAL h
 \subsection{Yêu cầu phi chức năng}
 \label{subsec:yeu-cau-phi-chuc-nang}
 
-Các tiêu chí theo mục 8.1 của đặc tả v4 \cite{pt} hướng dẫn đánh giá chất lượng. Kết quả đã ghi nhận và giới hạn kiểm chứng được trình bày ở Chương 5. Các bất biến về dữ liệu và quyền có thể kiểm tra đúng/sai ngay; các ngưỡng hiệu năng và sai số cần được xác định cùng thiết bị, mạng và mật độ vận động viên. Với tổng khoảng 100 người đăng ký, chưa thể suy ra số yêu cầu mỗi giây hoặc số phiên đồng thời.
+Các yêu cầu phi chức năng chia thành hai loại. Yêu cầu về toàn vẹn dữ liệu và phân quyền kiểm tra được bằng kiểm thử tự động. Yêu cầu về hiệu năng và sai số thời gian phụ thuộc thiết bị, mạng và số VĐV, nên chỉ đo được khi có thiết bị và giải thật.
 
 \subsubsection{Tính khả dụng (UI/UX, responsive, khả năng tiếp cận)}
 
@@ -347,7 +345,7 @@ NFR-03 & Bảo vệ dữ liệu riêng tư và truy vết. & Kiểm tra giao di�
 \bottomrule
 \end{longtable}
 
-Khi đăng ký, máy chủ giới hạn mật khẩu từ 12 đến 128 ký tự và dùng scrypt với salt ngẫu nhiên. Các luồng xác minh email, đặt lại mật khẩu và làm mới phiên dùng mã riêng. Khi kiểm thử phải kiểm tra việc dùng lại mã cũ, thu hồi phiên và truy cập chéo giải. Cần xác nhận HTTPS tại môi trường triển khai và loại token, khóa trạm, số điện thoại khỏi ảnh minh chứng \cite{src}.
+Khi đăng ký, máy chủ giới hạn mật khẩu từ 12 đến 128 ký tự và dùng scrypt với salt ngẫu nhiên. Các luồng xác minh email, đặt lại mật khẩu và làm mới phiên dùng mã riêng. Khi kiểm thử phải kiểm tra việc dùng lại mã cũ, thu hồi phiên và truy cập chéo giải. Khi triển khai, mọi kết nối phải đi qua HTTPS, và ảnh chụp dùng làm minh chứng không được để lộ token, khóa trạm hay số điện thoại.
 
 \subsubsection{Hiệu năng và chất lượng thời gian đo}
 
@@ -367,7 +365,7 @@ NFR-08 & Đánh giá chất lượng thời gian đo. & Thử tại các ngưỡ
 \bottomrule
 \end{longtable}
 
-Đề xuất chạy hai lượt 50 và 100 VĐV với cùng chuỗi START, CP1, FINISH. Ghi riêng thời gian từ lúc đọc đến lúc máy chủ xác nhận và từ lúc xác nhận đến lúc tra cứu được. Báo cáo trung vị, P95, số lượt mất và số mốc trùng sau khi gửi bù. Ngưỡng cho phép xuất phát ở Chương 3 kiểm soát sai số đồng hồ, không thay thế số đo độ trễ này.
+Đề xuất chạy hai lượt 50 và 100 VĐV với cùng chuỗi START, CP1, FINISH. Ghi riêng thời gian từ lúc đọc đến lúc máy chủ xác nhận và từ lúc xác nhận đến lúc tra cứu được. Báo cáo trung vị, P95, số lượt mất và số mốc trùng sau khi gửi bù. Ngưỡng lệch đồng hồ cho phép xuất phát (Mục~\ref{subsec:xay-dung-ung-dung}) là một chỉ số khác, không thay cho số đo độ trễ này.
 
 \subsubsection{Toàn vẹn dữ liệu, tin cậy và khả năng khôi phục}
 
@@ -392,7 +390,7 @@ NFR-09 & Khôi phục và bảo trì. & Hướng dẫn chạy kiểm tra; thử 
 \subsubsection{Tình huống kiểm chứng trọng tâm}
 
 \begin{longtable}{L{1.4cm} L{5.7cm} L{7.7cm}}
-\caption{Kịch bản và kết quả mong đợi theo đặc tả hệ thống v4}\label{tab:kich-ban-kiem-chung}\\
+\caption{Kịch bản kiểm chứng và kết quả mong đợi}\label{tab:kich-ban-kiem-chung}\\
 \toprule
 \textbf{Mã} & \textbf{Tình huống} & \textbf{Kết quả mong đợi} \\
 \midrule
@@ -437,7 +435,7 @@ KT-26 & Gửi lô sai khung rồi lượt có ngày 2026-02-31. Thay chip trên 
 \subsection{Ràng buộc, giả định và các điểm cần xác nhận}
 \label{subsec:rang-buoc}
 
-\subsubsection{Ràng buộc} Đề bài của học phần, nhóm ba thành viên, nền tảng web, mô hình một ban tổ chức, quy mô mô phỏng 50--100 VĐV/giải và các giới hạn về phạm vi. Các lựa chọn kỹ thuật trình bày ở Chương 4. Môi trường triển khai chính thức chưa được xác nhận.
+\subsubsection{Ràng buộc} Đề bài của học phần, nhóm ba thành viên, nền tảng web, nhiều ban tổ chức dùng chung hệ thống nhưng mỗi ban chỉ quản lý giải của mình, quy mô mô phỏng 50--100 VĐV/giải và các giới hạn về phạm vi. Các lựa chọn kỹ thuật trình bày ở Chương 4. Trong học kỳ này, hệ thống được triển khai ở mức bản thử nghiệm khái niệm (POC) trên các nền tảng hosting có sẵn; môi trường chính thức và tên miền riêng được để lại cho học kỳ sau.
 
 \subsubsection{Giả định} Ban tổ chức chuẩn bị được tuyến GPX, bố trí nhân viên và kết nối tại điểm, có hướng dẫn tác nghiệp và cách ghi dự phòng. Phần mềm không tự bảo đảm nhân viên ghi đủ dữ liệu hoặc tuyến phù hợp chỉ vì tệp hợp lệ. Dữ liệu thử ưu tiên mô phỏng, chưa có đối tác hoặc thử nghiệm thực tế.
 

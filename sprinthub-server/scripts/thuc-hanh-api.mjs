@@ -34,8 +34,8 @@ const file = (bytes, name, type) => Object.assign(new Blob([bytes], { type }), {
 // Ảnh PNG 1x1 hợp lệ, dùng làm "bản có dấu mộc" và "biên lai chuyển khoản".
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
 
-async function account(email, hoTen) {
-  await call('API-01 đăng ký', 'POST', '/auth/register', { body: { email, password: PASSWORD, confirmPassword: PASSWORD, hoTen, sdt: '0901234567' } });
+async function account(email, hoTen, vaiTro = 'RUNNER') {
+  await call('API-01 đăng ký', 'POST', '/auth/register', { body: { email, password: PASSWORD, confirmPassword: PASSWORD, hoTen, sdt: '0901234567', vaiTro } });
   let link;
   for (let i = 0; i < 20 && !link; i++) {
     await sleep(500);
@@ -63,9 +63,7 @@ async function heartbeat(maTram, key, extra = {}) {
 try {
   const tag = Date.now().toString(36);
   console.log('=== 1. Tài khoản');
-  const btc = await account(`btc-${tag}@example.com`, 'Ban Tổ Chức Demo');
-  await db.organizer.create({ data: { id: btc.id } }); // không có API cấp quyền BTC
-  console.log('→ Đã thêm vai trò BTC bằng Prisma (bảng organizers)');
+  const btc = await account(`btc-${tag}@example.com`, 'Ban Tổ Chức Demo', 'ORGANIZER');
   const vdv = await account(`vdv-${tag}@example.com`, 'Nguyễn Văn An');
   await call('API-10 bổ sung hồ sơ', 'PUT', '/users/me/profile', { token: vdv.token, body: { hoTen: 'Nguyễn Văn An', sdt: '0901234567', gioiTinh: 'MALE', ngaySinh: '1998-08-20' } });
 
@@ -73,7 +71,7 @@ try {
   const race = await call('API-16 tạo giải', 'POST', '/organizer/races', { token: btc.token, body: {
     tenGiai: 'Sprinthub Demo Run ' + tag, moTa: 'Giải chạy thử', dieuLeUrl: 'https://example.com/dieu-le.pdf', phienBanDieuLe: '1.0',
     diaDiem: 'TP. Hồ Chí Minh', thoiGianToChuc: iso(48), hanMoDangKy: iso(-1), hanDongDangKy: iso(24), donViToChuc: 'CLB Chạy bộ',
-    quyMoDuKien: 100, thongTinLienHe: '0901234567', choPhepTheoDoiTrucTiep: true } });
+    quyMoDuKien: 100, thongTinLienHe: '0901234567', choPhepTheoDoiTrucTiep: true, dongYDieuKhoan: true } });
   const dist = await call('API-22 tạo cự ly', 'POST', `/organizer/races/${race.maGiai}/distances`, { token: btc.token, body: { tenCuLy: '5K', chieuDaiKm: 5, lePhi: 200000, sucChua: 50, tuoiToiThieu: 16, tienToBib: 'A', bibTu: 1, bibDen: 999 } });
   await call('API-25 nhóm tuổi', 'PUT', `/organizer/distances/${dist.maCuLy}/age-groups`, { token: btc.token, body: { ageGroups: [
     { tenNhom: 'Nam 16–39', gioiTinhPhanHang: 'MALE', tuoiMin: 16, tuoiMax: 39 }, { tenNhom: 'Nam 40+', gioiTinhPhanHang: 'MALE', tuoiMin: 40, tuoiMax: 99 },

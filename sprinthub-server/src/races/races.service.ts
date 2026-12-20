@@ -31,7 +31,9 @@ import { years } from '../registrations/classification.js';
 import { transact } from '../registrations/transactions.js';
 import { owner } from '../configuration/scope.js';
 import { cutoffMinutes } from '../configuration/checkpoint.js';
-import { makeWord, proofType, type Upload } from './dossier.js';
+import { makeWord, proofType, qrImage, type Upload } from './dossier.js';
+import { organizerTermsVersion } from './organizer-terms.js';
+import { dossierDocument } from './dossier-template.js';
 
 const states = {
   DRAFT: 'DRAFT',
@@ -333,6 +335,7 @@ export class RacesService {
       : [];
     return {
       ...view(r),
+      maQRThanhToan: r.paymentQrImage,
       cuLy: r.distances
         .filter(
           (d) =>
@@ -356,9 +359,22 @@ export class RacesService {
   async create(user: string, d: RaceInput) {
     if (!(await this.db.organizer.count({ where: { id: user } })))
       throw new ForbiddenException('Chỉ BTC được tạo giải.');
-    return view(
-      await this.db.race.create({ data: { organizerId: user, ...fields(d) } }),
-    );
+    return authTransaction(this.db, async (tx) => {
+      const race = await tx.race.create({
+        data: { organizerId: user, ...fields(d) },
+      });
+      // Lưu bằng chứng BTC đã đồng ý điều khoản tại thời điểm tạo giải.
+      await tx.auditLog.create({
+        data: {
+          entityType: 'RACE',
+          entityId: race.id,
+          action: 'ACCEPT_ORGANIZER_TERMS',
+          actorUserId: user,
+          afterData: { phienBanDieuKhoan: organizerTermsVersion },
+        },
+      });
+      return view(race);
+    });
   }
   clone(user: string, id: string, d: CloneInput) {
     return authTransaction(this.db, async (tx) => {
@@ -551,75 +567,11 @@ export class RacesService {
     return authTransaction(this.db, async (tx) => {
       const r = await owned(tx, id, user);
       ready(r);
-      const content = makeWord([
-        'HỒ SƠ XIN PHÉP TỔ CHỨC GIẢI CHẠY',
-        r.name,
-        r.description ?? '',
-        'Đơn vị: ' + r.organizationUnit,
-        'Địa điểm: ' + r.location,
-        'Ngày thi đấu (UTC): ' + r.eventDate?.toISOString(),
-        'Đăng ký (UTC): ' +
-          r.registrationOpensAt?.toISOString() +
-          ' — ' +
-          r.registrationDeadline?.toISOString(),
-        'Điều lệ: ' + r.rulesVersion + ' — ' + r.rulesUrl,
-        'Quy mô: ' + r.expectedParticipants,
-        'Liên hệ: ' + r.contactInfo,
-        'Thời hạn khiếu nại (giờ): ' + r.complaintWindowHours,
-        'COT được tính từ giờ súng thực tế của wave của từng VĐV. Qua trạm đúng hạn vẫn đạt.',
-        ...r.distances.flatMap((c) => [
-          'Cự ly ' +
-            c.name +
-            ' — ' +
-            c.distanceKm.toString() +
-            ' km, lệ phí ' +
-            c.entryFee.toString() +
-            ' VND',
-          'Sức chứa: ' +
-            (c.capacity ?? 'Chưa đặt') +
-            ', tuổi tối thiểu: ' +
-            (c.minAge ?? 'Chưa đặt'),
-          'Tuyến GPX: ' +
-            (c.gpxFileUrl?.startsWith('data:')
-              ? 'Đã đính kèm trong cấu hình tuyến'
-              : (c.gpxFileUrl ?? 'Chưa có')),
-          ...c.ageGroups.map(
-            (a) =>
-              'Nhóm ' +
-              a.label +
-              ': ' +
-              a.minAge +
-              '–' +
-              a.maxAge +
-              ' (' +
-              (a.genderCategory ?? 'Chung') +
-              ')',
-          ),
-          ...c.checkpoints.map(
-            (p) =>
-              'Trạm ' +
-              p.sequenceOrder +
-              ' ' +
-              (p.name ?? p.checkpointType) +
-              ' — km ' +
-              p.cumulativeDistanceKm.toString() +
-              '; COT (phút): ' +
-              (cutoffMinutes(p.cutoffDurationSeconds) ?? 'Chưa đặt'),
-          ),
-          ...c.startWaves.map(
-            (w) =>
-              'Đợt ' +
-              w.name +
-              ' — ' +
-              (w.scheduledStartTime?.toISOString() ?? 'Chưa ấn định'),
-          ),
-        ]),
-        'Xác nhận của cơ quan có thẩm quyền',
-        'Chữ ký và dấu mộc:',
-        ' ',
-        ' ',
-        ' ',
-      ]);
+      const owner = await tx.user.findUnique({
+        where: { id: user },
+        select: { fullName: true },
+      });
+      const content = makeWord(dossierDocument(r, owner?.fullName ?? ''));
       const data = {
         wordContent: new Uint8Array(content),
         wordFileUrl: 'db:dossier/' + id + '/word',
@@ -635,6 +587,21 @@ export class RacesService {
         data: { status: 'PENDING_APPROVAL' },
       });
       return content;
+    });
+  }
+  /** BTC tải ảnh QR nhận tiền của chính họ; null để gỡ. Sprinthub không thu hộ. */
+  paymentQr(user: string, id: string, file?: Upload | null) {
+    return authTransaction(this.db, async (tx) => {
+      const r = await owned(tx, id, user);
+      if (['FINISHED', 'CANCELLED'].includes(r.status))
+        throw new ConflictException('Giải đã kết thúc hoặc đã hủy.');
+      const image = file === null ? null : qrImage(file);
+      await tx.race.update({
+        where: { id },
+        data: { paymentQrImage: image },
+        select: { id: true },
+      });
+      return { maGiai: id, maQRThanhToan: image };
     });
   }
   submit(user: string, id: string, file?: Upload) {
@@ -668,6 +635,7 @@ export class RacesService {
           afterData: {
             status: 'APPROVED',
             camKet100: true,
+            phienBanDieuKhoan: organizerTermsVersion,
             proofType: mime,
             snapshot: JSON.parse(
               JSON.stringify({

@@ -5,6 +5,7 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   Length,
@@ -43,6 +44,15 @@ export class RegisterDto extends EmailDto {
   @IsString()
   @Matches(/^\+?[0-9]{9,15}$/)
   sdt: string;
+  @ApiPropertyOptional({
+    enum: ['RUNNER', 'ORGANIZER'],
+    default: 'RUNNER',
+    description:
+      'ORGANIZER cấp thêm quyền Ban tổ chức. Mọi tài khoản đều có vai VĐV.',
+  })
+  @IsOptional()
+  @IsIn(['RUNNER', 'ORGANIZER'])
+  vaiTro?: 'RUNNER' | 'ORGANIZER';
 }
 export class LoginDto extends EmailDto {
   @ApiProperty() @IsString() @Length(1, 128) password: string;

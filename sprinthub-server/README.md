@@ -119,7 +119,8 @@ npm run start:prod
 ## 6. Cấu hình tích hợp và tệp cục bộ
 
 - Mặc định, **email** thử được ghi vào `.local-mail/`. Để gửi thật, đặt `MAIL_MODE=brevo`, điền `BREVO_API_KEY` và địa chỉ người gửi đã xác minh vào `MAIL_FROM_EMAIL`.
-- Để thử **thanh toán** qua VNPAY Sandbox, cấu hình `VNP_TMN_CODE`, `VNP_HASH_SECRET` và `VNP_RETURN_URL` của môi trường thử.
+- **Thanh toán**: giao diện không còn dùng VNPAY; BTC tải mã QR ngân hàng của họ, VĐV chuyển khoản rồi gửi biên lai. Các route VNPAY vẫn còn ở back-end nhưng không được gọi.
+- **Deploy** (Vercel, host back-end, Supabase) và danh sách biến môi trường: xem mục [Triển khai](../README.md#triển-khai-deploy) ở README gốc.
 - Trong **Git**, hai README và `.env.example` được phép đưa lên repo. Thư mục `docs/`, `.local-mail/`, các tệp `.env`, `.env.local` và tài liệu làm việc được giữ tại máy. Các script, Prisma schema và migration SQL nằm trong mã nguồn dùng chung.
 
 ## 7. Demo RFID trên một laptop

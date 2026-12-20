@@ -85,6 +85,7 @@ export class AuthService {
             phone: dto.sdt,
             accountStatus: 'PENDING_VERIFICATION',
             runner: { create: {} },
+            ...(dto.vaiTro === 'ORGANIZER' && { organizer: { create: {} } }),
           },
         });
         await this.issue(tx, user.id, email, 'VERIFY_EMAIL');

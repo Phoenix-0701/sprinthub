@@ -173,7 +173,32 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
       })
       .expect(409);
   });
-  it('rejects invalid DTOs, password mismatch and self-assigned roles', async () => {
+  it('grants the Organizer role only when vaiTro=ORGANIZER is chosen at sign-up', async () => {
+    const body = {
+      password,
+      confirmPassword: password,
+      hoTen: 'An',
+      sdt: '0901234567',
+    };
+    await post('register')
+      .send({ ...body, email: 'btc@test.invalid', vaiTro: 'ORGANIZER' })
+      .expect(201);
+    await post('register')
+      .send({ ...body, email: 'vdv@test.invalid', vaiTro: 'RUNNER' })
+      .expect(201);
+    const [btc, vdv] = await Promise.all(
+      ['btc@test.invalid', 'vdv@test.invalid'].map((email) =>
+        prisma.user.findUniqueOrThrow({
+          where: { email },
+          include: { organizer: true, runner: true },
+        }),
+      ),
+    );
+    expect(btc.organizer).not.toBeNull();
+    expect(btc.runner).not.toBeNull();
+    expect(vdv.organizer).toBeNull();
+  });
+  it('rejects invalid DTOs, password mismatch and unknown self-assigned roles', async () => {
     await post('register')
       .send({
         email: 'wrong',
@@ -192,6 +217,9 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
     };
     await post('register')
       .send({ ...body, role: 'ORGANIZER' })
+      .expect(400);
+    await post('register')
+      .send({ ...body, vaiTro: 'ADMIN' })
       .expect(400);
     expect(
       (
@@ -811,7 +839,11 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
       operations
         .map((op) => op.summary.split(' ')[0])
         .sort((a, b) => a.localeCompare(b)),
-    ).toEqual(Array.from({ length: 11 }, (_, i) => 'API-' + (45 + i)));
+    ).toEqual(
+      [...Array.from({ length: 11 }, (_, i) => 'API-' + (45 + i)), 'API-101'].sort(
+        (a, b) => a.localeCompare(b),
+      ),
+    );
     expect(operations.every((op) => op.security?.length)).toBe(true);
     const distance = doc.components.schemas.DistanceInput;
     expect(distance.properties.bibTu.default).toBe(1);

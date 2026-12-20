@@ -33,6 +33,7 @@ export function configurationScenarios(
             donViToChuc: 'BTC',
             quyMoDuKien: 100,
             thongTinLienHe: 'BTC',
+            dongYDieuKhoan: true,
           })
           .expect(201)
       ).body.maGiai as string;

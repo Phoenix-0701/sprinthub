@@ -32,17 +32,25 @@ export function raceScenarios(
       quyMoDuKien: 200,
       thongTinLienHe: 'BTC@example.org',
     };
-    await http.post(base).send(d).expect(401);
-    await http.post(base).set('Authorization', token).send(d).expect(403);
+    const agreed = { ...d, dongYDieuKhoan: true };
+    await http.post(base).send(agreed).expect(401);
+    await http.post(base).set('Authorization', token).send(agreed).expect(403);
     await prisma.organizer.create({ data: { id: owner.user.id } });
     await http
       .post(base)
       .set('Authorization', token)
-      .send({ ...d, hanMoDangKy: d.thoiGianToChuc })
+      .send({ ...agreed, hanMoDangKy: d.thoiGianToChuc })
       .expect(400);
+    // Tạo giải bắt buộc BTC đồng ý điều khoản; bằng chứng nằm trong audit log.
+    await http.post(base).set('Authorization', token).send(d).expect(400);
     const id = (
-      await http.post(base).set('Authorization', token).send(d).expect(201)
+      await http.post(base).set('Authorization', token).send(agreed).expect(201)
     ).body.maGiai as string;
+    expect(
+      await prisma.auditLog.count({
+        where: { entityId: id, action: 'ACCEPT_ORGANIZER_TERMS' },
+      }),
+    ).toBe(1);
     const url = base + '/' + id;
     const staff = await active('specialist@test.invalid');
     const specialist = 'Bearer ' + staff.session.accessToken;
@@ -142,6 +150,35 @@ export function raceScenarios(
       (await http.get(url).set('Authorization', token).expect(200)).body
         .choPhepTheoDoiTrucTiep,
     ).toBe(true);
+    // QR nhận tiền của BTC: chỉ chủ giải được tải/gỡ; ảnh phải đúng chữ ký PNG/JPEG/WEBP.
+    const png = Buffer.from('89504e470d0a1a0a0000', 'hex');
+    await http
+      .put(url + '/payment-qr')
+      .set('Authorization', outsider)
+      .attach('anhQR', png, 'qr.png')
+      .expect(404);
+    await http
+      .put(url + '/payment-qr')
+      .set('Authorization', token)
+      .attach('anhQR', Buffer.from('<svg/>'), 'qr.png')
+      .expect(400);
+    await http
+      .put(url + '/payment-qr')
+      .set('Authorization', token)
+      .attach('anhQR', png, 'qr.png')
+      .expect(200);
+    expect(
+      (await http.get(url).set('Authorization', token).expect(200)).body
+        .maQRThanhToan,
+    ).toBe('data:image/png;base64,' + png.toString('base64'));
+    await http
+      .delete(url + '/payment-qr')
+      .set('Authorization', token)
+      .expect(200);
+    expect(
+      (await http.get(url).set('Authorization', token).expect(200)).body
+        .maQRThanhToan,
+    ).toBeNull();
     expect(
       (
         await http

@@ -5,6 +5,7 @@ import {
   Post,
   Put,
   Patch,
+  Delete,
   Param,
   Query,
   Req,
@@ -38,6 +39,7 @@ import {
   PublicQuery,
   ManageQuery,
   RaceInput,
+  CreateRaceInput,
   TrackingInput,
   RaceUpdatePipe,
   CloneInput,
@@ -115,7 +117,7 @@ export class OrganizerRacesController {
     schema: raceResponses.draft,
   })
   @ApiOperation({ summary: 'API-16 · Tạo giải nháp' })
-  create(@Req() r: AuthRequest, @Body() d: RaceInput) {
+  create(@Req() r: AuthRequest, @Body() d: CreateRaceInput) {
     return this.races.create(r.auth.userId, d);
   }
   @Post(':maGiai/clone')
@@ -170,6 +172,40 @@ export class OrganizerRacesController {
     @Body() d: CancelInput,
   ) {
     return this.races.cancel(r.auth.userId, id, d.lyDoHuy);
+  }
+  @Put(':maGiai/payment-qr')
+  @HttpCode(200)
+  @ApiOkResponse({
+    description: 'Ảnh QR nhận tiền của BTC, hiện cho VĐV ở bước chuyển khoản.',
+    schema: raceResponses.paymentQr,
+  })
+  @ApiOperation({ summary: 'API-102 · Tải ảnh QR thanh toán của BTC' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['anhQR'],
+      properties: { anhQR: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('anhQR', {
+      limits: { files: 1, fields: 0, fileSize: 1024 * 1024 },
+    }),
+  )
+  paymentQr(
+    @Req() r: AuthRequest,
+    @Param('maGiai') id: string,
+    @UploadedFile() f: Upload,
+  ) {
+    return this.races.paymentQr(r.auth.userId, id, f);
+  }
+  @Delete(':maGiai/payment-qr')
+  @HttpCode(200)
+  @ApiOkResponse({ schema: raceResponses.paymentQr })
+  @ApiOperation({ summary: 'API-103 · Gỡ ảnh QR thanh toán' })
+  removePaymentQr(@Req() r: AuthRequest, @Param('maGiai') id: string) {
+    return this.races.paymentQr(r.auth.userId, id, null);
   }
   @Post(':maGiai/dossier/pending-word')
   @HttpCode(200)

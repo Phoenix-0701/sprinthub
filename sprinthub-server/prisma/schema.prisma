@@ -330,6 +330,8 @@ model Race {
   registrationOpensAt  DateTime?           @map("registration_opens_at")
   expectedParticipants Int?                @map("expected_participants")
   contactInfo          String?             @map("contact_info")
+  /// Ảnh QR nhận tiền của BTC (data URL PNG/JPEG/WEBP); VĐV quét bằng app ngân hàng khi chuyển khoản.
+  paymentQrImage       String?             @map("payment_qr_image")
   notifications        RaceNotification[]
   organizer            Organizer           @relation(fields: [organizerId], references: [id], onDelete: Restrict)
   sourceRace           Race?               @relation("RaceCloneConfig", fields: [sourceRaceId], references: [id], onDelete: SetNull)

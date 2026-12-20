@@ -68,6 +68,16 @@ export class RaceInput {
   @Max(2147483647)
   hanKhieuNai?: number;
 }
+export class CreateRaceInput extends RaceInput {
+  @ApiProperty({
+    type: Boolean,
+    enum: [true],
+    description:
+      'BTC xác nhận điều khoản: proof đúng sự thật, Sprinthub không chịu trách nhiệm pháp lý thay BTC.',
+  })
+  @IsIn([true])
+  dongYDieuKhoan!: boolean;
+}
 // API-18 accepts a full race form or just the visibility switch on race day.
 export class RaceUpdatePipe extends ValidationPipe {
   constructor() {

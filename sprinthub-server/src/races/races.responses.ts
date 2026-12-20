@@ -112,9 +112,17 @@ const dossier = objectSchema({
   confirmedAt: nullable(timestamp),
 });
 
-const detailFields = { ...raceFields, cuLy: arrayOf(distanceDetails) };
+const detailFields = {
+  ...raceFields,
+  maQRThanhToan: nullable(textValue),
+  cuLy: arrayOf(distanceDetails),
+};
 
 export const raceResponses = {
+  paymentQr: objectSchema({
+    maGiai: textValue,
+    maQRThanhToan: nullable(textValue),
+  }),
   publicList: paginated(
     objectSchema({ ...listedFields, status: publicStatus }),
   ),

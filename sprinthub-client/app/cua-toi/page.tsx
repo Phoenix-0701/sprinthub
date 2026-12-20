@@ -196,7 +196,7 @@ function NextSteps({ it }: { it: Item }) {
           return (
             <li key={t.title} className="fade-up" aria-current={t.ok === 2 ? "step" : undefined} style={{ ...sx("position:relative;display:flex;gap:18px;align-items:flex-start;padding:0 0 22px"), animationDelay: `${i * 60}ms` }}>
               <span aria-hidden="true" style={sx(`flex:none;display:inline-block;width:46px;background:#fff;border-radius:5px 5px 2px 2px;box-shadow:${t.ok ? "inset 0 0 0 1.5px #0F1A36" : "inset 0 0 0 1.5px #8391A8"};overflow:hidden;text-align:center`)}>
-                <span style={sx(`display:block;height:8px;background:${t.ok === 1 ? "#0F1A36" : t.ok === 2 ? "#FF5A1F" : "#fff"}`)} />
+                <span style={sx(`display:block;height:8px;background:${t.ok === 1 ? "#0F1A36" : t.ok === 2 ? "#FF5A1F" : "#CBD5E1"}`)} />
                 <span style={sx(`display:block;padding:1px 0 3px;font-weight:900;font-size:16px;line-height:1.3;color:${ink}`)}>{i + 1}</span>
               </span>
               <span style={sx("padding-top:2px")}>
@@ -389,10 +389,10 @@ function ProfileForms({ p }: { p: Profile }) {
     router.push(all ? "/dang-nhap" : "/");
   };
 
-  const field = (k: keyof typeof f, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}, wide = false) => (
+  const field = (k: keyof typeof f, label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}, wide = false, req = false) => (
     <div style={wide ? { gridColumn: "1/-1" } : undefined}>
-      <label htmlFor={`p-${k}`} style={labelStyle}>{label}</label>
-      <input id={`p-${k}`} value={f[k]} onChange={(e) => set(k)(e.target.value)} style={inputStyle(!!errs[k])} {...extra} />
+      <label data-req={req || undefined} htmlFor={`p-${k}`} style={labelStyle}>{label}</label>
+      <input aria-required={req || undefined} id={`p-${k}`} value={f[k]} onChange={(e) => set(k)(e.target.value)} style={inputStyle(!!errs[k])} {...extra} />
       {errs[k] && <p role="alert" style={fieldErr}>{errs[k]}</p>}
     </div>
   );
@@ -406,7 +406,7 @@ function ProfileForms({ p }: { p: Profile }) {
         </div>
         <div style={sideBody}>
           <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px 16px")}>
-            {field("hoTen", "Họ tên", { autoComplete: "name" }, true)}
+            {field("hoTen", "Họ tên", { autoComplete: "name" }, true, true)}
             {field("ngaySinh", "Ngày sinh", { type: "date", max: new Date().toISOString().slice(0, 10) })}
             <div>
               <label htmlFor="p-gt" style={labelStyle}>Giới tính</label>
@@ -417,7 +417,7 @@ function ProfileForms({ p }: { p: Profile }) {
                 <option value="OTHER">Khác</option>
               </select>
             </div>
-            {field("sdt", "Số điện thoại", { type: "tel", autoComplete: "tel" })}
+            {field("sdt", "Số điện thoại", { type: "tel", autoComplete: "tel" }, false, true)}
             {runner && field("cauLacBo", "Câu lạc bộ")}
             {runner && field("quocTich", "Quốc tịch")}
           </div>
@@ -506,13 +506,13 @@ function ChangePassword() {
   }
   return (
     <form onSubmit={submit} style={sx("display:grid;gap:12px;max-width:420px")}>
-      <div><label htmlFor="pw-cur" style={labelStyle}>Mật khẩu hiện tại</label><input id="pw-cur" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} style={inputStyle()} /></div>
+      <div><label data-req htmlFor="pw-cur" style={labelStyle}>Mật khẩu hiện tại</label><input id="pw-cur" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} style={inputStyle()} /></div>
       <div>
-        <label htmlFor="pw-new" style={labelStyle}>Mật khẩu mới</label>
+        <label data-req htmlFor="pw-new" style={labelStyle}>Mật khẩu mới</label>
         <input id="pw-new" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} style={inputStyle()} />
         {pw && <ul style={sx("list-style:none;margin:6px 0 0;padding:0;font-size:13px")}>{rules.map((r) => <li key={r.label} style={sx(`color:${r.ok ? "#00695E" : "#56617A"}`)}>{r.ok ? "✓" : "○"} {r.label}</li>)}</ul>}
       </div>
-      <div><label htmlFor="pw-2" style={labelStyle}>Nhập lại mật khẩu mới</label><input id="pw-2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} style={inputStyle(!!pw2 && pw2 !== pw)} /></div>
+      <div><label data-req htmlFor="pw-2" style={labelStyle}>Nhập lại mật khẩu mới</label><input id="pw-2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} style={inputStyle(!!pw2 && pw2 !== pw)} /></div>
       <div><button type="submit" disabled={busy} style={btnOutline}>{busy ? "Đang đổi..." : "Đổi mật khẩu"}</button></div>
       {err && <p role="alert" style={fieldErr}>{err}</p>}
       {ok && <p role="status" style={sx("margin:0;color:#00695E;font-weight:600")}>{ok}</p>}

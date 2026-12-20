@@ -63,11 +63,11 @@ export function DisputeForm({ maKQ, onClose }: { maKQ: string; onClose: () => vo
     );
   return (
     <form onSubmit={(e) => { e.preventDefault(); send(); }} style={sx("margin-top:14px;padding:16px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px")}>
-      <label htmlFor={`kn-type-${maKQ}`} style={labelStyle}>Vấn đề</label>
+      <label data-req htmlFor={`kn-type-${maKQ}`} style={labelStyle}>Vấn đề</label>
       <select id={`kn-type-${maKQ}`} value={type} onChange={(e) => setType(e.target.value)} style={inputStyle()}>
         {DISPUTE_TYPES.map((t) => <option key={t}>{t}</option>)}
       </select>
-      <label htmlFor={`kn-mota-${maKQ}`} style={sx("display:block;font-weight:600;font-size:14px;margin:12px 0 6px")}>Mô tả cụ thể</label>
+      <label data-req htmlFor={`kn-mota-${maKQ}`} style={sx("display:block;font-weight:600;font-size:14px;margin:12px 0 6px")}>Mô tả cụ thể</label>
       <textarea id={`kn-mota-${maKQ}`} rows={4} value={moTa} onChange={(e) => setMoTa(e.target.value)} placeholder="Ví dụ: tôi qua CP2 lúc khoảng 05:58 nhưng kết quả báo thiếu mốc."
         style={sx("width:100%;padding:10px 12px;border:1px solid #8391A8;border-radius:6px;font:inherit;resize:vertical")} />
       <label htmlFor={`kn-file-${maKQ}`} style={sx("display:block;font-weight:600;font-size:14px;margin:12px 0 6px")}>Minh chứng (ảnh, video, tệp đồng hồ; tối đa 5 tệp, tổng 25 MB)</label>
@@ -156,7 +156,7 @@ function MyDispute({ id, resultName }: { id: string; resultName: (maKQ?: string)
       {k.ttXuLy === "NEED_INFO" && (
         <div style={sx("margin-top:12px;padding:14px;background:#E2EAFB;border-radius:6px")}>
           <p style={sx("margin:0 0 8px;font-weight:700;color:#123F8C")}>Ban tổ chức cần bạn bổ sung{k.hanBoSung ? ` trước ${stamp(k.hanBoSung)}` : ""}. Quá hạn, khiếu nại sẽ tự đóng.</p>
-          <label htmlFor={`bs-${id}`} style={labelStyle}>Thông tin bổ sung</label>
+          <label data-req htmlFor={`bs-${id}`} style={labelStyle}>Thông tin bổ sung</label>
           <textarea id={`bs-${id}`} rows={3} value={text} onChange={(e) => setText(e.target.value)} style={sx("width:100%;padding:10px 12px;border:1px solid #8391A8;border-radius:6px;font:inherit;resize:vertical")} />
           <label htmlFor={`bsf-${id}`} style={sx("display:block;font-weight:600;font-size:14px;margin:10px 0 6px")}>Tệp minh chứng thêm</label>
           <input id={`bsf-${id}`} type="file" multiple accept={ACCEPT} onChange={(e) => setFiles(pickFiles(e.target.files, setErr))} style={sx("display:block;min-height:44px")} />

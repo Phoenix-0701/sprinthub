@@ -50,9 +50,9 @@ export default function ResetPasswordPage() {
           <p style={sx("margin:2px 0 18px;color:#3A4663")}>Chọn mật khẩu mới cho tài khoản của bạn.</p>
           {hash === "" && <Notice>Đường dẫn không hợp lệ hoặc thiếu mã. Hãy yêu cầu gửi lại từ trang đăng nhập.</Notice>}
           {err && <Notice>{err}</Notice>}
-          <label htmlFor="pw" style={labelStyle}>Mật khẩu mới</label>
+          <label data-req htmlFor="pw" style={labelStyle}>Mật khẩu mới</label>
           <PwInput id="pw" value={pw} onChange={(v) => { setPw(v); setErr(""); }} autoComplete="new-password" bad={tried && !rules.every((r) => r.ok)} />
-          <label htmlFor="pw2" style={{ ...labelStyle, marginTop: 16 }}>Nhập lại mật khẩu mới</label>
+          <label data-req htmlFor="pw2" style={{ ...labelStyle, marginTop: 16 }}>Nhập lại mật khẩu mới</label>
           <PwInput id="pw2" value={pw2} onChange={(v) => { setPw2(v); setErr(""); }} autoComplete="new-password" bad={tried && pw !== pw2} />
           {tried && pw !== pw2 && <p style={fieldErr}>Hai mật khẩu chưa khớp.</p>}
           <RuleList rules={rules} tried={tried} />

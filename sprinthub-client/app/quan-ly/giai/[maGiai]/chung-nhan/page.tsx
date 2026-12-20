@@ -286,7 +286,7 @@ function Batches({ dists }: { dists: Distance[] }) {
   return (
     <section aria-label="Tạo hàng loạt" style={sx("background:#fff;border:1px solid #DCE3EC;padding:18px;min-width:0")}>
       <h2 style={H2}>Tạo hàng loạt</h2>
-      <p style={sx("margin:0 0 10px;font-size:14px;color:#3A4663")}>Chỉ tạo cho VĐV về đích của cự ly đã chốt (FINAL). VĐV tải được sau khi công bố. Khi kết quả được hiệu chỉnh, chứng nhận của người liên quan tự tạo lại.</p>
+      <p style={sx("margin:0 0 10px;font-size:14px;color:#3A4663")}>Chỉ tạo cho VĐV về đích của cự ly đã chốt kết quả. VĐV tải được sau khi công bố. Khi kết quả được hiệu chỉnh, chứng nhận của người liên quan tự tạo lại.</p>
       {dists.map((d, i) => {
         const q = qs[i];
         const b = q.data;

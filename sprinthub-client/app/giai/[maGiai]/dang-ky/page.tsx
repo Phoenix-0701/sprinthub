@@ -1,5 +1,7 @@
 "use client";
 
+import { cloneElement, isValidElement } from "react";
+
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -251,7 +253,7 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
           return (
             <li key={l} aria-current={step === n ? "step" : undefined} style={sx("position:relative;text-align:center")}>
               <span aria-hidden="true" style={sx(`display:inline-block;min-width:40px;background:#fff;border-radius:5px 5px 2px 2px;box-shadow:${step >= n ? "inset 0 0 0 1.5px #0F1A36" : "inset 0 0 0 1.5px #8391A8"};overflow:hidden`)}>
-                <span style={sx(`display:block;height:8px;background:${step > n ? "#0F1A36" : step === n ? "#FF5A1F" : "#fff"};transition:background .3s`)} />
+                <span style={sx(`display:block;height:8px;background:${step > n ? "#0F1A36" : step === n ? "#FF5A1F" : "#CBD5E1"};transition:background .3s`)} />
                 <span style={sx(`display:block;padding:0 10px 2px;font-weight:900;font-size:16px;line-height:1.4;color:${step < n ? "#3A4663" : "#0F1A36"}`)}>{n}</span>
               </span>
               <span aria-hidden="true" style={sx(`display:block;width:3px;height:8px;margin:0 auto;background:${step >= n ? "#0F1A36" : "#CBD5E1"}`)} />
@@ -288,9 +290,9 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
                 Thông tin lấy từ hồ sơ của bạn. Sửa ở đây sẽ cập nhật luôn hồ sơ khi bạn giữ chỗ.
               </p>
               <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px")}>
-                <Field id="ht" label="Họ tên" err={errs.hoTen}><input id="ht" autoComplete="name" value={f.hoTen} onChange={(e) => set("hoTen")(e.target.value)} style={inputStyle(!!errs.hoTen)} /></Field>
-                <Field id="ns" label="Ngày sinh" err={errs.ngaySinh}><input id="ns" type="date" value={f.ngaySinh} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set("ngaySinh")(e.target.value)} style={inputStyle(!!errs.ngaySinh)} /></Field>
-                <Field id="gt" label="Giới tính" err={errs.gioiTinh}>
+                <Field req id="ht" label="Họ tên" err={errs.hoTen}><input id="ht" autoComplete="name" value={f.hoTen} onChange={(e) => set("hoTen")(e.target.value)} style={inputStyle(!!errs.hoTen)} /></Field>
+                <Field req id="ns" label="Ngày sinh" err={errs.ngaySinh}><input id="ns" type="date" value={f.ngaySinh} max={new Date().toISOString().slice(0, 10)} onChange={(e) => set("ngaySinh")(e.target.value)} style={inputStyle(!!errs.ngaySinh)} /></Field>
+                <Field req id="gt" label="Giới tính" err={errs.gioiTinh}>
                   <select id="gt" value={f.gioiTinh} onChange={(e) => set("gioiTinh")(e.target.value)} style={inputStyle(!!errs.gioiTinh)}>
                     <option value="">Chọn giới tính</option>
                     <option value="FEMALE">Nữ</option>
@@ -299,7 +301,7 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
                   </select>
                 </Field>
                 {f.gioiTinh === "OTHER" && (
-                  <Field id="ntd" label="Nhóm thi đấu" err={errs.nhomThiDau}>
+                  <Field req id="ntd" label="Nhóm thi đấu" err={errs.nhomThiDau}>
                     <select id="ntd" value={f.nhomThiDau} onChange={(e) => set("nhomThiDau")(e.target.value)} style={inputStyle(!!errs.nhomThiDau)}>
                       <option value="">Chọn nhóm</option>
                       <option value="FEMALE">Nữ</option>
@@ -307,9 +309,9 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
                     </select>
                   </Field>
                 )}
-                <Field id="sdt" label="Số điện thoại" err={errs.sdt}><input id="sdt" type="tel" autoComplete="tel" value={f.sdt} onChange={(e) => set("sdt")(e.target.value)} style={inputStyle(!!errs.sdt)} /></Field>
+                <Field req id="sdt" label="Số điện thoại" err={errs.sdt}><input id="sdt" type="tel" autoComplete="tel" value={f.sdt} onChange={(e) => set("sdt")(e.target.value)} style={inputStyle(!!errs.sdt)} /></Field>
                 <Field id="em" label="Email"><input id="em" type="email" value={profile.email} readOnly style={{ ...inputStyle(), background: "#F1F5F9", color: "#3A4663" }} /></Field>
-                <Field id="ao" label="Cỡ áo" err={errs.coAo}>
+                <Field req id="ao" label="Cỡ áo" err={errs.coAo}>
                   <select id="ao" value={f.coAo} onChange={(e) => set("coAo")(e.target.value)} style={inputStyle(!!errs.coAo)}>
                     <option value="">Chọn cỡ áo</option>
                     {SHIRT_SIZES.map((x) => <option key={x}>{x}</option>)}
@@ -324,9 +326,9 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
                   <h2 style={sx("margin:0 0 4px;font-size:16px;font-weight:800;color:#7A4E00")}>Người giám hộ</h2>
                   <p style={sx("margin:0 0 12px;color:#7A4E00;font-size:14px")}>Bạn sẽ {age} tuổi vào ngày chạy, nên cần thông tin người giám hộ.</p>
                   <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px 16px")}>
-                    <Field id="gh" label="Họ tên" err={errs.tenGiamHo}><input id="gh" value={f.tenGiamHo} onChange={(e) => set("tenGiamHo")(e.target.value)} style={inputStyle(!!errs.tenGiamHo)} /></Field>
-                    <Field id="ghs" label="Số điện thoại" err={errs.sdtGiamHo}><input id="ghs" type="tel" value={f.sdtGiamHo} onChange={(e) => set("sdtGiamHo")(e.target.value)} style={inputStyle(!!errs.sdtGiamHo)} /></Field>
-                    <Field id="ghq" label="Quan hệ" err={errs.quanHeGiamHo}><input id="ghq" value={f.quanHeGiamHo} onChange={(e) => set("quanHeGiamHo")(e.target.value)} placeholder="Ví dụ: mẹ" style={inputStyle(!!errs.quanHeGiamHo)} /></Field>
+                    <Field req id="gh" label="Họ tên" err={errs.tenGiamHo}><input id="gh" value={f.tenGiamHo} onChange={(e) => set("tenGiamHo")(e.target.value)} style={inputStyle(!!errs.tenGiamHo)} /></Field>
+                    <Field req id="ghs" label="Số điện thoại" err={errs.sdtGiamHo}><input id="ghs" type="tel" value={f.sdtGiamHo} onChange={(e) => set("sdtGiamHo")(e.target.value)} style={inputStyle(!!errs.sdtGiamHo)} /></Field>
+                    <Field req id="ghq" label="Quan hệ" err={errs.quanHeGiamHo}><input id="ghq" value={f.quanHeGiamHo} onChange={(e) => set("quanHeGiamHo")(e.target.value)} placeholder="Ví dụ: mẹ" style={inputStyle(!!errs.quanHeGiamHo)} /></Field>
                   </div>
                 </div>
               )}
@@ -388,7 +390,7 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
                     <dt style={sx("color:#56617A")}>Tài khoản nhận</dt><dd style={sx("margin:0;font-weight:600")}>{race.thongTinLienHe ? `Theo hướng dẫn của ban tổ chức: ${race.thongTinLienHe}` : "Ban tổ chức gửi thông tin tài khoản qua email."}</dd>
                     <dt style={sx("color:#56617A")}>Nội dung</dt><dd style={sx("margin:0;font-variant-numeric:tabular-nums;font-weight:700")}>{transferNote(order, picked, f.hoTen)}</dd>
                   </dl>
-                  <label htmlFor="receipt" style={sx("display:block;margin-top:16px;font-weight:600")}>Ảnh biên lai chuyển khoản</label>
+                  <label data-req htmlFor="receipt" style={sx("display:block;margin-top:16px;font-weight:600")}>Ảnh biên lai chuyển khoản</label>
                   <label htmlFor="receipt" style={sx("position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:52px;margin-top:6px;padding:8px;background:#fff;border:1px dashed #8391A8;border-radius:6px;cursor:pointer")}>
                     <span style={sx("display:inline-flex;align-items:center;min-height:36px;padding:0 14px;background:#0F1A36;color:#fff;border-radius:6px;font-weight:700")}>Chọn tệp</span>
                     <span style={sx("color:#3A4663;font-size:14px;overflow-wrap:anywhere")}>{file ? `${file.name} (${Math.ceil(file.size / 1024)} KB)` : "Ảnh biên lai hoặc PDF, tối đa 5 MB"}</span>
@@ -449,11 +451,11 @@ function Back({ race }: { race: RaceDetail }) {
   return <Link href={`/giai/${race.maGiai}`} style={sx("display:inline-flex;align-items:center;min-height:44px;font-weight:600")}>{race.tenGiai}</Link>;
 }
 
-function Field({ id, label, err, children }: { id: string; label: string; err?: string; children: React.ReactNode }) {
+function Field({ id, label, err, req, children }: { id: string; label: string; err?: string; req?: boolean; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} style={labelStyle}>{label}</label>
-      {children}
+      <label data-req={req || undefined} htmlFor={id} style={labelStyle}>{label}</label>
+      {req && isValidElement(children) ? cloneElement(children as React.ReactElement<Record<string, unknown>>, { "aria-required": true }) : children}
       {err && <p role="alert" style={fieldErr}>{err}</p>}
     </div>
   );

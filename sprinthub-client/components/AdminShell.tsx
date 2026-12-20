@@ -82,7 +82,7 @@ export default function AdminShell({ maGiai, active, children }: { maGiai?: stri
     <div className="admin" style={sx("display:flex;flex-wrap:wrap;min-height:100vh;background:#F8FAFC;color:#0F1A36;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums")}>
       <div style={sx("flex:1 1 264px;background:#0F1A36")}>
         <nav aria-label="Trang quản lý" style={sx("box-sizing:border-box;min-height:100%;background:#0F1A36;color:#fff;font-size:15px;line-height:1.4;padding:16px 12px 24px")}>
-          <Link href="/" style={sx("display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;text-decoration:none")}>
+          <Link href="/" aria-label="Sprinthub, về trang chủ" style={sx("display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;text-decoration:none")}>
             <span aria-hidden="true" style={sx("width:16px;height:26px;background:repeating-linear-gradient(-45deg,#FF5A1F 0 4px,transparent 4px 8px)")} />
             <span style={sx("font-family:var(--font-display),'Barlow Condensed',system-ui,sans-serif;font-style:italic;font-weight:900;font-size:24px;line-height:1.1;text-transform:uppercase")}>Sprinthub</span>
           </Link>
@@ -129,7 +129,7 @@ export default function AdminShell({ maGiai, active, children }: { maGiai?: stri
                     {items.map(([key, label, sub]) => {
                       const on = key === active;
                       return (
-                        <Link key={key} href={`/quan-ly/giai/${maGiai}${sub}`} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined}
+                        <Link key={key} href={`/quan-ly/giai/${maGiai}${sub}`} onClick={() => setOpen(false)} aria-label={label} aria-current={on ? "page" : undefined}
                           style={sx(`flex:1 1 170px;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 12px;background:${on ? "#FF5A1F" : "transparent"};color:${on ? "#0F1A36" : "#fff"};font-weight:${on ? 700 : 500};text-decoration:none;border-radius:0`)}>
                           <span>{label}</span>
                         </Link>

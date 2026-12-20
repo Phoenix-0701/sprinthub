@@ -50,6 +50,13 @@ button:disabled { cursor: not-allowed !important; opacity: 0.6; }
 
 /* Đường chạy và cột mốc (trang chủ) */
 @keyframes road { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* Ô bắt buộc: thêm data-req vào label. Dấu * có văn bản thay thế rỗng để trình đọc màn hình không đọc "sao". */
+label[data-req]::after { content: " *"; content: " *" / ""; color: #A8340A; font-weight: 700; }
+
+/* Lịch trình giải: trục ngang trên màn rộng, danh sách dọc trên điện thoại. */
+.ms-v { display: none; }
+@media (max-width: 560px) { .ms-h { display: none; } .ms-v { display: block; } }
+
 @keyframes rise { from { transform: translate(-50%, 14px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes fadeUp { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes pinIn { from { transform: translate(-50%, 8px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }

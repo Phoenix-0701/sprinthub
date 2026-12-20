@@ -99,7 +99,7 @@ export function JourneyAside() {
         {JOURNEY.map((j, i) => (
           <li key={j[0]} className="fade-up" style={sx(`position:relative;display:flex;align-items:flex-start;gap:16px;padding-bottom:22px;animation-delay:${i * 0.07}s`)}>
             <span aria-hidden="true" style={sx("flex:none;display:inline-block;width:56px;background:#fff;color:#0F1A36;border-radius:6px 6px 2px 2px;overflow:hidden;text-align:center")}>
-              <span style={sx(`display:block;height:8px;background:${i === 0 ? "#0F1A36" : "#fff"}`)} />
+              <span style={sx(`display:block;height:8px;background:${i === 0 ? "#0F1A36" : "#CBD5E1"}`)} />
               <span style={sx("display:block;padding:1px 0 3px;font-weight:900;font-size:18px;line-height:1.2")}>{i + 1}</span>
             </span>
             <span style={sx("min-width:0;padding-top:2px")}>

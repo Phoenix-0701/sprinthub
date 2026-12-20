@@ -175,7 +175,7 @@ function Distance({ maGiai, d, org, now }: { maGiai: string; d: DashDistance; or
           )}
           {mode === "cancel" && (
             <div>
-              <label htmlFor="ly-do-huy-cl" style={lbl}>Lý do hủy cự ly (gửi kèm thông báo cho VĐV)</label>
+              <label data-req htmlFor="ly-do-huy-cl" style={lbl}>Lý do hủy cự ly (gửi kèm thông báo cho VĐV)</label>
               <textarea id="ly-do-huy-cl" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} style={area()} />
               <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
                 <button type="button" disabled={b.busy || !why.trim()} onClick={async () => { if (await b.run(() => api(`/operator/distances/${d.maCuLy}/close`, { method: "POST", body: { action: "CANCEL", lyDoHuy: why.trim() } }), "Đã hủy cự ly.")) setMode(""); }} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: why.trim() ? 1 : 0.45 }}>Xác nhận hủy cự ly</button>
@@ -246,11 +246,11 @@ function WaveCard({ maGiai, d, w, org, now }: { maGiai: string; d: DashDistance;
       {mode === "fix" && (
         <div style={sx("margin-top:12px;display:grid;gap:8px")}>
           <div>
-            <label htmlFor={`gun-${w.maWave}`} style={lbl}>Gun Start đúng (giờ VN)</label>
+            <label data-req htmlFor={`gun-${w.maWave}`} style={lbl}>Gun Start đúng (giờ VN)</label>
             <input id={`gun-${w.maWave}`} type="datetime-local" step={1} value={time} onChange={(e) => setTime(e.target.value)} style={inp()} />
           </div>
           <div>
-            <label htmlFor={`gunwhy-${w.maWave}`} style={lbl}>Lý do (ghi vào nhật ký)</label>
+            <label data-req htmlFor={`gunwhy-${w.maWave}`} style={lbl}>Lý do (ghi vào nhật ký)</label>
             <input id={`gunwhy-${w.maWave}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Ví dụ: bấm muộn 20 giây so với súng thật" style={inp()} />
           </div>
           <p style={sx("margin:0;font-size:13px;color:#56617A")}>Chip Time không đổi. Gun Time, COT và hạng chung cuộc của wave được tính lại.</p>
@@ -265,7 +265,7 @@ function WaveCard({ maGiai, d, w, org, now }: { maGiai: string; d: DashDistance;
       )}
       {mode === "cancel" && (
         <div style={sx("margin-top:12px")}>
-          <label htmlFor={`wcancel-${w.maWave}`} style={lbl}>Lý do hủy wave</label>
+          <label data-req htmlFor={`wcancel-${w.maWave}`} style={lbl}>Lý do hủy wave</label>
           <input id={`wcancel-${w.maWave}`} value={why} onChange={(e) => setWhy(e.target.value)} style={inp()} />
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
             <button type="button" disabled={b.busy || !why.trim()} onClick={async () => {
@@ -389,7 +389,7 @@ function StationKey({ maGiai, t }: { maGiai: string; t: Station }) {
         </p>
       )}
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
-        <div style={sx("flex:1 1 240px")}><label htmlFor={`kw-${t.maTram}`} style={lbl}>Lý do {active ? "(bắt buộc khi thay hoặc thu hồi)" : ""}</label><input id={`kw-${t.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Đổi hộp đọc dự phòng" style={inp()} /></div>
+        <div style={sx("flex:1 1 240px")}><label data-req={active || undefined} htmlFor={`kw-${t.maTram}`} style={lbl}>Lý do {active ? "(bắt buộc khi thay hoặc thu hồi)" : ""}</label><input id={`kw-${t.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Đổi hộp đọc dự phòng" style={inp()} /></div>
         <button type="button" disabled={b.busy || st.isPending} onClick={issue} style={btnN}>{active ? "Thay khóa" : "Cấp khóa"}</button>
         {active && <button type="button" disabled={b.busy} onClick={revoke} style={btnD}>Thu hồi</button>}
       </div>
@@ -433,8 +433,8 @@ function ImportForm({ maGiai, t }: { maGiai: string; t: Station }) {
           {file ? file.name : "Chọn tệp"}
           <input type="file" accept=".csv,.json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
         </label>
-        <div style={sx("flex:0 1 120px")}><label htmlFor={`rd-${t.maTram}`} style={lbl}>Mã đầu đọc</label><input id={`rd-${t.maTram}`} value={reader} onChange={(e) => setReader(e.target.value)} style={inp()} /></div>
-        <div style={sx("flex:1 1 220px")}><label htmlFor={`why-${t.maTram}`} style={lbl}>Lý do nhập</label><input id={`why-${t.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Trạm mất mạng 06:10 đến 06:25" style={inp()} /></div>
+        <div style={sx("flex:0 1 120px")}><label data-req htmlFor={`rd-${t.maTram}`} style={lbl}>Mã đầu đọc</label><input id={`rd-${t.maTram}`} value={reader} onChange={(e) => setReader(e.target.value)} style={inp()} /></div>
+        <div style={sx("flex:1 1 220px")}><label data-req htmlFor={`why-${t.maTram}`} style={lbl}>Lý do nhập</label><input id={`why-${t.maTram}`} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Trạm mất mạng 06:10 đến 06:25" style={inp()} /></div>
         <button type="button" disabled={b.busy} onClick={send} style={btnN}>{b.busy ? "Đang nhập…" : "Nhập"}</button>
       </div>
       {b.err && <Notice>{b.err}</Notice>}

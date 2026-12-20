@@ -1,5 +1,7 @@
 "use client";
 
+import { cloneElement, isValidElement } from "react";
+
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { H2, area, btnD, btnL, btnN, btnO, inp, lbl, tag } from "@/components/AdminShell";
@@ -17,11 +19,11 @@ import { sx } from "@/lib/sx";
 
 /* ---------- Mảnh dùng chung ---------- */
 
-function Field({ id, label, hint, err, full, children }: { id: string; label: string; hint?: string; err?: string; full?: boolean; children: React.ReactNode }) {
+function Field({ id, label, hint, err, full, req, children }: { id: string; label: string; hint?: string; err?: string; full?: boolean; req?: boolean; children: React.ReactNode }) {
   return (
     <div style={full ? sx("grid-column:1/-1") : undefined}>
-      <label htmlFor={id} style={lbl}>{label}</label>
-      {children}
+      <label data-req={req || undefined} htmlFor={id} style={lbl}>{label}</label>
+      {req && isValidElement(children) ? cloneElement(children as React.ReactElement<Record<string, unknown>>, { "aria-required": true }) : children}
       {hint && !err && <p style={sx("margin:4px 0 0;font-size:13px;color:#56617A")}>{hint}</p>}
       {err && <p role="alert" style={sx("margin:4px 0 0;color:#A8340A;font-size:14px;font-weight:600")}>{err}</p>}
     </div>
@@ -131,7 +133,9 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
   const errs = checkInfo(f);
   const bad = (k: keyof InfoState) => (show ? errs[k] : undefined);
   const ro = !!race && ["FINISHED", "CANCELLED"].includes(race.status);
-  const set = (k: keyof InfoState) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  // Hồ sơ đã duyệt thì máy chủ khóa thông tin chung (RACE_CONFIG_LOCKED); chỉ còn đổi được theo dõi trực tiếp.
+  const locked = ro || (!!race && !["DRAFT", "PENDING"].includes(race.status));
+  const set =(k: keyof InfoState) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -159,42 +163,43 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
 
   return (
     <form onSubmit={submit} noValidate>
+      {locked && !ro && <p style={small}>Hồ sơ đã duyệt nên thông tin chung đã khóa. Bạn vẫn bật hoặc tắt được theo dõi trực tiếp.</p>}
       <div style={grid}>
-        <Field id="f-ten" label="Tên giải" err={bad("tenGiai")} full>
-          <input id="f-ten" value={f.tenGiai} onChange={set("tenGiai")} disabled={ro} placeholder="Ví dụ: Phố Biển Xuân 2027" style={inp(!!bad("tenGiai"))} />
+        <Field req id="f-ten" label="Tên giải" err={bad("tenGiai")} full>
+          <input id="f-ten" value={f.tenGiai} onChange={set("tenGiai")} disabled={locked} placeholder="Ví dụ: Phố Biển Xuân 2027" style={inp(!!bad("tenGiai"))} />
         </Field>
-        <Field id="f-dv" label="Đơn vị tổ chức" err={bad("donViToChuc")}>
-          <input id="f-dv" value={f.donViToChuc} onChange={set("donViToChuc")} disabled={ro} style={inp(!!bad("donViToChuc"))} />
+        <Field req id="f-dv" label="Đơn vị tổ chức" err={bad("donViToChuc")}>
+          <input id="f-dv" value={f.donViToChuc} onChange={set("donViToChuc")} disabled={locked} style={inp(!!bad("donViToChuc"))} />
         </Field>
-        <Field id="f-dd" label="Địa điểm" err={bad("diaDiem")}>
-          <input id="f-dd" value={f.diaDiem} onChange={set("diaDiem")} disabled={ro} placeholder="Công viên Biển Đông, Đà Nẵng" style={inp(!!bad("diaDiem"))} />
+        <Field req id="f-dd" label="Địa điểm" err={bad("diaDiem")}>
+          <input id="f-dd" value={f.diaDiem} onChange={set("diaDiem")} disabled={locked} placeholder="Công viên Biển Đông, Đà Nẵng" style={inp(!!bad("diaDiem"))} />
         </Field>
-        <Field id="f-run" label="Ngày và giờ chạy" err={bad("runD")}>
-          <DateTime id="f-run" day={f.runD} clock={f.runT} disabled={ro} bad={!!bad("runD")} onDay={(v) => setF({ ...f, runD: v })} onClock={(v) => setF({ ...f, runT: v })} />
+        <Field req id="f-run" label="Ngày và giờ chạy" err={bad("runD")}>
+          <DateTime id="f-run" day={f.runD} clock={f.runT} disabled={locked} bad={!!bad("runD")} onDay={(v) => setF({ ...f, runD: v })} onClock={(v) => setF({ ...f, runT: v })} />
         </Field>
-        <Field id="f-qm" label="Quy mô dự kiến (người)" err={bad("quyMo")}>
-          <input id="f-qm" inputMode="numeric" value={f.quyMo} onChange={set("quyMo")} disabled={ro} style={inp(!!bad("quyMo"))} />
+        <Field req id="f-qm" label="Quy mô dự kiến (người)" err={bad("quyMo")}>
+          <input id="f-qm" inputMode="numeric" value={f.quyMo} onChange={set("quyMo")} disabled={locked} style={inp(!!bad("quyMo"))} />
         </Field>
-        <Field id="f-open" label="Mở đăng ký" err={bad("openD")}>
-          <DateTime id="f-open" day={f.openD} clock={f.openT} disabled={ro} bad={!!bad("openD")} onDay={(v) => setF({ ...f, openD: v })} onClock={(v) => setF({ ...f, openT: v })} />
+        <Field req id="f-open" label="Mở đăng ký" err={bad("openD")}>
+          <DateTime id="f-open" day={f.openD} clock={f.openT} disabled={locked} bad={!!bad("openD")} onDay={(v) => setF({ ...f, openD: v })} onClock={(v) => setF({ ...f, openT: v })} />
         </Field>
-        <Field id="f-close" label="Đóng đăng ký" err={bad("closeD")}>
-          <DateTime id="f-close" day={f.closeD} clock={f.closeT} disabled={ro} bad={!!bad("closeD")} onDay={(v) => setF({ ...f, closeD: v })} onClock={(v) => setF({ ...f, closeT: v })} />
+        <Field req id="f-close" label="Đóng đăng ký" err={bad("closeD")}>
+          <DateTime id="f-close" day={f.closeD} clock={f.closeT} disabled={locked} bad={!!bad("closeD")} onDay={(v) => setF({ ...f, closeD: v })} onClock={(v) => setF({ ...f, closeT: v })} />
         </Field>
-        <Field id="f-lh" label="Thông tin liên hệ" hint="Email hoặc số điện thoại VĐV dùng để hỏi Ban tổ chức." err={bad("thongTinLienHe")}>
-          <input id="f-lh" value={f.thongTinLienHe} onChange={set("thongTinLienHe")} disabled={ro} style={inp(!!bad("thongTinLienHe"))} />
+        <Field req id="f-lh" label="Thông tin liên hệ" hint="Email hoặc số điện thoại VĐV dùng để hỏi Ban tổ chức." err={bad("thongTinLienHe")}>
+          <input id="f-lh" value={f.thongTinLienHe} onChange={set("thongTinLienHe")} disabled={locked} style={inp(!!bad("thongTinLienHe"))} />
         </Field>
-        <Field id="f-kn" label="Hạn khiếu nại (giờ sau khi công bố)" err={bad("hanKhieuNai")}>
-          <input id="f-kn" inputMode="numeric" value={f.hanKhieuNai} onChange={set("hanKhieuNai")} disabled={ro} style={inp(!!bad("hanKhieuNai"))} />
+        <Field req id="f-kn" label="Hạn khiếu nại (giờ sau khi công bố)" err={bad("hanKhieuNai")}>
+          <input id="f-kn" inputMode="numeric" value={f.hanKhieuNai} onChange={set("hanKhieuNai")} disabled={locked} style={inp(!!bad("hanKhieuNai"))} />
         </Field>
-        <Field id="f-dl" label="Đường dẫn điều lệ giải" hint="Trang hoặc tệp PDF công khai, VĐV đọc trước khi đăng ký." err={bad("dieuLeUrl")}>
-          <input id="f-dl" type="url" value={f.dieuLeUrl} onChange={set("dieuLeUrl")} disabled={ro} placeholder="https://" style={inp(!!bad("dieuLeUrl"))} />
+        <Field req id="f-dl" label="Đường dẫn điều lệ giải" hint="Trang hoặc tệp PDF công khai, VĐV đọc trước khi đăng ký." err={bad("dieuLeUrl")}>
+          <input id="f-dl" type="url" value={f.dieuLeUrl} onChange={set("dieuLeUrl")} disabled={locked} placeholder="https://" style={inp(!!bad("dieuLeUrl"))} />
         </Field>
-        <Field id="f-pb" label="Phiên bản điều lệ" err={bad("phienBanDieuLe")}>
-          <input id="f-pb" value={f.phienBanDieuLe} onChange={set("phienBanDieuLe")} disabled={ro} style={inp(!!bad("phienBanDieuLe"))} />
+        <Field req id="f-pb" label="Phiên bản điều lệ" err={bad("phienBanDieuLe")}>
+          <input id="f-pb" value={f.phienBanDieuLe} onChange={set("phienBanDieuLe")} disabled={locked} style={inp(!!bad("phienBanDieuLe"))} />
         </Field>
-        <Field id="f-mt" label="Mô tả" err={bad("moTa")} full>
-          <textarea id="f-mt" rows={4} value={f.moTa} onChange={set("moTa")} disabled={ro} style={area(!!bad("moTa"))} />
+        <Field req id="f-mt" label="Mô tả" err={bad("moTa")} full>
+          <textarea id="f-mt" rows={4} value={f.moTa} onChange={set("moTa")} disabled={locked} style={area(!!bad("moTa"))} />
         </Field>
         <label style={sx("grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer")}>
           <input type="checkbox" checked={f.track} disabled={ro} onChange={(e) => setF({ ...f, track: e.target.checked })} style={sx("width:20px;height:20px;margin-top:2px;accent-color:#0F1A36")} />
@@ -299,11 +304,11 @@ function DistanceCard({ race, d, editable, onDone }: { race: OrgRaceDetail; d?: 
         {d && <span style={small}>{fmtMoney(d.lePhi)} · BIB {d.tienToBib ?? ""}{d.bibTu}–{d.tienToBib ?? ""}{d.bibDen}</span>}
       </div>
       <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px")}>
-        <Field id={`ten-${k}`} label="Tên"><input id={`ten-${k}`} value={x.ten} disabled={!editable} onChange={set("ten")} placeholder="21K" style={inp()} /></Field>
-        <Field id={`km-${k}`} label="Chiều dài (km)"><input id={`km-${k}`} inputMode="decimal" value={x.km} disabled={!editable} onChange={set("km")} style={inp()} /></Field>
-        <Field id={`cap-${k}`} label="Sức chứa"><input id={`cap-${k}`} inputMode="numeric" value={x.cap} disabled={!editable} onChange={set("cap")} style={inp()} /></Field>
-        <Field id={`age-${k}`} label="Tuổi tối thiểu"><input id={`age-${k}`} inputMode="numeric" value={x.age} disabled={!editable} onChange={set("age")} style={inp()} /></Field>
-        <Field id={`fee-${k}`} label="Lệ phí (đồng)"><input id={`fee-${k}`} inputMode="numeric" value={x.fee} disabled={!editable} onChange={set("fee")} placeholder="450000" style={inp()} /></Field>
+        <Field req id={`ten-${k}`} label="Tên"><input id={`ten-${k}`} value={x.ten} disabled={!editable} onChange={set("ten")} placeholder="21K" style={inp()} /></Field>
+        <Field req id={`km-${k}`} label="Chiều dài (km)"><input id={`km-${k}`} inputMode="decimal" value={x.km} disabled={!editable} onChange={set("km")} style={inp()} /></Field>
+        <Field req id={`cap-${k}`} label="Sức chứa"><input id={`cap-${k}`} inputMode="numeric" value={x.cap} disabled={!editable} onChange={set("cap")} style={inp()} /></Field>
+        <Field req id={`age-${k}`} label="Tuổi tối thiểu"><input id={`age-${k}`} inputMode="numeric" value={x.age} disabled={!editable} onChange={set("age")} style={inp()} /></Field>
+        <Field req id={`fee-${k}`} label="Lệ phí (đồng)"><input id={`fee-${k}`} inputMode="numeric" value={x.fee} disabled={!editable} onChange={set("fee")} placeholder="450000" style={inp()} /></Field>
         <Field id={`pre-${k}`} label="Tiền tố BIB"><input id={`pre-${k}`} value={x.prefix} disabled={!editable} onChange={set("prefix")} placeholder="H" style={inp()} /></Field>
         <Field id={`from-${k}`} label="BIB từ"><input id={`from-${k}`} inputMode="numeric" value={x.from} disabled={!editable} onChange={set("from")} placeholder="1" style={inp()} /></Field>
         <Field id={`to-${k}`} label="BIB đến"><input id={`to-${k}`} inputMode="numeric" value={x.to} disabled={!editable} onChange={set("to")} placeholder="9999" style={inp()} /></Field>
@@ -523,7 +528,7 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
     if (stops[stops.length - 1].loai !== "FINISH" || Number(stops[stops.length - 1].km) !== km) return `Trạm cuối là Về đích, ở đúng km ${km}.`;
     for (let i = 1; i < stops.length; i++) if (!(Number(stops[i].km) > Number(stops[i - 1].km))) return "Km của các trạm phải tăng dần.";
     if (stops.some((s) => !s.ten.trim())) return "Đặt tên cho mọi trạm.";
-    if (stops.some((s) => !(Number(s.cot) >= 1))) return "Điền giờ cắt (COT) cho mọi trạm, tính bằng phút từ lúc xuất phát.";
+    if (stops.some((s) => !(Number(s.cot) >= 1))) return "Điền giờ cắt (COT) cho mọi trạm, kể cả Xuất phát: số phút từ lúc súng nổ, ít nhất 1.";
     return "";
   }
 
@@ -645,8 +650,8 @@ function WaveCard({ race, d }: { race: OrgRaceDetail; d: Distance }) {
       {waves.map((w) => <WaveRow key={w.id} race={race} w={w} />)}
       {open && (
         <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px dashed #CBD5E1")}>
-          <div style={sx("flex:1 1 140px")}><label htmlFor={`wn-${d.maCuLy}`} style={lbl}>Tên wave mới</label><input id={`wn-${d.maCuLy}`} value={name} onChange={(e) => setName(e.target.value)} style={inp()} /></div>
-          <div style={sx("flex:2 1 240px")}><label htmlFor={`wt-${d.maCuLy}`} style={lbl}>Giờ xuất phát dự kiến</label><DateTime id={`wt-${d.maCuLy}`} day={day} clock={clock} onDay={setDay} onClock={setClock} /></div>
+          <div style={sx("flex:1 1 140px")}><label data-req htmlFor={`wn-${d.maCuLy}`} style={lbl}>Tên wave mới</label><input id={`wn-${d.maCuLy}`} value={name} onChange={(e) => setName(e.target.value)} style={inp()} /></div>
+          <div style={sx("flex:2 1 240px")}><label data-req htmlFor={`wt-${d.maCuLy}`} style={lbl}>Giờ xuất phát dự kiến</label><DateTime id={`wt-${d.maCuLy}`} day={day} clock={clock} onDay={setDay} onClock={setClock} /></div>
           <button type="button" onClick={add} disabled={b.busy} style={btnN}>{b.busy ? "Đang thêm…" : "+ Thêm wave"}</button>
         </div>
       )}
@@ -827,7 +832,7 @@ export function DangerSection({ race }: { race: OrgRaceDetail }) {
         <button type="button" onClick={() => setAsk(true)} style={btnD}>Hủy giải này</button>
       ) : (
         <div>
-          <label htmlFor="ly-do-huy" style={lbl}>Lý do hủy (gửi kèm thông báo cho VĐV)</label>
+          <label data-req htmlFor="ly-do-huy" style={lbl}>Lý do hủy (gửi kèm thông báo cho VĐV)</label>
           <textarea id="ly-do-huy" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} style={area()} />
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:12px")}>
             <button type="button" onClick={go} disabled={!reason.trim() || b.busy} style={{ ...btnD, background: "#A8340A", color: "#fff", opacity: reason.trim() ? 1 : 0.45 }}>{b.busy ? "Đang hủy…" : "Xác nhận hủy giải"}</button>

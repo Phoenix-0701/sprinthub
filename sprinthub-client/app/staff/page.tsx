@@ -173,7 +173,7 @@ function KitCounter({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
       {view === "scan" && (
         <>
           {cam ? <Scanner onCode={(code) => { setCam(false); find({ maQR: code }); }} onClose={() => setCam(false)} /> : (
-            <button type="button" onClick={() => setCam(true)} style={sx("display:grid;place-items:center;gap:10px;width:100%;aspect-ratio:4/3;background:#0F1A36;color:#fff;border:none;border-radius:0;font:inherit;cursor:pointer")}>
+            <button type="button" aria-label="Mở camera để quét QR của VĐV" onClick={() => setCam(true)} style={sx("display:grid;place-items:center;gap:10px;width:100%;aspect-ratio:4/3;background:#0F1A36;color:#fff;border:none;border-radius:0;font:inherit;cursor:pointer")}>
               <span aria-hidden="true" style={sx("width:46%;aspect-ratio:1;border:4px solid #FF5A1F")} />
               <span style={sx("font-weight:700;padding:0 20px;text-align:center")}>Bấm để mở camera, đưa QR của VĐV vào giữa khung</span>
             </button>
@@ -200,7 +200,7 @@ function KitCounter({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
           {(!x.duDieuKienGanChip && !x.coTheGanSauKhiXacMinhGiamHo && !hasChip) || (hasChip && !x.duDieuKienBanGiao && x.lyDoChuaTheBanGiao.some((c) => c !== "ACTIVE_CHIP_REQUIRED")) ? (
             <div role="alert" style={sx("margin-top:12px;padding:14px;background:#FFE9E1;color:#A8340A")}>
               <div style={sx("font-weight:800")}>Chưa phát được</div>
-              <ul style={sx("margin:6px 0 0;padding-left:18px")}>{why([...x.lyDoChuaTheGanChip, ...x.lyDoChuaTheBanGiao.filter((c) => c !== "ACTIVE_CHIP_REQUIRED")]).map((t) => <li key={t}>{t}</li>)}</ul>
+              <ul style={sx("margin:6px 0 0;padding-left:18px")}>{why([...new Set([...x.lyDoChuaTheGanChip, ...x.lyDoChuaTheBanGiao.filter((c) => c !== "ACTIVE_CHIP_REQUIRED")])]).map((t) => <li key={t}>{t}</li>)}</ul>
             </div>
           ) : (
             <>
@@ -226,7 +226,7 @@ function KitCounter({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
                     <>
                       <label htmlFor="chip" style={label}>Mã chip mới</label>
                       <input id="chip" value={chip} onChange={(e) => setChip(e.target.value.trim())} autoComplete="off" style={field} />
-                      <label htmlFor="ly" style={sx("display:block;font-weight:700;margin:10px 0 6px")}>Lý do thay chip</label>
+                      <label data-req htmlFor="ly" style={sx("display:block;font-weight:700;margin:10px 0 6px")}>Lý do thay chip</label>
                       <input id="ly" value={reason} onChange={(e) => setReason(e.target.value)} style={field} />
                     </>
                   )}
@@ -486,11 +486,11 @@ function Station({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
         </div>
         <div style={sx("display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px")}>
           <div>
-            <label htmlFor="sbib" style={label}>Số BIB</label>
+            <label data-req htmlFor="sbib" style={label}>Số BIB</label>
             <input id="sbib" value={bib} onChange={(e) => setBib(e.target.value.toUpperCase().replace(/\s/g, "").slice(0, 12))} autoComplete="off" style={field} />
           </div>
           <div>
-            <label htmlFor="sat" style={label}>Giờ qua trạm</label>
+            <label data-req htmlFor="sat" style={label}>Giờ qua trạm</label>
             <input id="sat" type="time" step={1} value={at} onChange={(e) => setAt(e.target.value)} style={field} />
           </div>
         </div>

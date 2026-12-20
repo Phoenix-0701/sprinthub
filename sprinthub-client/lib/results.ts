@@ -93,7 +93,7 @@ export function useVersions(maCuLy: string | undefined) {
 export const STATUS_LABEL: Record<string, [string, string]> = {
   REGISTERED: ["Chưa xuất phát", "#56617A"],
   STARTED: ["Đang chạy", "#123F8C"],
-  FINISHED: ["FINISHED", "#00695E"],
+  FINISHED: ["Về đích", "#00695E"],
   NEEDS_VERIFICATION: ["Cần xác minh", "#7A4E00"],
   WAVE_CANCELED: ["Wave đã hủy", "#56617A"],
   DNS_PROPOSED: ["Đề xuất DNS", "#7A4E00"],

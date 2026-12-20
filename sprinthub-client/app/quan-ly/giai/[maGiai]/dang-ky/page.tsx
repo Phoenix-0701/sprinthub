@@ -248,8 +248,10 @@ function BulkBar({ r, rows, picked, setPicked }: { r: OrgRaceDetail; rows: Row[]
     let ok = 0;
     const fails: string[] = [];
     for (const id of picked) {
+      // Cự ly chỉ có một wave thì xếp luôn, để quầy race-kit không báo "chưa xếp wave".
+      const waves = r.cuLy.find((d) => d.maCuLy === rows.find((x) => x.maDangKy === id)?.maCuLy)?.wave ?? [];
       try {
-        await api(`/organizer/registrations/${id}/approve`, { method: "POST", body: {} });
+        await api(`/organizer/registrations/${id}/approve`, { method: "POST", body: waves.length === 1 ? { maWave: waves[0].id } : {} });
         ok++;
       } catch (e) {
         fails.push(errorText(e));
@@ -413,7 +415,7 @@ function TxBox({ r, t }: { r: OrgRaceDetail; t: Tx }) {
             </div>
           ) : (
             <div>
-              <label htmlFor={`why-${t.id}`} style={lbl}>Lý do (gửi cho VĐV)</label>
+              <label data-req htmlFor={`why-${t.id}`} style={lbl}>Lý do (gửi cho VĐV)</label>
               <textarea id={`why-${t.id}`} rows={2} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Ví dụ: biên lai mờ, không đọc được số tiền" style={area()} />
               <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
                 <button type="button" disabled={busy} onClick={() => decide(false)} style={{ ...btnD, background: "#A8340A", color: "#fff" }}>Báo không hợp lệ</button>
@@ -490,7 +492,7 @@ function Actions({ r, x }: { r: OrgRaceDetail; x: Detail }) {
       )}
       {mode === "reject" && (
         <div>
-          <label htmlFor="ly-do-tu-choi" style={lbl}>Lý do từ chối (gửi cho VĐV)</label>
+          <label data-req htmlFor="ly-do-tu-choi" style={lbl}>Lý do từ chối (gửi cho VĐV)</label>
           <textarea id="ly-do-tu-choi" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} style={area()} />
           <p style={sx("margin:4px 0 0;font-size:13px;color:#56617A")}>Nếu VĐV đã trả tiền, hệ thống tạo yêu cầu hoàn tiền.</p>
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:8px")}>
@@ -503,7 +505,7 @@ function Actions({ r, x }: { r: OrgRaceDetail; x: Detail }) {
         <div style={sx("display:grid;gap:10px")}>
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
             <div style={sx("flex:1 1 120px")}>
-              <label htmlFor="bib-moi" style={lbl}>BIB mới</label>
+              <label data-req htmlFor="bib-moi" style={lbl}>BIB mới</label>
               <input id="bib-moi" value={bib} onChange={(e) => setBib(e.target.value)} style={inp()} />
             </div>
             <div style={sx("flex:1 1 160px")}>
@@ -515,12 +517,12 @@ function Actions({ r, x }: { r: OrgRaceDetail; x: Detail }) {
             </div>
           </div>
           <div>
-            <label htmlFor="ly-do-doi" style={lbl}>Lý do đổi</label>
+            <label data-req htmlFor="ly-do-doi" style={lbl}>Lý do đổi</label>
             <input id="ly-do-doi" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Ví dụ: VĐV xin chạy cùng nhóm bạn" style={inp()} />
           </div>
           <p style={sx("margin:0;font-size:13px;color:#56617A")}>BIB phải nằm trong dải của cự ly và chưa ai dùng. Chỉ chuyển sang wave muộn hơn.</p>
           <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
-            <button type="button" disabled={busy || !bib.trim() || !why.trim()} onClick={() => run(() => api(`/organizer/registrations/${x.maDangKy}/change-bib`, { method: "PUT", body: { soBibMoi: bib.trim(), lyDoThayDoi: why.trim(), ...(wave ? { maWaveMoi: wave } : {}) } }), "Đã đổi BIB.")} style={{ ...btnN, opacity: bib.trim() && why.trim() ? 1 : 0.45 }}>Lưu thay đổi</button>
+            <button type="button" disabled={busy || !bib.trim() || !why.trim()} onClick={() => run(() => api(`/organizer/registrations/${x.maDangKy}/change-bib`, { method: "PUT", body: { soBibMoi: bib.trim(), lyDoThayDoi: why.trim(), ...(wave ? { maWaveMoi: wave } : {}) } }), bib.trim() === x.soBib ? "Đã đổi wave." : wave ? "Đã đổi BIB và wave." : "Đã đổi BIB.")} style={{ ...btnN, opacity: bib.trim() && why.trim() ? 1 : 0.45 }}>Lưu thay đổi</button>
             <button type="button" onClick={() => setMode("")} style={btnL}>Thôi</button>
           </div>
         </div>

@@ -91,10 +91,10 @@ function LoginPage() {
               Gửi lại email xác minh
             </button>
           )}
-          <label htmlFor="email" style={labelStyle}>Email</label>
+          <label data-req htmlFor="email" style={labelStyle}>Email</label>
           <input id="email" type="email" autoComplete="username" value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); }} style={inputStyle()} />
           <div style={sx("display:flex;justify-content:space-between;align-items:center;margin-top:16px;margin-bottom:6px")}>
-            <label htmlFor="pw" style={sx("font-weight:600;font-size:14px")}>Mật khẩu</label>
+            <label data-req htmlFor="pw" style={sx("font-weight:600;font-size:14px")}>Mật khẩu</label>
             <button type="button" onClick={() => { setView("forgot"); setErr(""); }} style={sx("min-height:36px;padding:0;background:none;border:none;font-size:13px;font-weight:600;color:#0F1A36;text-decoration:underline;cursor:pointer")}>Quên mật khẩu?</button>
           </div>
           <PwInput id="pw" value={pw} onChange={(v) => { setPw(v); setErr(""); }} autoComplete="current-password" />
@@ -109,7 +109,7 @@ function LoginPage() {
           <h1 style={sx("margin:0;font-size:22px;font-weight:800;line-height:1.3")}>Quên mật khẩu</h1>
           <p style={sx("margin:2px 0 14px;color:#3A4663")}>Nhập email của bạn, chúng tôi gửi đường dẫn đặt lại mật khẩu.</p>
           {err && <Notice>{err}</Notice>}
-          <label htmlFor="femail" style={labelStyle}>Email</label>
+          <label data-req htmlFor="femail" style={labelStyle}>Email</label>
           <input id="femail" type="email" autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); }} style={inputStyle()} />
           <button type="submit" disabled={busy} style={{ ...btnPrimary, minHeight: 48, marginTop: 14 }}>{busy ? "Đang gửi..." : "Gửi đường dẫn"}</button>
           <button type="button" onClick={() => { setView("login"); setErr(""); }} style={sx("width:100%;min-height:44px;margin-top:4px;background:none;border:none;font-weight:600;color:#0F1A36;cursor:pointer")}>Quay lại đăng nhập</button>

@@ -122,7 +122,7 @@ function InviteLead({ r }: { r: OrgRaceDetail }) {
     <form onSubmit={send} noValidate style={card}>
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
         <div style={sx("flex:1 1 260px")}>
-          <label htmlFor="moi-ptcm" style={lbl}>Mời qua email</label>
+          <label data-req htmlFor="moi-ptcm" style={lbl}>Mời qua email</label>
           <input id="moi-ptcm" type="email" value={email} onChange={(e) => { setEmail(e.target.value); a.setErr(""); }} placeholder="ten@example.com" style={inp(!!a.err)} />
         </div>
         <button type="submit" disabled={a.busy} style={btnN}>{a.busy ? "Đang gửi…" : "Gửi lời mời"}</button>
@@ -212,11 +212,11 @@ function InviteStaff({ r }: { r: OrgRaceDetail }) {
     <form onSubmit={send} noValidate style={card}>
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end")}>
         <div style={sx("flex:2 1 240px")}>
-          <label htmlFor="moi-staff" style={lbl}>Email nhân viên</label>
+          <label data-req htmlFor="moi-staff" style={lbl}>Email nhân viên</label>
           <input id="moi-staff" type="email" value={email} onChange={(e) => { setEmail(e.target.value); a.setErr(""); }} placeholder="ten@example.com" style={inp(!!a.err)} />
         </div>
         <div style={sx("flex:1 1 180px")}>
-          <label htmlFor="nhiem-vu" style={lbl}>Nhiệm vụ</label>
+          <label data-req htmlFor="nhiem-vu" style={lbl}>Nhiệm vụ</label>
           <select id="nhiem-vu" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} style={inp()}>
             <option value="KIT_COUNTER">Quầy race-kit</option>
             <option value="CHECKPOINT_STATION">Trạm bấm giờ</option>

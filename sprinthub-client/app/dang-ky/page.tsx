@@ -62,26 +62,26 @@ export default function RegisterPage() {
           {err && <Notice>{err}</Notice>}
           <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px")}>
             <div style={sx("grid-column:1/-1")}>
-              <label htmlFor="ht" style={labelStyle}>Họ tên</label>
-              <input id="ht" autoComplete="name" value={f.name} onChange={(x) => set("name")(x.target.value)} style={inputStyle(!!e.name)} />
+              <label data-req htmlFor="ht" style={labelStyle}>Họ tên</label>
+              <input aria-required="true" id="ht" autoComplete="name" value={f.name} onChange={(x) => set("name")(x.target.value)} style={inputStyle(!!e.name)} />
               {e.name && <p style={fieldErr}>{e.name}</p>}
             </div>
             <div>
-              <label htmlFor="em" style={labelStyle}>Email</label>
-              <input id="em" type="email" autoComplete="email" value={f.email} onChange={(x) => set("email")(x.target.value)} style={inputStyle(!!e.email)} />
+              <label data-req htmlFor="em" style={labelStyle}>Email</label>
+              <input aria-required="true" id="em" type="email" autoComplete="email" value={f.email} onChange={(x) => set("email")(x.target.value)} style={inputStyle(!!e.email)} />
               {e.email && <p style={fieldErr}>{e.email}</p>}
             </div>
             <div>
-              <label htmlFor="sdt" style={labelStyle}>Số điện thoại</label>
-              <input id="sdt" type="tel" autoComplete="tel" value={f.phone} onChange={(x) => set("phone")(x.target.value)} style={inputStyle(!!e.phone)} />
+              <label data-req htmlFor="sdt" style={labelStyle}>Số điện thoại</label>
+              <input aria-required="true" id="sdt" type="tel" autoComplete="tel" value={f.phone} onChange={(x) => set("phone")(x.target.value)} style={inputStyle(!!e.phone)} />
               {e.phone && <p style={fieldErr}>{e.phone}</p>}
             </div>
             <div>
-              <label htmlFor="pw" style={labelStyle}>Mật khẩu</label>
+              <label data-req htmlFor="pw" style={labelStyle}>Mật khẩu</label>
               <PwInput id="pw" value={f.pw} onChange={set("pw")} autoComplete="new-password" bad={tried && !pwOk} />
             </div>
             <div>
-              <label htmlFor="pw2" style={labelStyle}>Xác nhận mật khẩu</label>
+              <label data-req htmlFor="pw2" style={labelStyle}>Xác nhận mật khẩu</label>
               <PwInput id="pw2" value={f.pw2} onChange={set("pw2")} autoComplete="new-password" bad={!!e.pw2} />
               {e.pw2 && <p style={fieldErr}>{e.pw2}</p>}
             </div>

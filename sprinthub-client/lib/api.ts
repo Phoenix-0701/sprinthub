@@ -1,6 +1,7 @@
 "use client";
 
 import { session, type Session } from "./session";
+import { translateMessage } from "./messages";
 
 /** Mọi lời gọi API đi qua đây. Next chuyển /api/v1 sang back-end (xem next.config.ts). */
 export const API_BASE = "/api/v1";
@@ -10,7 +11,7 @@ export class ApiError extends Error {
   code: string;
   details: string[];
   constructor(status: number, code: string, message: string | string[]) {
-    const list = Array.isArray(message) ? message : [message];
+    const list = (Array.isArray(message) ? message : [message]).map(translateMessage);
     super(list.join(" "));
     this.status = status;
     this.code = code;
@@ -82,7 +83,7 @@ let refreshing: Promise<Session | null> | null = null;
 function acrossTabs<T>(fn: () => Promise<T>): Promise<T> {
   // navigator.locks chỉ có trong secure context (https hoặc localhost).
   return typeof navigator !== "undefined" && navigator.locks
-    ? navigator.locks.request("sprinthub-refresh", fn)
+    ? (navigator.locks.request("sprinthub-refresh", fn) as Promise<T>)
     : fn();
 }
 

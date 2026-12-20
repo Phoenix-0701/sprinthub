@@ -33,7 +33,7 @@ function Wizard() {
       <div style={sx("display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px")}>
         <div>
           <h1 style={H1}>Tạo giải chạy mới</h1>
-          <p style={sx("margin:4px 0 0;color:#56617A")}>{race.data ? `${race.data.tenGiai} · Bản nháp, chưa công khai` : "Bản nháp chỉ bạn thấy cho tới khi hồ sơ được duyệt."}</p>
+          <p style={sx("margin:4px 0 0;color:#56617A")}>{race.data ? `${race.data.tenGiai} · ${["DRAFT", "PENDING"].includes(race.data.status) ? "Bản nháp, chưa công khai" : "Đã duyệt, đang công khai"}` :"Bản nháp chỉ bạn thấy cho tới khi hồ sơ được duyệt."}</p>
         </div>
         {id && <Link href={`/quan-ly/giai/${id}`} style={btnL}>Lưu nháp và thoát</Link>}
       </div>

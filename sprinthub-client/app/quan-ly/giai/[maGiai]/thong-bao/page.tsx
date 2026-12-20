@@ -107,11 +107,11 @@ function Body({ r }: { r: OrgRaceDetail }) {
             </fieldset>
           )}
           <div style={sx("margin-top:16px")}>
-            <label htmlFor="tb-tieu-de" style={lbl}>Tiêu đề</label>
+            <label data-req htmlFor="tb-tieu-de" style={lbl}>Tiêu đề</label>
             <input id="tb-tieu-de" value={title} maxLength={150} onChange={(e) => setTitle(e.target.value)} placeholder="Ví dụ: Thay đổi điểm nhận race-kit" style={inp(show && !title.trim())} />
           </div>
           <div style={sx("margin-top:12px")}>
-            <label htmlFor="tb-noi-dung" style={lbl}>Nội dung</label>
+            <label data-req htmlFor="tb-noi-dung" style={lbl}>Nội dung</label>
             <textarea id="tb-noi-dung" rows={6} value={body} onChange={(e) => setBody(e.target.value)} style={area(show && !body.trim())} />
           </div>
           {err && <div style={sx("margin-top:12px")}><Notice>{err}</Notice></div>}

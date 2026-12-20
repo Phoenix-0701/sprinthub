@@ -62,9 +62,9 @@ function Results() {
 }
 
 const STAGES: [BoardVersion["status"], string][] = [
-  ["PROVISIONAL", "Tạm thời"],
-  ["VERIFIED", "Đã xác minh"],
-  ["FINAL", "Đã chốt, tạo chứng nhận"],
+  ["PROVISIONAL", "Tính từ dữ liệu các trạm"],
+  ["VERIFIED", "Đã kiểm tra bất thường"],
+  ["FINAL", "Khóa bảng, tạo chứng nhận"],
   ["PUBLISHED", "Công khai, nhận khiếu nại"],
 ];
 
@@ -174,7 +174,7 @@ function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc:
     };
   } else if (stage === 1) {
     cta = org
-      ? { title: "Sẵn sàng chốt", body: `Chốt để khóa bảng kết quả (FINAL v${cur.versionNumber}) và tạo chứng nhận.`, btn: ["Chốt kết quả", () => r.run(() => api(`/organizer/result-boards/${cur.id}/finalize`, { method: "POST", body: {} }), "Đã chốt bảng kết quả."), false] }
+      ? { title: "Sẵn sàng chốt", body: `Chốt để khóa bảng kết quả (bản chốt v${cur.versionNumber}) và tạo chứng nhận.`, btn: ["Chốt kết quả", () => r.run(() => api(`/organizer/result-boards/${cur.id}/finalize`, { method: "POST", body: {} }), "Đã chốt bảng kết quả."), false] }
       : { title: "Chờ Organizer", body: "Chỉ Organizer mới được chốt và công bố. Bạn đã xong phần của mình ở cự ly này." };
   } else if (stage === 2) {
     cta = org
@@ -199,7 +199,7 @@ function Board({ maGiai, d, acc, khieuNai }: { maGiai: string; d: Distance; acc:
               <li key={code} aria-current={now ? "step" : undefined} style={sx(`display:flex;gap:10px;align-items:flex-start;padding:10px;border-top:4px solid ${done || now ? "#FF5A1F" : "#DCE3EC"};background:${now ? "#FFF4EE" : "transparent"}`)}>
                 <span aria-hidden="true" style={sx(`flex:none;display:grid;place-items:center;width:28px;height:28px;background:${done ? "#0F1A36" : now ? "#FF5A1F" : "#EEF2F7"};color:${done ? "#fff" : "#0F1A36"};font-weight:800`)}>{done ? "✓" : i + 1}</span>
                 <span>
-                  <span style={sx("display:block;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:17px;text-transform:uppercase")}>{code === "FINAL" && cur ? `FINAL v${cur.versionNumber}` : code}</span>
+                  <span style={sx("display:block;font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:800;font-size:17px;text-transform:uppercase")}>{code === "FINAL" && cur ? `Đã chốt v${cur.versionNumber}` : BOARD_LABEL[code]}</span>
                   <span style={sx("display:block;font-size:13px;color:#56617A")}>{note}</span>
                 </span>
               </li>

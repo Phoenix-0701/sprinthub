@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { fmtDate, fmtTime } from "@/lib/format";
+import { shortenIds } from "@/lib/messages";
 import { sx } from "@/lib/sx";
 
 type Notice = { id: string; raceId: string | null; title: string; message: string; createdAt: string; readAt: string | null };
@@ -95,7 +96,7 @@ export default function NotifBell({ dark, align = "right" }: { dark?: boolean; a
                   <span aria-hidden="true" style={sx(`flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:${isUnread ? "#FF5A1F" : "transparent"}`)} />
                   <span style={sx("min-width:0")}>
                     <span style={sx(`display:block;font-weight:${isUnread ? 700 : 500}`)}>{m.title}</span>
-                    <span style={sx("display:block;color:#3A4663;font-size:13px;text-wrap:pretty")}>{m.message}</span>
+                    <span style={sx("display:block;color:#3A4663;font-size:13px;text-wrap:pretty")}>{shortenIds(m.message)}</span>
                     <span style={sx("display:block;color:#56617A;font-size:12px;margin-top:2px")}>{fmtDate(m.createdAt)}, {fmtTime(m.createdAt)}</span>
                   </span>
                 </Link>

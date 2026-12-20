@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { fmtDate, fmtNumber } from "@/lib/format";
 import { STATUS_LOOK, useMyRaces, useOrgRace, type OrgRaceDetail, type Page } from "@/lib/organizer";
 import { sx } from "@/lib/sx";
+import { spread, warp } from "@/lib/timeline";
 import PtcmHome from "@/components/PtcmHome";
 import { useAccess } from "@/lib/ops";
 
@@ -188,7 +189,10 @@ function Timeline({ r }: { r: OrgRaceDetail }) {
   const lo = Math.min(...times) - 3 * 864e5;
   const hi = Math.max(...times) + 3 * 864e5;
   const x = (t: number) => 4 + ((t - lo) / (hi - lo)) * 92;
-  const today = Math.min(99, Math.max(1, x(now)));
+  // Theo tỉ lệ thời gian rồi giãn: hai mốc cách nhau ít nhất 12% trục (đủ cho thẻ ngày và nhãn), giữ thứ tự.
+  const raw = times.map(x);
+  const pos = spread(times, 12, raw[0], raw[raw.length - 1]);
+  const today = Math.min(99, Math.max(1, warp(x(now), raw, pos)));
   return (
     <section aria-labelledby="vongdoi" style={sx("margin-top:32px")}>
       <h2 id="vongdoi" className="sr-only">Vòng đời giải</h2>
@@ -202,13 +206,13 @@ function Timeline({ r }: { r: OrgRaceDetail }) {
             const t = new Date(iso).getTime();
             const done = t < now;
             return (
-              <li key={label} className="post" style={{ ...sx(`position:absolute;left:${x(t)}%;bottom:48px;width:84px;transform:translateX(-50%);text-align:center`), animationDelay: `${i * 80}ms` }}>
+              <li key={label} className="post" style={{ ...sx(`position:absolute;left:${pos[i]}%;bottom:48px;width:96px;transform:translateX(-50%);text-align:center`), animationDelay: `${i * 80}ms` }}>
                 <Link href={href} aria-label={`${label}, ${fmtDate(iso)}${done ? ", đã qua" : ", sắp tới"}`} style={sx("display:block;text-decoration:none;color:#0F1A36")}>
                   <span style={sx(`display:inline-block;min-width:54px;background:#fff;box-shadow:inset 0 0 0 1.5px ${done ? "#0F1A36" : "#8391A8"};overflow:hidden`)}>
                     <span style={sx(`display:block;height:10px;background:${done ? "#0F1A36" : "#FF5A1F"}`)} />
                     <span style={sx("display:block;padding:2px 8px 4px;font-weight:900;font-size:22px;line-height:1.15")}>{fmtDate(iso).slice(0, 5)}</span>
                   </span>
-                  <span aria-hidden="true" style={sx(`display:block;width:3px;height:${i % 2 ? 30 : 12}px;margin:0 auto;background:${done ? "#0F1A36" : "#CBD5E1"}`)} />
+                  <span aria-hidden="true" style={sx(`display:block;width:3px;height:12px;margin:0 auto;background:${done ? "#0F1A36" : "#CBD5E1"}`)} />
                   <span style={sx("position:absolute;left:50%;bottom:calc(100% + 4px);width:96px;transform:translateX(-50%);font-size:12px;line-height:1.25;font-weight:700;color:#3A4663")}>{label}</span>
                 </Link>
               </li>

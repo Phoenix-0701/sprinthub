@@ -7,6 +7,7 @@ import { ErrorState, Shell } from "@/components/ui";
 import { daysUntil, fmtDate, fmtDayMonth, fmtKm, fmtLongDate, fmtMinutes, fmtMoney, fmtNumber, fmtTime } from "@/lib/format";
 import { activeDistances, feeText, regPhase, sortDistances, usePublicRace, type Distance, type RaceDetail } from "@/lib/races";
 import { sx } from "@/lib/sx";
+import { spread } from "@/lib/timeline";
 import { PageBand, RoadSvg, VW, makeRoad, onRoad } from "@/components/Scenery";
 
 /** Đường của trang tuyến: thoải, uốn nhẹ, đi lên về phía Finish. */
@@ -106,12 +107,8 @@ function Detail({ r }: { r: RaceDetail }) {
     r.hanDongDangKy && { iso: r.hanDongDangKy, what: "Đóng đăng ký", note: "hoặc sớm hơn nếu hết suất" },
     r.thoiGianToChuc && { iso: r.thoiGianToChuc, what: "Ngày chạy", note: r.diaDiem ?? "" },
   ].filter(Boolean) as { iso: string; what: string; note: string }[];
-  const tA = milestones.length ? new Date(milestones[0].iso).getTime() : 0;
-  const tB = milestones.length ? new Date(milestones[milestones.length - 1].iso).getTime() : 1;
-  const xNum = (iso: string) => (tB === tA ? 50 : 8 + ((new Date(iso).getTime() - tA) / (tB - tA)) * 84);
-  const xOf = (iso: string) => xNum(iso).toFixed(2) + "%";
-  // Mốc quá gần mốc trước thì đẩy nhãn xuống một hàng để không chồng chữ.
-  const lowered = milestones.map((p, i) => i > 0 && xNum(p.iso) - xNum(milestones[i - 1].iso) < 16);
+  // Theo tỉ lệ thời gian, rồi giãn để hai mốc cách nhau ít nhất 24% (thẻ + chú thích 130px trên trục 560px).
+  const msX = spread(milestones.map((p) => new Date(p.iso).getTime()), 24, 12, 88);
 
   const waves = dists
     .flatMap((d) => d.wave.map((w) => ({ ...w, dist: d.tenCuLy, at: w.gunStartTime ?? w.scheduledStartTime })))
@@ -177,26 +174,41 @@ function Detail({ r }: { r: RaceDetail }) {
 
           <section id="lich" style={sectionStyle}>
             <h2 style={sx("margin:0;font-size:17px;font-weight:800")}>Lịch trình</h2>
-            <p style={sx("margin:2px 0 0;font-size:14px;color:#3A4663")}>Các mốc đặt đúng tỉ lệ thời gian.</p>
+            <p style={sx("margin:2px 0 0;font-size:14px;color:#3A4663")}>Các mốc theo tỉ lệ thời gian, giãn ra khi hai mốc quá gần nhau.</p>
             {milestones.length > 0 && (
-              <div style={sx("overflow-x:auto")}>
-                <ol style={sx("list-style:none;margin:8px 0 0;padding:0;position:relative;height:190px;min-width:560px")}>
+              <>
+                <ol className="ms-h" style={sx("list-style:none;margin:8px 0 0;padding:0;position:relative;height:200px")}>
                   <span aria-hidden="true" className="road-line" style={sx("position:absolute;left:0;right:0;top:96px;height:4px;background:#0F1A36;border-radius:2px")} />
                   {milestones.map((p, i) => (
-                    <li key={p.what} className="pin" style={sx(`position:absolute;left:${xOf(p.iso)};top:50px;transform:translateX(-50%);text-align:center;width:140px;animation-delay:${0.1 + i * 0.08}s`)}>
+                    <li key={p.what} className="pin" style={sx(`position:absolute;left:${msX[i].toFixed(2)}%;top:50px;transform:translateX(-50%);text-align:center;width:130px;animation-delay:${0.1 + i * 0.08}s`)}>
                       <span style={sx("display:inline-block;min-width:70px;background:#fff;border-radius:6px 6px 2px 2px;box-shadow:inset 0 0 0 1.5px #0F1A36;overflow:hidden")}>
                         <span style={sx("display:block;height:10px;background:#FF5A1F")} />
                         <span style={sx("display:block;padding:2px 10px 4px;font-weight:900;font-size:18px;line-height:1.2")}>{fmtDayMonth(p.iso)}</span>
                       </span>
                       <span aria-hidden="true" style={sx("display:block;width:3px;height:10px;margin:0 auto;background:#0F1A36")} />
-                      <span style={sx(`position:absolute;left:50%;top:calc(100% + ${lowered[i] ? 52 : 12}px);width:140px;transform:translateX(-50%);font-size:13px;line-height:1.3`)}>
+                      <span style={sx("display:block;margin-top:12px;font-size:13px;line-height:1.3;text-wrap:balance")}>
                         <strong style={sx("display:block")}>{p.what}</strong>
                         <span style={sx("color:#3A4663")}>{p.note}</span>
                       </span>
                     </li>
                   ))}
                 </ol>
-              </div>
+                {/* Điện thoại: xếp dọc theo thứ tự thời gian, không cần giãn. */}
+                <ol className="ms-v" style={sx("list-style:none;margin:12px 0 0;padding:0 0 0 14px;border-left:4px solid #0F1A36")}>
+                  {milestones.map((p) => (
+                    <li key={p.what} style={sx("display:flex;gap:12px;align-items:flex-start;padding:0 0 14px")}>
+                      <span style={sx("flex:none;display:inline-block;min-width:64px;background:#fff;box-shadow:inset 0 0 0 1.5px #0F1A36;overflow:hidden;text-align:center")}>
+                        <span style={sx("display:block;height:8px;background:#FF5A1F")} />
+                        <span style={sx("display:block;padding:2px 8px 4px;font-weight:900;font-size:17px;line-height:1.2")}>{fmtDayMonth(p.iso)}</span>
+                      </span>
+                      <span style={sx("font-size:14px;line-height:1.35")}>
+                        <strong style={sx("display:block")}>{p.what}</strong>
+                        <span style={sx("color:#3A4663")}>{p.note}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </>
             )}
             {waves.length > 0 && (
               <>

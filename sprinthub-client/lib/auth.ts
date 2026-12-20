@@ -17,6 +17,24 @@ type LoginResponse = {
 /** API-04 */
 export async function login(email: string, password: string) {
   const r = await api<LoginResponse>("/auth/login", { method: "POST", body: { email, password }, auth: false });
+  return saveLogin(r);
+}
+
+export type GoogleConfig = { clientId: string | null; nonce: string | null };
+export function googleConfig(signal: AbortSignal) {
+  return api<GoogleConfig>("/auth/google/config", { auth: false, signal });
+}
+export async function loginGoogle(credential: string) {
+  const r = await api<LoginResponse>("/auth/google/login", { method: "POST", auth: false, body: { credential } });
+  return saveLogin(r);
+}
+export async function linkGoogle(credential: string) {
+  await api<{ message: string }>("/auth/google/link", { method: "POST", body: { credential } });
+  const user = session.get()?.user;
+  if (user) session.update({ user: { ...user, googleLinked: true } });
+}
+
+function saveLogin(r: LoginResponse) {
   session.set({
     accessToken: r.accessToken,
     refreshToken: r.refreshToken,

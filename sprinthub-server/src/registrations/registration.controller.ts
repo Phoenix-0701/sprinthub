@@ -62,7 +62,11 @@ export class RegistrationController {
       'Đơn đăng ký, hạn giữ chỗ, số tiền phải thu và thông tin phân hạng đã chốt khi đăng ký.',
     schema: registrationResponses.registration,
   })
-  @ApiOperation({ summary: 'API-38 · Đăng ký một cự ly' })
+  @ApiOperation({
+    summary: 'API-38 · Đăng ký một cự ly',
+    description:
+      'Cự ly có phí cần BTC lưu ngân hàng và số tài khoản trước. Thiếu thông tin trả 409 PAYMENT_ACCOUNT_REQUIRED.',
+  })
   create(
     @Req() r: AuthRequest,
     @Body() d: RegisterInput,
@@ -78,7 +82,7 @@ export class RegistrationController {
   @ApiOperation({
     summary: 'API-39 · Đăng ký nhóm từ Excel',
     description:
-      'Một sheet, 1–50 VĐV, tối đa 2 MiB nén, 500 mục và 12 MiB giải nén. Đăng ký thay cần quyền đại diện của giải. Nếu quá 8 giây, yêu cầu bị từ chối.',
+      'Tệp .xlsx một sheet, 1–50 VĐV. Cột văn bản bắt buộc email, coAo. Có thể thêm nhomThiDau, tenGiamHo, sdtGiamHo, quanHeGiamHo. Đăng ký thay cần quyền đại diện của giải. Mỗi VĐV có đơn riêng. Nếu có lỗi, cả danh sách không được lưu. Tối đa 2 MiB nén, 500 mục và 12 MiB giải nén, thời gian đọc 8 giây.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -121,12 +125,17 @@ export class RegistrationController {
     return this.reg.list(r.auth.userId, q);
   }
   @Get('runner/registrations/:maDangKy')
+  @Header('Cache-Control', 'no-store')
   @ApiOkResponse({
     description:
       'Đơn đăng ký với wave, giao dịch và thành tích theo từng phiên bản kết quả.',
     schema: registrationResponses.detail,
   })
-  @ApiOperation({ summary: 'API-41 · Chi tiết đơn của tôi' })
+  @ApiOperation({
+    summary: 'API-41 · Chi tiết đơn của tôi',
+    description:
+      'Đơn có phí đang giữ chỗ trả chuyenKhoan gồm tên ngân hàng, số tài khoản và QR tùy chọn lấy từ đúng giải của đơn.',
+  })
   detail(@Req() r: AuthRequest, @Param('maDangKy') id: string) {
     return this.reg.detail(r.auth.userId, id);
   }
@@ -137,7 +146,11 @@ export class RegistrationController {
       'Mã giao dịch, số tiền theo đơn và URL chuyển đến VNPAY Sandbox.',
     schema: registrationResponses.onlinePayment,
   })
-  @ApiOperation({ summary: 'API-42 · Tạo URL VNPay Sandbox' })
+  @ApiOperation({
+    summary: 'API-42 · Tạo URL VNPay Sandbox (đang phát triển trên web)',
+    description:
+      'Chỉ dành cho tích hợp Sandbox đã cấu hình. Web hiển thị VNPay đang phát triển. Web hiện dùng chuyển khoản vào tài khoản BTC và nộp biên lai qua API-44.',
+  })
   online(
     @Req() r: AuthRequest,
     @Body() d: OnlineInput,
@@ -195,7 +208,11 @@ export class IpnController {
       'Phản hồi IPN gửi cho VNPAY. Đọc RspCode để biết kết quả xử lý giao dịch kể cả khi HTTP trả 200.',
     schema: registrationResponses.acknowledgement,
   })
-  @ApiOperation({ summary: 'API-43 · IPN GET từ VNPay' })
+  @ApiOperation({
+    summary: 'API-43 · IPN GET từ VNPay (đang phát triển trên web)',
+    description:
+      'Nhận IPN từ VNPay Sandbox. Không dùng để xác nhận chuyển khoản QR của BTC.',
+  })
   ipn(@Query() query: Record<string, string>) {
     return this.pay.callback(query);
   }
@@ -206,7 +223,12 @@ export class IpnController {
       'Phản hồi IPN gửi cho VNPAY. Đọc RspCode để biết kết quả xử lý giao dịch kể cả khi HTTP trả 200.',
     schema: registrationResponses.acknowledgement,
   })
-  @ApiOperation({ summary: 'API-43 · IPN với tham số VNPay qua JSON' })
+  @ApiOperation({
+    summary:
+      'API-43 · IPN với tham số VNPay qua JSON (đang phát triển trên web)',
+    description:
+      'Nhận IPN từ VNPay Sandbox. Không dùng để xác nhận chuyển khoản QR của BTC.',
+  })
   @ApiBody({
     schema: {
       type: 'object',

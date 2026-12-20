@@ -46,7 +46,7 @@ Nếu đổi `PORT`, dùng cổng mới trong các địa chỉ trên. Nếu tru
 
 ## 2. Đọc một operation trong Swagger
 
-Một **operation** là một phương thức HTTP trên một đường dẫn cụ thể. Ví dụ, **API-12** là `GET /api/v1/public/races`. Dự án có **90 mã API nghiệp vụ và 91 operation mang mã** vì API-43 nhận IPN thanh toán VNPAY bằng cả `GET` và `POST` trên cùng đường dẫn. Các route giới thiệu dịch vụ và health được tính riêng.
+Một **operation** là một phương thức HTTP trên một đường dẫn cụ thể. Ví dụ, **API-12** là `GET /api/v1/public/races`. Dự án có **107 mã API nghiệp vụ và 108 operation mang mã** vì API-43 nhận IPN thanh toán VNPAY bằng cả `GET` và `POST` trên cùng đường dẫn. Các route giới thiệu dịch vụ và health được tính riêng.
 
 Mở Swagger UI, mở nhóm **Khám phá giải**, rồi chọn **API-12 · Tìm giải công khai**. Bảng sau diễn giải các mục theo thứ tự hiển thị.
 
@@ -99,6 +99,10 @@ Trong **Server response**, `200` là thành công, `201` thường dùng khi t�
 | 56–64 | Điều hành thi đấu, giờ xuất phát, đọc và đồng bộ RFID |
 | 65–77 | Tính thành tích, duyệt bảng, khiếu nại và hiệu chỉnh kết quả |
 | 78–90 | Thông báo, thống kê, chứng nhận, lịch sử phiên bản và tra cứu kết quả |
+| 91–95 | Kết quả nội bộ, khóa và thông tin trạm RFID |
+| 96–101 | Phân công, mật khẩu, mẫu chứng nhận, lịch sử thông báo và phát kit |
+| 102–104 | QR và tài khoản nhận tiền của BTC |
+| 105–107 | Cấu hình, đăng nhập và liên kết Google |
 
 ## 5. Kiểm thử và chạy bản build
 
@@ -119,9 +123,23 @@ npm run start:prod
 ## 6. Cấu hình tích hợp và tệp cục bộ
 
 - Mặc định, **email** thử được ghi vào `.local-mail/`. Để gửi thật, đặt `MAIL_MODE=brevo`, điền `BREVO_API_KEY` và địa chỉ người gửi đã xác minh vào `MAIL_FROM_EMAIL`.
-- **Thanh toán**: giao diện không còn dùng VNPAY; BTC tải mã QR ngân hàng của họ, VĐV chuyển khoản rồi gửi biên lai. Các route VNPAY vẫn còn ở back-end nhưng không được gọi.
+- **Tài khoản** hỗ trợ email, xác minh và mật khẩu. Có thể bật nút Google ở trang đăng nhập và trong Hồ sơ bằng `GOOGLE_CLIENT_ID` của backend. Để trống biến này thì web ẩn nút và backend từ chối đăng nhập Google.
+- **Đăng ký nhóm** qua Excel tạm ẩn trên web. API-39 vẫn hỗ trợ đại diện đã được phân quyền theo từng giải. Chức năng xuất báo cáo Excel vẫn hoạt động.
+- **Chuyển khoản thủ công** yêu cầu chủ giải lưu tên ngân hàng và số tài khoản qua API-104 trước khi nhận đơn có phí. Số tài khoản là chuỗi gồm 1–34 chữ số để giữ số 0 đầu. BTC xác nhận người nhận, có thể tải thêm ảnh QR qua API-102. Đổi thông tin ngân hàng sẽ gỡ QR cũ. Giải kết thúc hoặc bị hủy trả 409 khi sửa các thông tin này. Hệ thống kiểm tra ảnh đọc được, BTC cần tự xác nhận tài khoản trong QR.
+- **Nộp biên lai** dùng thông tin chuyển khoản trong đơn của VĐV qua API-41. VĐV chuyển trực tiếp cho BTC rồi gửi ảnh PNG, JPEG hoặc WebP tối đa 5 MiB qua API-44. BTC kiểm tra tiền về và đối soát. Đơn miễn phí không yêu cầu tài khoản ngân hàng hay biên lai.
+- **VNPay** có nhãn “Đang phát triển” trên web, chưa thể chọn. API-42/43 vẫn giữ luồng Sandbox và IPN cho tích hợp đã cấu hình. Không cần thông tin VNPay khi chỉ dùng chuyển khoản thủ công.
+- **Cấu hình giải** yêu cầu `dongYDieuKhoan: true` khi tạo hoặc sao chép (API-16/17). BTC cần tạo wave và cấu hình lại tài khoản nhận tiền, QR nếu cần cho giải sao chép.
+- **Cập nhật DB** cần áp dụng đến `20261220000200_google_and_payment_account` trước khi chạy bản backend này, kể cả khi tắt Google. Giải cũ có QR vẫn cần BTC nhập thông tin ngân hàng. Lần lưu đầu sẽ gỡ QR cũ để BTC kiểm tra và tải lại nếu muốn.
 - **Deploy** (Vercel, host back-end, Supabase) và danh sách biến môi trường: xem mục [Triển khai](../README.md#triển-khai-deploy) ở README gốc.
 - Trong **Git**, hai README và `.env.example` được phép đưa lên repo. Thư mục `docs/`, `.local-mail/`, các tệp `.env`, `.env.local` và tài liệu làm việc được giữ tại máy. Các script, Prisma schema và migration SQL nằm trong mã nguồn dùng chung.
+
+### Đăng nhập Google khi chạy tại máy
+
+1. Tạo OAuth client loại **Web application** trong Google Cloud. Trong **Authorized JavaScript origins**, thêm hai dòng `http://localhost` và `http://localhost:3000`. Nếu đổi cổng Next.js, thay 3000 bằng cổng thực tế. Khi triển khai, thêm origin HTTPS chính xác của giao diện.
+2. Giữ **Authorized redirect URIs** trống. SprintHub nhận ID token qua hàm JavaScript của nút đăng nhập. Trình duyệt gửi token về backend qua đường dẫn cùng origin `/api/v1/auth/google/login` hoặc `/api/v1/auth/google/link`. Xem [hướng dẫn cấu hình Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+3. Lưu Client ID vào `sprinthub-server/.env.local` dưới dạng `GOOGLE_CLIENT_ID=...apps.googleusercontent.com` rồi khởi động lại NestJS. Luồng này chỉ cần Client ID. Giữ kín Client Secret. Không đưa tệp JSON của Google vào Git.
+4. Mở `http://localhost:3000/dang-nhap`. Nút Google lấy cấu hình và nonce qua API-105. Backend [xác minh ID token](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), kiểm tra nonce theo cookie trình duyệt rồi tạo phiên SprintHub.
+5. Với email đã có tài khoản, đăng nhập bằng mật khẩu, vào **Trang của tôi → Hồ sơ và tài khoản → Liên kết Google** và chọn đúng địa chỉ đó một lần. Nếu quên mật khẩu, đặt lại qua email trước. Các lần sau Google đăng nhập vào cùng tài khoản, giữ vai trò và lịch sử. Với địa chỉ mới thuộc Gmail hoặc Workspace đã xác minh, hệ thống tạo một VĐV. Các địa chỉ khác cần đăng ký, xác minh hộp thư rồi liên kết.
 
 ## 7. Demo RFID trên một laptop
 

@@ -63,7 +63,7 @@ export async function setupApp(app: NestExpressApplication) {
     const options = new DocumentBuilder()
       .setTitle('Sprinthub API')
       .setDescription(
-        'API nền tảng của Sprinthub. Mở một endpoint, chọn Try it out rồi Execute để gọi thử. Có 11 API tài khoản/xác thực. Dùng Authorize với accessToken để thử API hồ sơ và nhận lời mời.',
+        'API nền tảng của Sprinthub. Mở một endpoint, chọn Try it out rồi Execute để gọi thử. Google Login là tùy chọn (API-105 đến API-107). Dùng Authorize với accessToken để thử API hồ sơ và nhận lời mời.',
       )
       .setVersion('1.0.0')
       .addApiKey(

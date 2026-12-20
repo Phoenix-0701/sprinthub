@@ -49,6 +49,7 @@ export type ResultEntry = {
 export type RegistrationDetail = Registration & {
   maCuLy: string;
   maQR: string | null;
+  chuyenKhoan: { tenNganHang: string; soTaiKhoan: string; maQRThanhToan: string | null } | null;
   wave: { id: string; name: string; scheduledStartTime: string | null } | null;
   giaoDich: {
     id: string;
@@ -78,6 +79,7 @@ export function useRegistration(
   return useQuery({
     queryKey: ["registration", id],
     enabled: !!id,
+    refetchOnMount: "always",
     refetchInterval: refetchMs ?? false,
     queryFn: ({ signal }) => api<RegistrationDetail>(`/runner/registrations/${id}`, { signal }),
   });
@@ -144,14 +146,7 @@ export function payManual(maDangKy: string, file: File, note: string, key: strin
 
 export const newKey = () => crypto.randomUUID();
 
-/** Tuổi tròn vào ngày chạy, giống cách back-end tính. */
-export function ageOn(dob: string | null | undefined, raceIso: string | null | undefined) {
-  if (!dob || !raceIso) return null;
-  const [y, m, d] = dob.split("-").map(Number);
-  const r = new Date(raceIso);
-  const ry = r.getUTCFullYear(), rm = r.getUTCMonth() + 1, rd = r.getUTCDate();
-  return ry - y - (rm < m || (rm === m && rd < d) ? 1 : 0);
-}
+export { ageOn } from "./registration-rules";
 
 export function groupFor(groups: AgeGroup[], gender: string | null | undefined, age: number | null) {
   if (age === null || !gender) return null;
@@ -181,6 +176,8 @@ export function orderState(o: Registration): [string, string, string, string] {
     if (o.ttNhanRaceKit === "RACE_KIT_COLLECTED") return [tr("ĐÃ NHẬN KIT"), ok[0], ok[1], tr("Đã nhận race-kit. Hẹn gặp bạn ở vạch xuất phát.")];
     return [tr("ĐÃ DUYỆT"), ok[0], ok[1], o.soBib ? tr("Đã duyệt, BIB {bib}. Mang QR đến quầy để nhận race-kit.", { bib: o.soBib }) : tr("Đã duyệt, BIB sẽ hiện khi ban tổ chức cấp số.")];
   }
+  if (o.ttThanhToan === "PAID" && o.soTienPhaiThu != null && Number(o.soTienPhaiThu) === 0)
+    return [tr("MIỄN PHÍ"), info[0], info[1], tr("Đã đăng ký miễn phí, đang chờ ban tổ chức duyệt đơn.")];
   if (o.ttThanhToan === "PAID") return [tr("ĐÃ THANH TOÁN"), info[0], info[1], tr("Đã thanh toán, đang chờ ban tổ chức duyệt đơn.")];
   if (o.ttThanhToan === "PAYMENT_REJECTED") return [tr("BIÊN LAI BỊ TỪ CHỐI"), bad[0], bad[1], tr("Biên lai chưa hợp lệ. Hãy thanh toán lại trong thời gian giữ chỗ.")];
   if (o.ttThanhToan === "PAYMENT_PENDING") {

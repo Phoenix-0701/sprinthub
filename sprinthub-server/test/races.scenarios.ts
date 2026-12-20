@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
+import sharp from 'sharp';
 import { unzipSync, strFromU8 } from 'fflate';
 import { MailWorker } from '../src/mail/mail.worker.js';
 import { MailService } from '../src/mail/mail.service.js';
@@ -128,18 +129,31 @@ export function raceScenarios(
       },
       include: { ageGroups: true },
     });
-    const clone = (
-      await http
+    const cloneData = {
+      tenGiaiMoi: 'B',
+      hanMoDangKyMoi: d.hanMoDangKy,
+      hanDongDangKyMoi: d.hanDongDangKy,
+      thoiGianToChucMoi: d.thoiGianToChuc,
+    };
+    const copy = (body: object) =>
+      http
         .post(url + '/clone')
         .set('Authorization', token)
-        .send({
-          tenGiaiMoi: 'B',
-          hanMoDangKyMoi: d.hanMoDangKy,
-          hanDongDangKyMoi: d.hanDongDangKy,
-          thoiGianToChucMoi: d.thoiGianToChuc,
-        })
-        .expect(201)
+        .send(body);
+    await copy(cloneData).expect(400);
+    await copy({ ...cloneData, dongYDieuKhoan: false }).expect(400);
+    expect(await prisma.race.count({ where: { sourceRaceId: id } })).toBe(0);
+    const clone = (
+      await copy({ ...cloneData, dongYDieuKhoan: true }).expect(201)
     ).body.maGiai as string;
+    const evidence = await prisma.auditLog.findMany({
+      where: { entityId: clone, action: 'ACCEPT_ORGANIZER_TERMS' },
+    });
+    expect(evidence).toHaveLength(1);
+    expect(evidence[0].actorUserId).toBe(owner.user.id);
+    expect(evidence[0].afterData).toMatchObject({
+      phienBanDieuKhoan: expect.any(String),
+    });
     const cd = (
       await http
         .get(base + '/' + clone)
@@ -151,7 +165,35 @@ export function raceScenarios(
         .choPhepTheoDoiTrucTiep,
     ).toBe(true);
     // QR nhận tiền của BTC: chỉ chủ giải được tải/gỡ; ảnh phải đúng chữ ký PNG/JPEG/WEBP.
-    const png = Buffer.from('89504e470d0a1a0a0000', 'hex');
+    const account = {
+      tenNganHang: 'Ngân hàng A',
+      soTaiKhoan: '00123456',
+      daXacNhan: true,
+    };
+    const bankUrl = url + '/payment-account';
+    const save = (body: object) =>
+      http.put(bankUrl).set('Authorization', token).send(body);
+    await http
+      .put(bankUrl)
+      .set('Authorization', outsider)
+      .send(account)
+      .expect(404);
+    await save({ ...account, daXacNhan: false }).expect(400);
+    await save({ ...account, tenNganHang: ' ' }).expect(400);
+    await save({ ...account, soTaiKhoan: 123456 }).expect(400);
+    await save({ ...account, soTaiKhoan: '123abc' }).expect(400);
+    const bank = await save(account).expect(200);
+    expect(bank.body.soTaiKhoan).toBe('00123456');
+    const png = await sharp({
+      create: { width: 96, height: 96, channels: 3, background: 'white' },
+    })
+      .png()
+      .toBuffer();
+    await http
+      .put(url + '/payment-qr')
+      .set('Authorization', token)
+      .attach('anhQR', png.subarray(0, 10), 'qr.png')
+      .expect(400);
     await http
       .put(url + '/payment-qr')
       .set('Authorization', outsider)
@@ -187,6 +229,38 @@ export function raceScenarios(
           .expect(200)
       ).body.choPhepTheoDoiTrucTiep,
     ).toBe(false);
+    const qrLogs = await prisma.auditLog.findMany({
+      where: {
+        entityId: id,
+        action: { in: ['SET_PAYMENT_QR', 'REMOVE_PAYMENT_QR'] },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(qrLogs).toHaveLength(2);
+    expect(qrLogs[0].actorUserId).toBe(owner.user.id);
+    expect(qrLogs[0].afterData).toEqual({
+      qrSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+    expect(qrLogs[1].beforeData).toEqual(qrLogs[0].afterData);
+    expect(qrLogs[1].afterData).toEqual({ qrSha256: null });
+    await http
+      .put(url + '/payment-qr')
+      .set('Authorization', token)
+      .attach('anhQR', png, 'qr.png')
+      .expect(200);
+    await save(account).expect(200);
+    expect(
+      (await prisma.race.findUniqueOrThrow({ where: { id } })).paymentQrImage,
+    ).not.toBeNull();
+    await save({ ...account, soTaiKhoan: '00654321' }).expect(200);
+    expect(
+      (await prisma.race.findUniqueOrThrow({ where: { id } })).paymentQrImage,
+    ).toBeNull();
+    const bankLogs = await prisma.auditLog.findMany({
+      where: { entityId: id, action: 'SET_PAYMENT_ACCOUNT' },
+    });
+    expect(bankLogs).toHaveLength(2);
+    expect(JSON.stringify(bankLogs)).not.toContain(account.soTaiKhoan);
     expect(cd.tram).toHaveLength(2);
     expect(cd.wave).toHaveLength(0);
     expect(cd.maCuLy).not.toBe(c.id);
@@ -308,5 +382,35 @@ export function raceScenarios(
       .send({ ...d, diaDiem: 'Hà Nội' })
       .expect(409);
     expect(locked.body.code).toBe('RACE_CONFIG_LOCKED');
+    for (const status of ['COMPLETED', 'CANCELED'] as const) {
+      await prisma.race.update({
+        where: { id: clone },
+        data: { status, paymentQrImage: 'unchanged' },
+      });
+      const qrUrl = base + '/' + clone + '/payment-qr';
+      await http
+        .put(base + '/' + clone + '/payment-account')
+        .set('Authorization', token)
+        .send(account)
+        .expect(409);
+      await http
+        .put(qrUrl)
+        .set('Authorization', token)
+        .attach('anhQR', png, 'qr.png')
+        .expect(409);
+      await http.delete(qrUrl).set('Authorization', token).expect(409);
+      expect(
+        (await prisma.race.findUniqueOrThrow({ where: { id: clone } }))
+          .paymentQrImage,
+      ).toBe('unchanged');
+      expect(
+        await prisma.auditLog.count({
+          where: {
+            entityId: clone,
+            action: { in: ['SET_PAYMENT_QR', 'REMOVE_PAYMENT_QR'] },
+          },
+        }),
+      ).toBe(0);
+    }
   }, 30000);
 }

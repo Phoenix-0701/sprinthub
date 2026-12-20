@@ -4,10 +4,12 @@ import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { GoogleButton } from "@/components/GoogleButton";
 import { AuthLayout, PwInput, UpcomingAside } from "@/components/AuthLayout";
 import { Notice, btnNavy, btnPrimary, inputStyle, labelStyle, linkBtn } from "@/components/ui";
 import { ApiError, errorText } from "@/lib/api";
-import { forgotPassword, login, resendVerification } from "@/lib/auth";
+import { forgotPassword, login, loginGoogle, resendVerification } from "@/lib/auth";
 import { homeFor } from "@/lib/session";
 import { sx } from "@/lib/sx";
 
@@ -25,6 +27,7 @@ function LoginPage() {
   const router = useRouter();
   const { t } = useT();
   const params = useSearchParams();
+  const qc = useQueryClient();
   const [view, setView] = useState<View>("login");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
@@ -33,19 +36,26 @@ function LoginPage() {
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const doLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const signIn = async (credential?: string) => {
+    if (busy) return;
     setInfo("");
     setUnverified(false);
-    if (!email || !pw) return setErr(t("Hãy nhập cả email và mật khẩu."));
+    setErr("");
+    if (!credential && (!email || !pw)) return setErr(t("Hãy nhập cả email và mật khẩu."));
     setBusy(true);
     try {
-      const r = await login(email.trim(), pw);
-      const next = params.get("next");
-      router.push(next && next.startsWith("/") ? next : homeFor(r.user));
+      const r = credential ? await loginGoogle(credential) : await login(email.trim(), pw);
+      qc.clear();
+      const next = params.get("next") ?? "";
+      const local = next.startsWith("/") && !next.startsWith("//") &&
+        !next.includes("\\") && URL.canParse(next, window.location.origin) &&
+        new URL(next, window.location.origin).origin === window.location.origin;
+      router.push(local ? next : homeFor(r.user));
     } catch (e) {
       setUnverified(e instanceof ApiError && e.code === "EMAIL_NOT_VERIFIED");
-      setErr(errorText(e));
+      setErr(e instanceof ApiError && e.code === "GOOGLE_LINK_REQUIRED"
+        ? t("Email này đã có tài khoản. Đăng nhập bằng mật khẩu, mở Trang của tôi → Hồ sơ và tài khoản, rồi chọn Liên kết Google.")
+        : errorText(e));
     } finally {
       setBusy(false);
     }
@@ -80,7 +90,7 @@ function LoginPage() {
   return (
     <AuthLayout aside={<UpcomingAside />}>
       {view === "login" && (
-        <form onSubmit={doLogin} noValidate>
+        <form onSubmit={(e) => { e.preventDefault(); void signIn(); }} noValidate>
           <h1 style={sx("margin:0;font-size:26px;font-weight:900;line-height:1.25")}>{t("Đăng nhập")}</h1>
           <p style={sx("margin:4px 0 28px;color:#3A4663")}>
             {t("Chưa có tài khoản?")} <Link href="/dang-ky" style={sx("font-weight:600")}>{t("Tạo tài khoản")}</Link>
@@ -101,6 +111,7 @@ function LoginPage() {
           </div>
           <PwInput id="pw" value={pw} onChange={(v) => { setPw(v); setErr(""); }} autoComplete="current-password" />
           <button type="submit" disabled={busy} style={{ ...btnPrimary, marginTop: 24 }}>{busy ? t("Đang đăng nhập...") : t("Đăng nhập")}</button>
+          <GoogleButton busy={busy} onCredential={signIn} />
           <p style={sx("margin:14px 0 0;font-size:13px;color:#56617A;text-wrap:pretty")}>
             {t("Sau khi đăng nhập, bạn được đưa tới trang phù hợp với vai trò: VĐV tới Trang của tôi, Ban tổ chức và Phụ trách chuyên môn tới Trang quản lý, nhân viên tới công việc tại quầy hoặc trạm.")}
           </p>

@@ -112,6 +112,41 @@ test("API v3 migrations and database invariants (isolated PostgreSQL/PGlite)", a
         }
       });
     }
+    await check(
+      "Only one SprintHub account can be linked to each Google subject",
+      "UPDATE users SET google_subject='test-sub' WHERE id IN ('runner','runner2')",
+      /users_google_subject_key/,
+    );
+    await check(
+      "An empty Google subject is not a valid account link",
+      "UPDATE users SET google_subject='  ' WHERE id='runner'",
+      /users_google_subject_nonempty/,
+    );
+    for (const assignment of [
+      "payment_bank_name='Test'",
+      "payment_account_number='00012'",
+      "payment_bank_name=' ',payment_account_number='00012'",
+      "payment_bank_name='Test',payment_account_number='0012x'",
+    ]) {
+      await check(
+        `Incomplete or invalid payment account rejected (${assignment})`,
+        `UPDATE races SET ${assignment} WHERE id='race'`,
+        /races_payment_account_pair/,
+      );
+    }
+    await check(
+      "Bank account number keeps leading zeroes and does not require a QR",
+      "UPDATE races SET payment_bank_name='Test',payment_account_number='00012' WHERE id='race'",
+      null,
+      async (db) => {
+        const { rows } = await db.query(
+          "SELECT payment_account_number, payment_qr_image FROM races WHERE id='race'",
+        );
+        assert.deepEqual(rows, [
+          { payment_account_number: "00012", payment_qr_image: null },
+        ]);
+      },
+    );
     for (const zone of ["UTC", "Asia/Ho_Chi_Minh"]) {
       const local = `SET LOCAL TIME ZONE '${zone}';`;
       await check(

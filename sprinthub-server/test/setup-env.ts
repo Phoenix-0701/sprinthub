@@ -11,6 +11,7 @@ process.env.TRUST_PROXY_HOPS = '0';
 
 process.env.AUTH_JWT_SECRET = 'a'.repeat(64);
 process.env.AUTH_MAIL_KEY = 'b'.repeat(64);
+process.env.GOOGLE_CLIENT_ID = '';
 process.env.MAIL_MODE = 'local';
 process.env.MAIL_WORKER_ENABLED = 'false';
 process.env.VNP_TMN_CODE = 'TESTUC05';

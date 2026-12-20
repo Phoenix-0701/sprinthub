@@ -73,7 +73,7 @@ function Registrations() {
     <AdminShell maGiai={maGiai} active="reg">
       {race.isPending && <RowSkeleton n={4} />}
       {race.isError && <ErrorState error={race.error} onRetry={() => race.refetch()} />}
-      {race.data && <Body r={race.data} />}
+      {race.data && <Body key={maGiai} r={race.data} />}
     </AdminShell>
   );
 }
@@ -118,10 +118,16 @@ function Body({ r }: { r: OrgRaceDetail }) {
       queryFn: ({ signal }: { signal: AbortSignal }) => api<Page<Row>>(base, { query: { ...f, limit: 1 }, signal }),
     })),
   });
+  const [reconPage, setReconPage] = useState(1);
   const recon = useQuery({
-    queryKey: ["org-regs", r.maGiai, "recon"],
-    queryFn: ({ signal }) => api<Page<Recon>>(`/organizer/races/${r.maGiai}/payments/pending-reconciliation`, { query: { limit: 100 }, signal }),
+    queryKey: ["org-regs", r.maGiai, "recon", reconPage],
+    queryFn: ({ signal }) => api<Page<Recon>>(`/organizer/races/${r.maGiai}/payments/pending-reconciliation`, { query: { page: reconPage, limit: 100 }, signal }),
   });
+  // Duyệt dòng cuối trang cuối sẽ làm số trang giảm. Lùi về trang còn dữ liệu.
+  if (recon.isSuccess && !recon.isFetching) {
+    const lastPage = Math.max(1, Math.ceil(recon.data.total / recon.data.limit));
+    if (reconPage > lastPage) setReconPage(lastPage);
+  }
   const filter = TABS.find((x) => x[0] === tab)?.[2] ?? {};
   const list = useQuery({
     queryKey: ["org-regs", r.maGiai, "list", tab, kw, dist, pay, page],
@@ -158,7 +164,12 @@ function Body({ r }: { r: OrgRaceDetail }) {
       <div style={sx("display:flex;flex-wrap:wrap;gap:24px 32px;margin-top:20px;align-items:flex-start")}>
         <div style={sx("flex:999 1 520px;min-width:0")}>
           {tab === "doisoat" ? (
-            <ReconList q={recon} distName={distName} open={setSel} sel={sel} />
+            <>
+              <ReconList q={recon} distName={distName} open={setSel} sel={sel} />
+              {recon.data && recon.data.total > recon.data.limit && (
+                <Pagination data={recon.data} onPage={(p) => { setSel(null); setReconPage(p); }} />
+              )}
+            </>
           ) : (
             <>
               <div style={sx("display:flex;flex-wrap:wrap;gap:8px")}>
@@ -210,11 +221,7 @@ function Body({ r }: { r: OrgRaceDetail }) {
                 </ul>
               )}
               {list.data && list.data.total > LIMIT && (
-                <div style={sx("display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px")}>
-                  <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} style={{ ...btnL, opacity: page === 1 ? 0.4 : 1 }}>← {t("Trước")}</button>
-                  <span style={sx("color:#56617A")}>{t("Trang {n} / {tong}", { n: page, tong: Math.ceil(list.data.total / LIMIT) })}</span>
-                  <button type="button" disabled={page * LIMIT >= list.data.total} onClick={() => setPage(page + 1)} style={{ ...btnL, opacity: page * LIMIT >= list.data.total ? 0.4 : 1 }}>{t("Sau")} →</button>
-                </div>
+                <Pagination data={{ ...list.data, page }} onPage={setPage} />
               )}
             </>
           )}
@@ -276,6 +283,18 @@ function BulkBar({ r, rows, picked, setPicked }: { r: OrgRaceDetail; rows: Row[]
       </button>
       {msg && <span role="status" style={sx("flex-basis:100%;font-weight:600;color:#00695E")}>{msg}</span>}
     </div>
+  );
+}
+
+function Pagination({ data: { page, limit, total }, onPage }: { data: Pick<Page<unknown>, "page" | "limit" | "total">; onPage: (page: number) => void }) {
+  const { t } = useT();
+  const last = Math.ceil(total / limit);
+  return (
+    <nav style={sx("display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px")}>
+      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} style={{ ...btnL, opacity: page <= 1 ? 0.4 : 1 }}>← {t("Trước")}</button>
+      <span style={sx("color:#56617A")}>{t("Trang {n} / {tong}", { n: page, tong: last })}</span>
+      <button type="button" disabled={page >= last} onClick={() => onPage(page + 1)} style={{ ...btnL, opacity: page >= last ? 0.4 : 1 }}>{t("Sau")} →</button>
+    </nav>
   );
 }
 

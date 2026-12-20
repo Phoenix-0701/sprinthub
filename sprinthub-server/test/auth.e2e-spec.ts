@@ -17,6 +17,7 @@ import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { setupApp } from '../src/setup-app.js';
 import { MailService } from '../src/mail/mail.service.js';
+import { GoogleIdentityService } from '../src/auth/google.service.js';
 import { MailWorker } from '../src/mail/mail.worker.js';
 import { opaqueToken, tokenHash } from '../src/auth/token.service.js';
 import { decodeJwt, SignJWT } from 'jose';
@@ -137,6 +138,120 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
       .expect(200);
     return { user, session: await login(email) };
   }
+  it('Google is optional. Disabled login creates no user or session', async () => {
+    vi.spyOn(app.get(GoogleIdentityService), 'clientId', 'get').mockReturnValue(
+      '',
+    );
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/google/config')
+      .expect(200, { clientId: null, nonce: null });
+    await post('google/login').send({ credential: 'local' }).expect(503);
+    expect(await prisma.user.count()).toBe(0);
+  });
+  it('Google links once, only with the correct verified email and current session', async () => {
+    const email = 'link@runner.invalid';
+    const { user, session } = await active(email);
+    const google = app.get(GoogleIdentityService);
+    vi.spyOn(google, 'clientId', 'get').mockReturnValue(
+      'demo.apps.googleusercontent.com',
+    );
+    const config = await request(app.getHttpServer())
+      .get('/api/v1/auth/google/config')
+      .expect(200);
+    expect(config.headers['set-cookie'][0]).toContain('HttpOnly');
+    expect(config.body.nonce).toHaveLength(64);
+    const body = { credential: 'fake-credential-for-test' };
+    await post('google/login').send(body).expect(401);
+    const id = {
+      subject: 'google-id-1',
+      email,
+      fullName: 'Runner',
+      managedEmail: true,
+    };
+    const verify = vi.spyOn(google, 'verify').mockResolvedValue(id);
+    const loginGoogle = () => post('google/login').send(body);
+    const link = () =>
+      post('google/link')
+        .set('Authorization', bearer(session.accessToken))
+        .send(body);
+    await post('google/link').send(body).expect(401);
+    expect((await loginGoogle().expect(409)).body.code).toBe(
+      'GOOGLE_LINK_REQUIRED',
+    );
+    verify.mockResolvedValueOnce({ ...id, email: 'other@runner.invalid' });
+    await link().expect(403);
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: user.id } }))
+        .googleSubject,
+    ).toBeNull();
+    await link().expect(200);
+    await link().expect(200);
+    expect(
+      await prisma.auditLog.count({
+        where: { entityId: user.id, action: 'LINK_GOOGLE' },
+      }),
+    ).toBe(1);
+    verify.mockResolvedValueOnce({ ...id, subject: 'google-id-2' });
+    await link().expect(409);
+    const signed = await loginGoogle().expect(200);
+    expect(signed.body.user).toMatchObject({
+      id: user.id,
+      googleLinked: true,
+      hasPassword: true,
+    });
+    expect(JSON.stringify(signed.body)).not.toContain(id.subject);
+    expect((await login(email)).user.id).toBe(user.id);
+    expect(await prisma.user.count()).toBe(1);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { accountStatus: 'LOCKED' },
+    });
+    await loginGoogle().expect(403);
+  }, 30000);
+  it('Google creates only a runner, password reset adds a password to that same account', async () => {
+    const email = 'new-runner@gmail.com';
+    const id = {
+      email,
+      fullName: 'New Runner',
+      subject: 'google-id-new',
+      managedEmail: true,
+    };
+    vi.spyOn(app.get(GoogleIdentityService), 'verify')
+      .mockResolvedValue(id)
+      .mockResolvedValueOnce({ ...id, managedEmail: false });
+    const fresh = () => post('google/login').send({ credential: 'test-only' });
+    await fresh().expect(403);
+    expect(await prisma.user.count()).toBe(0);
+    const first = (await fresh().expect(200)).body;
+    expect(first.user).toMatchObject({
+      email,
+      roles: ['RUNNER'],
+      googleLinked: true,
+      hasPassword: false,
+    });
+    expect((await fresh().expect(200)).body.user.id).toBe(first.user.id);
+    await post('register')
+      .send({
+        email,
+        password,
+        confirmPassword: password,
+        hoTen: 'Test Runner',
+        sdt: '0901234567',
+      })
+      .expect(409);
+    await post('forgot-password').send({ email }).expect(200);
+    const reset = await latestMail(email, 'RESET_PASSWORD');
+    await post('reset-password')
+      .send({
+        token: reset.raw,
+        newPassword: password,
+        confirmPassword: password,
+      })
+      .expect(200);
+    expect((await login(email)).user.id).toBe(first.user.id);
+    expect((await fresh().expect(200)).body.user.id).toBe(first.user.id);
+    expect(await prisma.user.count()).toBe(1);
+  }, 30000);
   registrationScenarios(() => ({ app, prisma }), active);
   configurationScenarios(() => ({ app, prisma }), active);
   raceScenarios(() => ({ app, prisma }), active);
@@ -840,9 +955,10 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
         .map((op) => op.summary.split(' ')[0])
         .sort((a, b) => a.localeCompare(b)),
     ).toEqual(
-      [...Array.from({ length: 11 }, (_, i) => 'API-' + (45 + i)), 'API-101'].sort(
-        (a, b) => a.localeCompare(b),
-      ),
+      [
+        ...Array.from({ length: 11 }, (_, i) => 'API-' + (45 + i)),
+        'API-101',
+      ].sort((a, b) => a.localeCompare(b)),
     );
     expect(operations.every((op) => op.security?.length)).toBe(true);
     const distance = doc.components.schemas.DistanceInput;
@@ -898,6 +1014,7 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
       200, 400,
     ]);
   });
+  // 125 sequential requests through Nest and PGlite can exceed Vitest's 5s default.
   it('P1-07: two authenticated staff behind one IP have independent operation limits', async () => {
     const a = await active(),
       b = await active('other@quota.invalid');
@@ -922,7 +1039,7 @@ describe('11 auth APIs with real Prisma + isolated PostgreSQL/PGlite', () => {
         .expect(401);
       expect(res.headers['x-ratelimit-limit']).toBe('2400');
     }
-  });
+  }, 20000);
   it('resend IP throttle rejects a fourth request within 15 minutes', async () => {
     restoreThrottle();
     for (let i = 0; i < 3; i++)

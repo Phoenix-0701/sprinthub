@@ -83,7 +83,7 @@ export type Distance = {
 };
 
 /** maQRThanhToan: ảnh QR nhận tiền của BTC (data URL), null nếu BTC chưa tải. */
-export type RaceDetail = RaceBase & { cuLy: Distance[]; maQRThanhToan: string | null };
+export type RaceDetail = RaceBase & { cuLy: Distance[]; maQRThanhToan: string | null; coTaiKhoanNhanTien: boolean };
 
 export type Page<T> = { items: T[]; page: number; limit: number; total: number };
 
@@ -101,10 +101,11 @@ export function usePublicRaces(params: { status?: string; keyword?: string; limi
 }
 
 /** API-13 */
-export function usePublicRace(maGiai: string | undefined) {
+export function usePublicRace(maGiai: string | undefined, refresh = false) {
   return useQuery({
     queryKey: ["public-race", maGiai],
     enabled: !!maGiai,
+    refetchOnMount: refresh ? "always" : true,
     queryFn: ({ signal }) => api<RaceDetail>(`/public/races/${maGiai}`, { auth: false, signal }),
   });
 }

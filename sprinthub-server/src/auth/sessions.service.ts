@@ -79,8 +79,7 @@ export class SessionsService {
         'INVALID_CREDENTIALS',
         'Email hoặc mật khẩu không chính xác.',
       );
-    const raw = opaqueToken();
-    const result = await authTransaction(this.prisma, async (tx) => {
+    return this.startSession(async (tx) => {
       const current = await lockUser(tx, initial.id);
       if (current.passwordHash !== initial.passwordHash)
         return authError(
@@ -88,6 +87,15 @@ export class SessionsService {
           'INVALID_CREDENTIALS',
           'Thông tin đăng nhập đã thay đổi.',
         );
+      return current;
+    });
+  }
+
+  // Mật khẩu và Google cùng mở phiên sau khi xác minh danh tính trong transaction.
+  async startSession(resolve: (tx: Tx) => ReturnType<typeof lockUser>) {
+    const raw = opaqueToken();
+    const result = await authTransaction(this.prisma, async (tx) => {
+      const current = await resolve(tx);
       if (['LOCKED', 'INACTIVE'].includes(current.accountStatus))
         return authError(
           403,
@@ -128,7 +136,7 @@ export class SessionsService {
     });
     const clock = await databaseClock(this.prisma);
     const signed = await this.tokens.sign(
-      { userId: initial.id, sessionId: result.session.id },
+      { userId: result.user.id, sessionId: result.session.id },
       result.session.expiresAt,
       clock(),
     );

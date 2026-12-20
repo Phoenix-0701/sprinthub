@@ -7,6 +7,8 @@ import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { createHmac, randomUUID } from 'node:crypto';
 import Excel from 'exceljs';
+import { MailWorker } from '../src/mail/mail.worker.js';
+import { MailService } from '../src/mail/mail.service.js';
 type Active = (email: string) => Promise<{
   user: { id: string };
   session: { accessToken: string; refreshToken: string };
@@ -43,6 +45,8 @@ export function registrationFixture(
       data: {
         organizerId: a.user.id,
         name: 'UC05',
+        paymentBankName: 'Ngân hàng thử nghiệm',
+        paymentAccountNumber: '00123456',
         status: 'APPROVED',
         rulesVersion: '1',
         registrationOpensAt: new Date(Date.now() - 86400000),
@@ -158,6 +162,41 @@ export function registrationScenarios(
 ) {
   const setup = registrationFixture(env, active);
   operationsScenarios(setup);
+  it('API-38/41: paid registrations require a bank account, only the owner of the order can read it', async () => {
+    const s = await setup();
+    const bank = {
+      paymentBankName: 'Ngân hàng thử nghiệm',
+      paymentAccountNumber: '00123456',
+    };
+    const where = { id: s.race.id };
+    await s.prisma.race.update({
+      where,
+      data: { paymentBankName: null, paymentAccountNumber: null },
+    });
+    const blocked = await s.register().expect(409);
+    expect(blocked.body.code).toBe('PAYMENT_ACCOUNT_REQUIRED');
+    expect(await s.prisma.registrationOrder.count()).toBe(0);
+    await s.prisma.race.update({ where, data: bank });
+    const publicRace = await s.http
+      .get(s.base + '/public/races/' + s.race.id)
+      .expect(200);
+    expect(publicRace.body.coTaiKhoanNhanTien).toBe(true);
+    expect(JSON.stringify(publicRace.body)).not.toContain(
+      bank.paymentAccountNumber,
+    );
+    const entry = await s.register().expect(201);
+    const path = s.base + '/runner/registrations/' + entry.body.maDangKy;
+    await s.http.get(path).set('Authorization', s.other).expect(404);
+    const result = await s.http
+      .get(path)
+      .set('Authorization', s.auth)
+      .expect(200);
+    expect(result.body.chuyenKhoan).toEqual({
+      tenNganHang: bank.paymentBankName,
+      soTaiKhoan: bank.paymentAccountNumber,
+      maQRThanhToan: null,
+    });
+  }, 30000);
   it('P0-01: inclusive 29/30 boundary follows the race date in Vietnam', async () => {
     const s = await setup();
     const year = new Date().getUTCFullYear() + 1;
@@ -1003,5 +1042,27 @@ export function registrationScenarios(
         where: { deduplicationKey: { startsWith: 'paid-registration:' } },
       }),
     ).toBe(2);
+    const { app } = env();
+    await s.prisma.outboxJob.updateMany({
+      where: { deduplicationKey: { startsWith: 'auth-mail:' } },
+      data: { status: 'CANCELED' },
+    });
+    const deliver = vi
+      .spyOn(app.get(MailService), 'deliver')
+      .mockResolvedValue(undefined);
+    try {
+      await app.get(MailWorker).runOnce();
+      await app.get(MailWorker).runOnce();
+      for (const address of ['a@uc05.invalid', 'b@uc05.invalid']) {
+        expect(deliver).toHaveBeenCalledWith(
+          expect.any(String),
+          address,
+          expect.stringContaining('miễn phí'),
+          expect.stringContaining('không cần chuyển khoản'),
+        );
+      }
+    } finally {
+      deliver.mockRestore();
+    }
   }, 30000);
 }

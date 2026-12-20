@@ -3,6 +3,7 @@
 import { cloneElement, isValidElement } from "react";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,10 +13,11 @@ import { fmtDate, fmtMoney, fmtTime, transferCode } from "@/lib/format";
 import { activeDistances, regPhase, sortDistances, usePublicRace, type Distance, type RaceDetail } from "@/lib/races";
 import {
   SHIRT_SIZES, ageOn, canPay, createRegistration, groupFor, newKey, orderState, payManual,
-  updateProfile, useProfile, useRegistration, type Registration,
+  updateProfile, useProfile, useRegistration, type Registration, type RegistrationDetail,
 } from "@/lib/registrations";
 import { useSession, type Profile } from "@/lib/session";
 import { sx } from "@/lib/sx";
+import { matchesRegistration, receiptError, resumeLink } from "@/lib/registration-rules";
 import { tr, useT } from "@/lib/i18n";
 
 const TITLES = { 1: "Chọn cự ly", 2: "Thông tin của bạn", 3: "Đọc điều lệ", 4: "Thanh toán", 5: "Đã nhận đơn của bạn" } as const;
@@ -40,26 +42,30 @@ function RegisterRace() {
   const router = useRouter();
   const s = useSession();
   const { t } = useT();
-  const race = usePublicRace(maGiai);
-  const resumeId = params.get("don");
+  const race = usePublicRace(maGiai, true);
+  const link = resumeLink(params);
+  const resumeId = link.kind === "resume" ? link.id : null;
 
   useEffect(() => {
     if (s === null) router.replace(`/dang-nhap?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
   }, [s, router]);
 
   const profile = useProfile(!!s);
-  const resume = useRegistration(resumeId);
+  const resume = useRegistration(s ? resumeId : null);
 
   let body: React.ReactNode;
   if (race.isError) body = <ErrorState error={race.error} onRetry={() => race.refetch()} />;
-  else if (!race.data || !s || profile.isPending || (resumeId && resume.isPending)) body = <p style={sx("color:#3A4663")}>{t("Đang tải...")}</p>;
+  else if (!race.data || !s || profile.isPending || (resumeId && (resume.isPending || !resume.isFetchedAfterMount && resume.isFetching)) || (!race.isFetchedAfterMount && race.isFetching)) body = <p style={sx("color:#3A4663")}>{t("Đang tải...")}</p>;
   else if (profile.isError) body = <ErrorState error={profile.error} onRetry={() => profile.refetch()} />;
+  else if (race.data.maGiai !== maGiai || link.kind === "invalid" ||
+      (link.kind === "resume" && (resume.isError || !matchesRegistration(link, race.data, resume.data))))
+    body = <OrderLinkError />;
   else if (!s.user.roles.includes("RUNNER"))
     body = <Notice tone="warn">{t("Tài khoản này không có vai trò vận động viên nên không đăng ký giải được. Hãy đăng nhập bằng tài khoản VĐV.")}</Notice>;
   else
     body = (
       <Wizard
-        key={resume.data?.maDangKy ?? "new"}
+        key={JSON.stringify([s.user.email, maGiai, resumeId, params.get("culy"), resume.data?.maCuLy])}
         race={race.data}
         profile={profile.data}
         initialDist={resume.data?.maCuLy ?? params.get("culy")}
@@ -74,8 +80,19 @@ function RegisterRace() {
   );
 }
 
-function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; profile: Profile; initialDist: string | null; resumed: Registration | null }) {
+function OrderLinkError() {
+  const { t } = useT();
+  return (
+    <Notice tone="warn">
+      {t("Không thể xác nhận đơn cho giải và cự ly này. Hãy mở lại đơn từ Trang của tôi trước khi chuyển khoản.")}{" "}
+      <Link href="/cua-toi" style={sx("font-weight:700")}>{t("Đến trang của tôi")}</Link>
+    </Notice>
+  );
+}
+
+function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; profile: Profile; initialDist: string | null; resumed: RegistrationDetail | null }) {
   const qc = useQueryClient();
+  const router = useRouter();
   const { t } = useT();
   const dists = useMemo(() => sortDistances(activeDistances(race.cuLy)), [race.cuLy]);
   const phase = regPhase(race);
@@ -111,6 +128,10 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
   const [agree, setAgree] = useState(false);
   const [agreeErr, setAgreeErr] = useState(false);
   const [order, setOrder] = useState<Registration | null>(resumed);
+  const [brokenQr, setBrokenQr] = useState<string | null>(null);
+  // Sau khi giữ chỗ, cả đơn mới và đơn mở lại đều đọc người nhận từ API-41.
+  const transfer = resumed?.chuyenKhoan;
+  const needsBank = step === 4 ? !transfer : step < 4 && Number(picked?.lePhi) > 0 && !race.coTaiKhoanNhanTien;
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -166,12 +187,21 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
     };
     const o = await createRegistration(body, keyFor("register", JSON.stringify(body)));
     qc.invalidateQueries({ queryKey: ["my-registrations"] });
+    if (o.maGiai !== race.maGiai) throw new Error(t("Không thể xác nhận giải của đơn."));
+    if (o.ttThanhToan !== "PAID") {
+      const query = new URLSearchParams({ don: o.maDangKy, culy: picked.maCuLy });
+      router.replace(`/giai/${race.maGiai}/dang-ky?${query}`);
+      return;
+    }
     setOrder(o);
-    setStep(o.ttThanhToan === "PAID" ? 5 : 4);
+    setStep(5);
   };
 
   const submitPayment = async () => {
-    if (!order) return;
+    if (!order || order.maGiai !== race.maGiai || !picked || !canPay(order) || regPhase(race) !== "open") {
+      setErr(t("Đơn này không còn thanh toán được."));
+      return;
+    }
     if (!file) {
       setErr(t("Hãy chọn ảnh biên lai chuyển khoản."));
       return;
@@ -184,6 +214,7 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
   };
 
   const next = async () => {
+    if (needsBank) return;
     setErr("");
     if (step === 1) {
       if (!picked) return;
@@ -210,6 +241,8 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
     }
   };
 
+  if (order && (order.maGiai !== race.maGiai || !picked)) return <OrderLinkError />;
+  if (step === 4 && (phase !== "open" || !order || !canPay(order))) return <OrderLinkError />;
   if (!resumed && phase !== "open")
     return (
       <>
@@ -363,35 +396,45 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
             </>
           )}
 
-          {step === 4 && order && (
+          {step === 4 && order && transfer && (
             <>
-              {/* Sprinthub phi lợi nhuận: VĐV chuyển khoản thẳng cho BTC, BTC đối soát biên lai. */}
+              <fieldset style={sx("display:flex;flex-wrap:wrap;gap:12px 24px;border:0;padding:0;margin:0 0 20px")}>
+                <legend style={sx("margin-bottom:8px;font-weight:700")}>{t("Phương thức thanh toán")}</legend>
+                <label><input type="radio" name="method" value="manual" checked readOnly /> {t("Chuyển khoản thủ công")}</label>
+                <label style={sx("color:#56617A")}><input type="radio" name="method" value="vnpay" disabled /> VNPay · {t("Đang phát triển")}</label>
+              </fieldset>
               <h2 style={sx("margin:0;font-weight:700;font-size:20px")}>{t("Chuyển khoản cho ban tổ chức")}</h2>
               <p style={sx("margin:4px 0 0;color:#3A4663;font-size:15px")}>{t("Đơn ở trạng thái chờ đối soát cho đến khi ban tổ chức xác nhận biên lai.")}</p>
                 <div className="fade-up" style={sx("margin-top:16px;padding:16px 0 0;border-top:1px solid #E2E8F0")}>
-                  {race.maQRThanhToan && (
+                  {transfer.maQRThanhToan && brokenQr !== transfer.maQRThanhToan && (
                     <figure style={sx("margin:0 0 16px;display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center")}>
-                      <img src={race.maQRThanhToan} alt={t("Mã QR nhận tiền của ban tổ chức")} width={200} height={200} style={sx("object-fit:contain;background:#fff;border:1px solid #CBD5E1;border-radius:8px")} />
+                      <Image unoptimized loading="eager" src={transfer.maQRThanhToan} onError={() => setBrokenQr(transfer.maQRThanhToan)} alt={t("Mã QR nhận tiền của ban tổ chức")} width={200} height={200} style={sx("object-fit:contain;background:#fff;border:1px solid #CBD5E1;border-radius:8px")} />
                       <figcaption style={sx("flex:1 1 220px;color:#3A4663;font-size:15px")}>{t("Quét mã bằng app ngân hàng. Nhập đúng số tiền và nội dung bên dưới để ban tổ chức đối soát. Tiền chuyển thẳng cho ban tổ chức, Sprinthub không thu hộ.")}</figcaption>
                     </figure>
                   )}
                   <dl style={sx("margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px")}>
+                    <dt style={sx("color:#56617A")}>{t("Tên ngân hàng")}</dt><dd style={sx("margin:0;font-weight:700;overflow-wrap:anywhere")}>{transfer.tenNganHang}</dd>
+                    <dt style={sx("color:#56617A")}>{t("Số tài khoản")}</dt><dd style={sx("margin:0;font-weight:700;overflow-wrap:anywhere;user-select:all")}>{transfer.soTaiKhoan}</dd>
                     <dt style={sx("color:#56617A")}>{t("Số tiền")}</dt><dd style={sx("margin:0;font-weight:700")}>{fmtMoney(order.soTienPhaiThu)}</dd>
-                    <dt style={sx("color:#56617A")}>{t("Tài khoản nhận")}</dt><dd style={sx("margin:0;font-weight:600")}>{race.thongTinLienHe ? t("Theo hướng dẫn của ban tổ chức: {info}", { info: race.thongTinLienHe }) : t("Ban tổ chức gửi thông tin tài khoản qua email.")}</dd>
+                    {race.thongTinLienHe && <><dt style={sx("color:#56617A")}>{t("Liên hệ BTC")}</dt><dd style={sx("margin:0;overflow-wrap:anywhere")}>{race.thongTinLienHe}</dd></>}
                     <dt style={sx("color:#56617A")}>{t("Nội dung")}</dt><dd style={sx("margin:0;font-variant-numeric:tabular-nums;font-weight:700")}>{transferNote(order, picked, f.hoTen)}</dd>
                   </dl>
+                  <p style={sx("color:#3A4663;font-size:14px")}>{t("Kiểm tra ngân hàng, số tài khoản và người nhận trước khi chuyển. Nếu thông tin không khớp, hãy dừng lại và liên hệ BTC.")}</p>
                   <label data-req htmlFor="receipt" style={sx("display:block;margin-top:16px;font-weight:600")}>{t("Ảnh biên lai chuyển khoản")}</label>
                   <label htmlFor="receipt" style={sx("position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:52px;margin-top:6px;padding:8px;background:#fff;border:1px dashed #8391A8;border-radius:6px;cursor:pointer")}>
                     <span style={sx("display:inline-flex;align-items:center;min-height:36px;padding:0 14px;background:#0F1A36;color:#fff;border-radius:6px;font-weight:700")}>{t("Chọn tệp")}</span>
-                    <span style={sx("color:#3A4663;font-size:14px;overflow-wrap:anywhere")}>{file ? `${file.name} (${Math.ceil(file.size / 1024)} KB)` : t("Ảnh biên lai hoặc PDF, tối đa 5 MB")}</span>
+                    <span style={sx("color:#3A4663;font-size:14px;overflow-wrap:anywhere")}>{file ? `${file.name} (${Math.ceil(file.size / 1024)} KB)` : t("Ảnh PNG, JPEG hoặc WebP, tối đa 5 MB")}</span>
                     <input
                       id="receipt"
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      accept="image/jpeg,image/png,image/webp"
                       onChange={(e) => {
                         const x = e.target.files?.[0] ?? null;
-                        setErr(x && x.size > 5 * 1024 * 1024 ? t("Tệp lớn hơn 5 MB, hãy chọn tệp nhỏ hơn.") : "");
-                        setFile(x && x.size <= 5 * 1024 * 1024 ? x : null);
+                        const error = x && receiptError(x);
+                        setFile(error ? null : x);
+                        if (error) e.target.value = "";
+                        setErr(error === "size" ? t("Tệp lớn hơn 5 MB, hãy chọn tệp nhỏ hơn.") :
+                          error ? t("Biên lai phải là ảnh PNG, JPEG hoặc WebP.") : "");
                       }}
                       style={sx("position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer")}
                     />
@@ -403,15 +446,24 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
             </>
           )}
 
+          {needsBank && (
+            <Notice tone="warn">
+              {t("BTC chưa cung cấp đủ thông tin ngân hàng. Vui lòng chưa chuyển khoản và liên hệ ban tổ chức.")}
+              {race.thongTinLienHe && <p>{race.thongTinLienHe}</p>}
+              <Back race={race} />
+              {order && <Link href="/cua-toi" style={linkOutline}>{t("Đến trang của tôi")}</Link>}
+            </Notice>
+          )}
+
           {step === 5 && order && <Done race={race} order={order} picked={picked} />}
 
           {err && <div style={sx("margin-top:16px")}><Notice>{err}</Notice></div>}
 
           {step < 5 && (
             <div style={sx("display:flex;flex-wrap:wrap;gap:12px;margin-top:28px;padding-top:20px;border-top:1px solid #E2E8F0")}>
-              <button type="button" onClick={next} disabled={busy} style={{ ...btnNext, opacity: busy ? 0.7 : 1 }}>{busy ? t("Đang xử lý...") : nextLabel}</button>
+              <button type="button" onClick={next} disabled={busy || needsBank} style={{ ...btnNext, opacity: busy || needsBank ? 0.5 : 1 }}>{busy ? t("Đang xử lý...") : nextLabel}</button>
               {step > 1 && step < 4 && <button type="button" onClick={() => { setErr(""); setStep((step - 1) as Step); }} style={btnBack}>{t("Quay lại")}</button>}
-              {step === 4 && <Link href="/cua-toi" style={linkOutline}>{t("Thanh toán sau")}</Link>}
+              {step === 4 && !needsBank && <Link href="/cua-toi" style={linkOutline}>{t("Thanh toán sau")}</Link>}
             </div>
           )}
         </div>

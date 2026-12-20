@@ -1,4 +1,5 @@
 export interface AuthEnvironment {
+  GOOGLE_CLIENT_ID: string;
   AUTH_JWT_SECRET: string;
   AUTH_MAIL_KEY: string;
   FRONTEND_URL: string;
@@ -25,6 +26,11 @@ export function validateAuthEnvironment(
     mail = secret('AUTH_MAIL_KEY');
   if (jwt.toLowerCase() === mail.toLowerCase())
     fail('AUTH_MAIL_KEY (must differ from JWT secret)');
+  const value = raw.GOOGLE_CLIENT_ID ?? '';
+  if (typeof value !== 'string') return fail('GOOGLE_CLIENT_ID');
+  const google = value.trim();
+  if (google && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(google))
+    return fail('GOOGLE_CLIENT_ID');
   const mode = raw.MAIL_MODE ?? 'local';
   if (mode !== 'local' && mode !== 'brevo') return fail('MAIL_MODE');
   if (nodeEnv === 'production' && mode === 'local')
@@ -55,6 +61,7 @@ export function validateAuthEnvironment(
   if (mode === 'brevo' && (!key || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from)))
     return fail('BREVO_API_KEY / MAIL_FROM_EMAIL');
   return {
+    GOOGLE_CLIENT_ID: google,
     AUTH_JWT_SECRET: jwt,
     AUTH_MAIL_KEY: mail,
     FRONTEND_URL: frontend as string,

@@ -10,6 +10,7 @@ import {
   deliverAnnouncement,
   type AnnouncementPayload,
 } from '../reporting/notifications.service.js';
+import { freeOrderEvidence } from '../registrations/settlement.js';
 import { transact } from '../registrations/transactions.js';
 import { isEmail } from 'class-validator';
 import { MailService } from './mail.service.js';
@@ -192,15 +193,26 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
             },
           },
         });
+        // Cả đơn miễn phí lẫn đơn đã thu tiền đều dùng PAID và chung hàng đợi.
+        const free = await this.prisma.registrationOrder.findFirst({
+          where: { id: payload.orderId, ...freeOrderEvidence },
+          select: { id: true },
+        });
+        const label =
+          'Đơn đăng ký ' +
+          entry.distance.name +
+          ' tại ' +
+          entry.distance.race.name;
         await this.mail.deliver(
           job.id,
           entry.runner.user.email,
-          'Sprinthub – Xác nhận đăng ký và thanh toán',
-          'Đơn đăng ký ' +
-            entry.distance.name +
-            ' tại ' +
-            entry.distance.race.name +
-            ' đã ghi nhận thanh toán. BTC sẽ xét duyệt đăng ký.',
+          free
+            ? 'Sprinthub – Xác nhận đăng ký miễn phí'
+            : 'Sprinthub – Xác nhận đăng ký và thanh toán',
+          label +
+            (free
+              ? ' đã được ghi nhận miễn phí. Bạn không cần chuyển khoản. BTC sẽ xét duyệt đăng ký.'
+              : ' đã ghi nhận thanh toán. BTC sẽ xét duyệt đăng ký.'),
         );
       } else {
         const mail = this.mail.decrypt(job.payload);

@@ -1,5 +1,5 @@
 import { IsSupportedDate } from '../common/http/iso-date.js';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -100,7 +100,31 @@ export class RaceUpdatePipe extends ValidationPipe {
     });
   }
 }
-export class CloneInput {
+export class PaymentAccountInput {
+  @ApiProperty({ type: String, maxLength: 120 })
+  @IsString()
+  @MaxLength(120)
+  @Matches(/\S/)
+  @Matches(/^[^\r\n]+$/)
+  tenNganHang!: string;
+
+  @ApiProperty({
+    type: String,
+    example: '00123456789',
+    pattern: '^[0-9]{1,34}$',
+  })
+  @IsString()
+  @Matches(/^[0-9]{1,34}$/)
+  soTaiKhoan!: string;
+
+  @ApiProperty({ type: Boolean, enum: [true] })
+  @IsIn([true])
+  daXacNhan!: boolean;
+}
+
+export class CloneInput extends PickType(CreateRaceInput, [
+  'dongYDieuKhoan',
+] as const) {
   @TextField(200) tenGiaiMoi!: string;
   @Instant() thoiGianToChucMoi!: string;
   @Instant() hanMoDangKyMoi!: string;

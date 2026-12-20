@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Post,
   Put,
   Patch,
@@ -23,6 +24,7 @@ import {
   getSchemaPath,
   ApiBody,
   ApiConsumes,
+  ApiConflictResponse,
   ApiOperation,
   ApiProduces,
   ApiOkResponse,
@@ -43,6 +45,7 @@ import {
   TrackingInput,
   RaceUpdatePipe,
   CloneInput,
+  PaymentAccountInput,
   CancelInput,
   ProofInput,
 } from './race.dto.js';
@@ -97,6 +100,7 @@ export class OrganizerRacesController {
     return this.races.list(q, r.auth.userId);
   }
   @Get(':maGiai')
+  @Header('Cache-Control', 'no-store')
   @ApiOkResponse({
     description:
       'Chi tiết cấu hình giải, nguồn sao chép và trạng thái hồ sơ phê duyệt.',
@@ -125,7 +129,11 @@ export class OrganizerRacesController {
     description: 'Giải vừa sao chép cùng mã giải gốc.',
     schema: raceResponses.clone,
   })
-  @ApiOperation({ summary: 'API-17 · Sao chép cấu hình' })
+  @ApiOperation({
+    summary: 'API-17 · Sao chép cấu hình',
+    description:
+      'BTC phải đồng ý điều khoản cho giải mới. Không sao chép QR nhận tiền, wave, VĐV, kết quả hoặc hồ sơ phê duyệt.',
+  })
   clone(
     @Req() r: AuthRequest,
     @Param('maGiai') id: string,
@@ -173,13 +181,40 @@ export class OrganizerRacesController {
   ) {
     return this.races.cancel(r.auth.userId, id, d.lyDoHuy);
   }
+  @Put(':maGiai/payment-account')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'API-104 · Lưu tài khoản nhận chuyển khoản của BTC',
+    description:
+      'Chỉ chủ giải. Cần tên ngân hàng và số tài khoản để nhận đăng ký có phí. Lưu số tài khoản dưới dạng chuỗi để giữ số 0 đầu. Đổi thông tin sẽ gỡ QR cũ.',
+  })
+  @ApiOkResponse({
+    description: 'Tài khoản nhận tiền của giải.',
+    schema: raceResponses.paymentAccount,
+  })
+  @ApiConflictResponse({ description: 'Giải đã kết thúc hoặc hủy.' })
+  paymentAccount(
+    @Req() r: AuthRequest,
+    @Param('maGiai') id: string,
+    @Body() d: PaymentAccountInput,
+  ) {
+    return this.races.paymentAccount(r.auth.userId, id, d);
+  }
+
   @Put(':maGiai/payment-qr')
   @HttpCode(200)
   @ApiOkResponse({
     description: 'Ảnh QR nhận tiền của BTC, hiện cho VĐV ở bước chuyển khoản.',
     schema: raceResponses.paymentQr,
   })
-  @ApiOperation({ summary: 'API-102 · Tải ảnh QR thanh toán của BTC' })
+  @ApiOperation({
+    summary: 'API-102 · Tải ảnh QR thanh toán của BTC',
+    description:
+      'Cần cấu hình tài khoản trước. Ảnh tĩnh PNG, JPEG hoặc WebP đọc được, tối đa 1 MiB và 12 triệu điểm ảnh. BTC tự kiểm tra người nhận.',
+  })
+  @ApiConflictResponse({
+    description: 'Giải đã kết thúc, đã hủy hoặc chưa cấu hình tài khoản.',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -202,7 +237,11 @@ export class OrganizerRacesController {
   }
   @Delete(':maGiai/payment-qr')
   @HttpCode(200)
-  @ApiOkResponse({ schema: raceResponses.paymentQr })
+  @ApiOkResponse({
+    description: 'Đã gỡ QR, maQRThanhToan là null.',
+    schema: raceResponses.paymentQr,
+  })
+  @ApiConflictResponse({ description: 'Giải đã kết thúc hoặc hủy.' })
   @ApiOperation({ summary: 'API-103 · Gỡ ảnh QR thanh toán' })
   removePaymentQr(@Req() r: AuthRequest, @Param('maGiai') id: string) {
     return this.races.paymentQr(r.auth.userId, id, null);

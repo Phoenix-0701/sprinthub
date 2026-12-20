@@ -7,10 +7,17 @@ import { receipt, type Upload } from './files.js';
 import { VnpayGateway } from './vnpay.js';
 import type { ManualInput, OnlineInput } from './registration.dto.js';
 import { capturePayment } from './settlement.js';
+import { requirePaymentAccount } from '../races/payment-account.js';
 import { seatsOpenAt } from './seat-window.js';
 const provider = 'VNPAY_SANDBOX';
 const ack = (RspCode: string, Message: string) => ({ RspCode, Message });
-async function payable(tx: Tx, id: string, user: string, now: Date) {
+async function payable(
+  tx: Tx,
+  id: string,
+  user: string,
+  now: Date,
+  manual = false,
+) {
   const { order: o, distance } = await locked(tx, id, user);
   if (
     !seatsOpenAt(distance, now) ||
@@ -28,6 +35,7 @@ async function payable(tx: Tx, id: string, user: string, now: Date) {
     o.paymentExpiresAt <= now
   )
     conflict('HOLD_NOT_ACTIVE', 'Suất đã hết hạn hoặc đang chờ đối soát.');
+  if (manual) requirePaymentAccount(distance.race);
   return {
     amount: o.amountDue.toNumber(),
     currency: o.currency,
@@ -93,7 +101,7 @@ export class PaymentService {
           receiptHash: hash(bytes),
         },
         async () => {
-          const o = await payable(tx, d.maDangKy, user, new Date()),
+          const o = await payable(tx, d.maDangKy, user, new Date(), true),
             id = randomUUID();
           await tx.paymentTransaction.create({
             data: {

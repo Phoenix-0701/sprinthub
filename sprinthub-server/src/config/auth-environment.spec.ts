@@ -4,6 +4,20 @@ describe('Auth environment', () => {
     AUTH_JWT_SECRET: 'a'.repeat(64),
     AUTH_MAIL_KEY: 'b'.repeat(64),
   };
+  it('disables Google if empty and accepts only a Web client ID', () => {
+    expect(validateAuthEnvironment(base, 'development').GOOGLE_CLIENT_ID).toBe(
+      '',
+    );
+    for (const value of ['not-a-client-id', {}, false])
+      expect(() =>
+        validateAuthEnvironment({ ...base, GOOGLE_CLIENT_ID: value }, 'test'),
+      ).toThrow('GOOGLE_CLIENT_ID');
+    const id = 'demo.apps.googleusercontent.com';
+    expect(
+      validateAuthEnvironment({ ...base, GOOGLE_CLIENT_ID: id }, 'development')
+        .GOOGLE_CLIENT_ID,
+    ).toBe(id);
+  });
   it('never accepts missing keys or identical encryption/signing keys', () => {
     expect(() => validateAuthEnvironment({}, 'development')).toThrow(
       'AUTH_JWT_SECRET',

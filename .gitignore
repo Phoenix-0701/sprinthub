@@ -11,6 +11,7 @@
 # Local configuration and generated mail
 **/.env*
 !**/.env.example
+client_secret*.json
 **/.local-mail/
 *.log
 *.pem

@@ -17,6 +17,8 @@ export type OrgRaceDetail = Omit<RaceBase, "status"> & {
   status: OrgStatus;
   cuLy: Distance[];
   maQRThanhToan: string | null;
+  coTaiKhoanNhanTien: boolean;
+  taiKhoanNhanTien: { tenNganHang: string; soTaiKhoan: string } | null;
   maGiaiGoc: string | null;
   hoSo: { dossierCode: string; status: "PENDING" | "APPROVED" | "REJECTED"; isCommitted100: boolean; confirmedAt: string | null } | null;
   canhBaoCauHinh: { code: string; message: string; maCuLy: string | null }[];
@@ -102,7 +104,7 @@ export type StationForm = { maTram?: string; tenTram: string; thuTuTram: number;
 export const createRace = (f: RaceForm, dongYDieuKhoan: true) => api<OrgRace>("/organizer/races", { method: "POST", body: { ...f, dongYDieuKhoan } });
 export const saveRace = (id: string, f: RaceForm) => api<OrgRace>(`/organizer/races/${id}`, { method: "PUT", body: f });
 export const setTracking = (id: string, on: boolean) => api(`/organizer/races/${id}`, { method: "PUT", body: { choPhepTheoDoiTrucTiep: on } });
-export const cloneRace = (id: string, b: { tenGiaiMoi: string; thoiGianToChucMoi: string; hanMoDangKyMoi: string; hanDongDangKyMoi: string }) =>
+export const cloneRace = (id: string, b: { dongYDieuKhoan: true; tenGiaiMoi: string; thoiGianToChucMoi: string; hanMoDangKyMoi: string; hanDongDangKyMoi: string }) =>
   api<OrgRace>(`/organizer/races/${id}/clone`, { method: "POST", body: b });
 export const cancelRace = (id: string, lyDoHuy: string) =>
   api<{ soNguoiNhan: number }>(`/organizer/races/${id}/cancel`, { method: "PATCH", body: { lyDoHuy } });
@@ -126,6 +128,12 @@ export const addWave = (dist: string, tenWave: string, gioDuKien: string) =>
 export const moveWave = (id: string, b: { gioDuKien: string; tenWave?: string; lyDo?: string }) =>
   api(`/organizer/waves/${id}`, { method: "PUT", body: b });
 export const deleteWave = (id: string) => api(`/organizer/waves/${id}`, { method: "DELETE" });
+export function savePaymentAccount(race: string, tenNganHang: string, soTaiKhoan: string) {
+  return api(`/organizer/races/${race}/payment-account`, {
+    method: "PUT", body: { tenNganHang, soTaiKhoan, daXacNhan: true },
+  });
+}
+
 export function uploadPaymentQr(race: string, file: File) {
   const fd = new FormData();
   fd.append("anhQR", file);

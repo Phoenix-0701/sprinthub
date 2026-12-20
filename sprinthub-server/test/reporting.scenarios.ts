@@ -394,8 +394,12 @@ export function reportingScenarios(
     const numbers = new Set(
       defs.flatMap((op) => op.summary?.match(/^API-(\d+)\b/)?.[1] ?? []),
     );
-    // API-01..103: thêm API-101 (race-kit đã phát), API-102/103 (QR thanh toán của BTC).
-    expect(numbers.size).toBe(103);
+    // 104 cấu hình chuyển khoản, 105–107 Google Identity Services.
+    expect(numbers).toEqual(
+      new Set(
+        Array.from({ length: 107 }, (_, i) => String(i + 1).padStart(2, '0')),
+      ),
+    );
     const operation = spec.paths['/api/v1/public/{scope}/{id}/leaderboard'].get;
     expect(
       operation.responses['200'].content['application/json'].schema.oneOf,

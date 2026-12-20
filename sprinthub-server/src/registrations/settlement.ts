@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type {
+  Prisma,
   PaymentTransaction,
   RegistrationOrder,
   RaceDistance,
@@ -9,6 +10,17 @@ import type { Tx } from '../auth/auth.database.js';
 import { taken, paidMail } from './transactions.js';
 import { seatsOpenAt } from './seat-window.js';
 import { shortId } from '../operations/notifications.js';
+// Cùng tiêu chí cho thư xác nhận và xử lý đơn còn chờ duyệt lúc xuất phát.
+export const freeOrderEvidence = {
+  snapshotState: 'CAPTURED',
+  amountDue: 0,
+  settledPaymentTransactionId: null,
+  manualHoldTransactionId: null,
+  paymentTransactions: {
+    none: { status: { notIn: ['FAILED', 'REJECTED', 'EXPIRED', 'CANCELED'] } },
+  },
+} satisfies Prisma.RegistrationOrderWhereInput;
+
 function unallocatedPayment(started: boolean, canceled: boolean) {
   return {
     paymentStatus: 'PAID_WAITLIST_OR_REFUND',
@@ -257,17 +269,9 @@ export async function closePendingSettlements(
   const free = await tx.registrationOrder.findMany({
     where: {
       raceId,
-      snapshotState: 'CAPTURED',
-      amountDue: 0,
+      ...freeOrderEvidence,
       approvalStatus: 'PENDING',
       paymentStatus: 'PAID',
-      settledPaymentTransactionId: null,
-      manualHoldTransactionId: null,
-      paymentTransactions: {
-        none: {
-          status: { notIn: ['FAILED', 'REJECTED', 'EXPIRED', 'CANCELED'] },
-        },
-      },
     },
     select: {
       id: true,

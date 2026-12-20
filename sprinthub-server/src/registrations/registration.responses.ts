@@ -57,6 +57,13 @@ export const registrationResponses = {
   detail: objectSchema(
     {
       ...registrationFields,
+      chuyenKhoan: nullable(
+        objectSchema({
+          tenNganHang: textValue,
+          soTaiKhoan: textValue,
+          maQRThanhToan: nullable(textValue),
+        }),
+      ),
       maQR: nullable(textValue),
       wave: nullable(
         objectSchema({

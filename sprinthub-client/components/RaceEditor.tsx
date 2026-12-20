@@ -3,7 +3,8 @@
 import { cloneElement, isValidElement } from "react";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
 import { H2, area, btnD, btnL, btnN, btnO, inp, lbl, tag } from "@/components/AdminShell";
 import { Notice } from "@/components/ui";
 import { OrganizerTerms } from "@/components/OrganizerTerms";
@@ -11,7 +12,7 @@ import { apiBlob, errorText, saveBlob } from "@/lib/api";
 import { fmtDate, fmtMoney } from "@/lib/format";
 import {
   addDistance, addWave, cancelRace, canEditCore, cloneRace, createRace, defaultAgeGroups, deleteDistance, deleteStation, deleteWave,
-  editDistance, editStation, isoToClock, isoToDay, moveWave, removePaymentQr, saveAgeGroups, saveRace, saveRoute, submitProof, uploadPaymentQr, useRefreshRace, vnToIso,
+  editDistance, editStation, isoToClock, isoToDay, moveWave, removePaymentQr, saveAgeGroups, savePaymentAccount, saveRace, saveRoute, submitProof, uploadPaymentQr, useRefreshRace, vnToIso,
   type AgeForm, type OrgRaceDetail, type RaceForm, type StationForm,
 } from "@/lib/organizer";
 import type { Distance } from "@/lib/races";
@@ -173,6 +174,7 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
   }
 
   return (
+    <>
     <form onSubmit={submit} noValidate>
       {locked && !ro && <p style={small}>{t("Hồ sơ đã duyệt nên thông tin chung đã khóa. Bạn vẫn bật hoặc tắt được theo dõi trực tiếp.")}</p>}
       <div style={grid}>
@@ -227,8 +229,65 @@ export function InfoSection({ race, onCreated }: { race?: OrgRaceDetail; onCreat
         </div>
       )}
       <Feedback err={b.err} ok={b.ok} />
-      {race && !ro && <PaymentQr race={race} />}
     </form>
+    {race && !ro && <PaymentAccount key={race.maGiai} race={race} />}
+    </>
+  );
+}
+
+function PaymentAccount({ race }: { race: OrgRaceDetail }) {
+  const { t } = useT();
+  const refresh = useRefreshRace();
+  const b = useBusy();
+  const current = race.taiKhoanNhanTien;
+  const [bank, setBank] = useState(current?.tenNganHang ?? "");
+  const [number, setNumber] = useState(current?.soTaiKhoan ?? "");
+  const [confirmed, setConfirmed] = useState(false);
+  const changed = bank.trim() !== current?.tenNganHang || number !== current?.soTaiKhoan;
+  const valid = !!bank.trim() && /^[0-9]{1,34}$/.test(number);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (b.busy || !valid || !changed || !confirmed) return;
+    const ok = await b.run(() => savePaymentAccount(race.maGiai, bank.trim(), number), t("Đã lưu tài khoản nhận tiền."));
+    if (ok) {
+      setConfirmed(false);
+      refresh(race.maGiai);
+    }
+  }
+
+  return (
+    <section style={sx("margin-top:24px;padding-top:20px;border-top:1px solid #E2E8F0")}>
+      <h3 style={sx("margin:0;font-size:17px;font-weight:800")}>{t("Tài khoản nhận chuyển khoản")}</h3>
+      <p style={{ ...small, margin: "4px 0 12px" }}>
+        {t("Cự ly có phí chỉ nhận đơn sau khi lưu tên ngân hàng và số tài khoản. Đổi thông tin sẽ gỡ QR cũ.")}
+      </p>
+      <form onSubmit={submit}>
+        <div style={grid}>
+          <Field id="payment-bank" label="Tên ngân hàng" req>
+            <input required id="payment-bank" maxLength={120} value={bank} disabled={b.busy} autoComplete="off"
+              onChange={(e) => { setBank(e.target.value); setConfirmed(false); b.setOk(""); }} style={inp()} />
+          </Field>
+          <Field id="payment-number" label="Số tài khoản" req>
+            <input required id="payment-number" inputMode="numeric" pattern="[0-9]+" maxLength={34}
+              value={number} disabled={b.busy} autoComplete="off"
+              onChange={(e) => { setNumber(e.target.value.replace(/\s/g, "")); setConfirmed(false); b.setOk(""); }} style={inp()} />
+          </Field>
+        </div>
+        {changed && (
+          <>
+            {number && !/^[0-9]{1,34}$/.test(number) && <Notice>{t("Số tài khoản chỉ gồm chữ số.")}</Notice>}
+            <label style={sx("display:flex;gap:8px;align-items:flex-start;margin:16px 0")}>
+              <input type="checkbox" checked={confirmed} disabled={!valid || b.busy} onChange={(e) => setConfirmed(e.target.checked)} />
+              {t("Tôi xác nhận ngân hàng và số tài khoản nhận tiền của giải này là chính xác.")}
+            </label>
+            <button type="submit" disabled={!valid || !confirmed || b.busy} style={btnO}>{t("Lưu tài khoản nhận tiền")}</button>
+          </>
+        )}
+        <Feedback err={b.err} ok={b.ok} />
+      </form>
+      {!changed && current && <PaymentQr race={race} />}
+    </section>
   );
 }
 
@@ -237,10 +296,29 @@ function PaymentQr({ race }: { race: OrgRaceDetail }) {
   const { t } = useT();
   const b = useBusy();
   const refresh = useRefreshRace();
-  async function pick(file: File | undefined) {
+  const [draft, setDraft] = useState<{ file: File; url: string } | null>(null);
+  const [ready, setReady] = useState(false);
+  const [checked, setChecked] = useState(false);
+  useEffect(() => () => { if (draft) URL.revokeObjectURL(draft.url); }, [draft]);
+
+  function pick(file?: File) {
+    setDraft(null);
+    setReady(false);
+    setChecked(false);
+    b.setErr("");
+    b.setOk("");
     if (!file) return;
-    if (file.size > 1024 * 1024) return b.setErr("Ảnh QR tối đa 1 MB.");
-    if (await b.run(() => uploadPaymentQr(race.maGiai, file), t("Đã lưu mã QR nhận tiền."))) refresh(race.maGiai);
+    if (file.size > 1024 * 1024) return b.setErr(t("Ảnh QR tối đa 1 MB."));
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type))
+      return b.setErr(t("Chọn ảnh QR PNG, JPEG hoặc WebP đọc được."));
+    setDraft({ file, url: URL.createObjectURL(file) });
+  }
+  async function save() {
+    if (!draft || !ready || !checked || b.busy) return;
+    if (await b.run(() => uploadPaymentQr(race.maGiai, draft.file), t("Đã lưu mã QR nhận tiền."))) {
+      setDraft(null);
+      refresh(race.maGiai);
+    }
   }
   async function remove() {
     if (await b.run(() => removePaymentQr(race.maGiai), t("Đã gỡ mã QR."))) refresh(race.maGiai);
@@ -249,18 +327,35 @@ function PaymentQr({ race }: { race: OrgRaceDetail }) {
     <section style={sx("margin-top:24px;padding-top:20px;border-top:1px solid #E2E8F0")}>
       <h3 style={sx("margin:0;font-size:17px;font-weight:800")}>{t("Mã QR nhận tiền của Ban tổ chức")}</h3>
       <p style={{ ...small, margin: "4px 0 12px", maxWidth: "62ch" }}>
-        {t("VĐV chọn chuyển khoản sẽ thấy mã này, quét bằng app ngân hàng, ghi đúng nội dung chuyển khoản rồi tải biên lai. Tiền vào thẳng tài khoản của bạn; Sprinthub không thu hộ. Ghi tên ngân hàng, số tài khoản trong Thông tin liên hệ để VĐV đối chiếu.")}
+        {t("QR là tùy chọn. Chỉ tải mã dẫn tới tài khoản đã lưu. Dùng ảnh tĩnh PNG, JPEG hoặc WebP tối đa 1 MB và 12 triệu điểm ảnh.")}
       </p>
       <div style={sx("display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start")}>
-        {race.maQRThanhToan && <img src={race.maQRThanhToan} alt={t("Mã QR nhận tiền")} width={160} height={160} style={sx("object-fit:contain;background:#fff;border:1px solid #CBD5E1;border-radius:6px")} />}
+        {draft ? (
+          <Image key={draft.url} unoptimized loading="eager" src={draft.url} alt={t("Xem trước QR mới")} width={220} height={220}
+            style={sx("object-fit:contain;max-width:100%")}
+            onLoad={() => setReady(true)}
+            onError={() => { setReady(false); b.setErr(t("Chọn ảnh QR PNG, JPEG hoặc WebP đọc được.")); }} />
+        ) : race.maQRThanhToan && <Image unoptimized src={race.maQRThanhToan} alt={t("Mã QR nhận tiền")} width={160} height={160} style={sx("object-fit:contain;background:#fff;border:1px solid #CBD5E1;border-radius:6px")} />}
         <div style={sx("display:flex;flex-wrap:wrap;gap:10px")}>
           <label style={{ ...btnL, position: "relative" }}>
             {t(race.maQRThanhToan ? "Đổi ảnh QR" : "Tải ảnh QR")}
-            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={b.busy} onChange={(e) => pick(e.target.files?.[0])} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
+            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={b.busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
           </label>
-          {race.maQRThanhToan && <button type="button" onClick={remove} disabled={b.busy} style={btnD}>{t("Gỡ mã QR")}</button>}
+          {!draft && race.maQRThanhToan && <button type="button" onClick={remove} disabled={b.busy} style={btnD}>{t("Gỡ mã QR")}</button>}
         </div>
       </div>
+      {draft && (
+        <div style={sx("margin-top:12px")}>
+          <label style={sx("display:flex;align-items:flex-start;gap:8px;max-width:62ch")}>
+            <input type="checkbox" checked={checked} disabled={!ready || b.busy} onChange={(e) => setChecked(e.target.checked)} />
+            {t("Tôi đã quét thử QR và kiểm tra tên người nhận, ngân hàng và số tài khoản của giải này.")}
+          </label>
+          <div style={sx("display:flex;flex-wrap:wrap;gap:10px;margin-top:12px")}>
+            <button type="button" disabled={!ready || !checked || b.busy} onClick={save} style={btnO}>{t("Lưu QR nhận tiền")}</button>
+            <button type="button" disabled={b.busy} onClick={() => pick()} style={btnL}>{t("Bỏ ảnh đã chọn")}</button>
+          </div>
+        </div>
+      )}
       <Feedback err={b.err} ok={b.ok} />
     </section>
   );
@@ -827,6 +922,8 @@ export function CloneForm({ race, onClose }: { race: OrgRaceDetail; onClose: () 
   const { t } = useT();
   const router = useRouter();
   const next = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 365 * 864e5).toISOString() : "");
+  const [agree, setAgree] = useState(false);
+  const [showTermsError, setShowTermsError] = useState(false);
   const [name, setName] = useState(`${race.tenGiai} (${t("bản sao")})`);
   const [dt, setDt] = useState(() => ({
     runD: isoToDay(next(race.thoiGianToChuc)), runT: isoToClock(race.thoiGianToChuc) || "05:00",
@@ -836,10 +933,14 @@ export function CloneForm({ race, onClose }: { race: OrgRaceDetail; onClose: () 
   const b = useBusy();
   const refresh = useRefreshRace();
   async function go() {
+    if (!agree) {
+      setShowTermsError(true);
+      return;
+    }
     if (!name.trim() || !dt.runD || !dt.openD || !dt.closeD) return b.setErr("Điền tên và đủ ba mốc ngày.");
     let id = "";
     const ok = await b.run(async () => {
-      id = (await cloneRace(race.maGiai, { tenGiaiMoi: name.trim(), thoiGianToChucMoi: vnToIso(dt.runD, dt.runT), hanMoDangKyMoi: vnToIso(dt.openD, dt.openT), hanDongDangKyMoi: vnToIso(dt.closeD, dt.closeT) })).maGiai;
+      id = (await cloneRace(race.maGiai, { dongYDieuKhoan: agree, tenGiaiMoi: name.trim(), thoiGianToChucMoi: vnToIso(dt.runD, dt.runT), hanMoDangKyMoi: vnToIso(dt.openD, dt.openT), hanDongDangKyMoi: vnToIso(dt.closeD, dt.closeT) })).maGiai;
     }, t("Đã tạo bản sao nháp."));
     if (ok && id) {
       refresh();
@@ -849,13 +950,14 @@ export function CloneForm({ race, onClose }: { race: OrgRaceDetail; onClose: () 
   return (
     <div style={{ ...card, borderColor: "#0F1A36", borderWidth: 1.5 }}>
       <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>{t("Sao chép giải thành bản nháp mới")}</h3>
-      <p style={{ ...small, margin: "4px 0 12px" }}>{t("Giữ cự ly, nhóm tuổi, tuyến đường và wave. Danh sách VĐV, kết quả và hồ sơ không được chép.")}</p>
+      <p style={{ ...small, margin: "4px 0 12px" }}>{t("Giữ cự ly, nhóm tuổi và tuyến đường. Hãy tạo lại wave và cấu hình tài khoản nhận tiền. Bản sao không có VĐV, kết quả hoặc hồ sơ.")}</p>
       <div style={grid}>
         <Field id="cl-ten" label="Tên giải mới" full><input id="cl-ten" value={name} onChange={(e) => setName(e.target.value)} style={inp()} /></Field>
         <Field id="cl-run" label="Ngày chạy"><DateTime id="cl-run" day={dt.runD} clock={dt.runT} onDay={(v) => setDt({ ...dt, runD: v })} onClock={(v) => setDt({ ...dt, runT: v })} /></Field>
         <Field id="cl-open" label="Mở đăng ký"><DateTime id="cl-open" day={dt.openD} clock={dt.openT} onDay={(v) => setDt({ ...dt, openD: v })} onClock={(v) => setDt({ ...dt, openT: v })} /></Field>
         <Field id="cl-close" label="Đóng đăng ký"><DateTime id="cl-close" day={dt.closeD} clock={dt.closeT} onDay={(v) => setDt({ ...dt, closeD: v })} onClock={(v) => setDt({ ...dt, closeT: v })} /></Field>
       </div>
+      <OrganizerTerms agree={agree} onAgree={setAgree} error={showTermsError && !agree} />
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px;margin-top:16px")}>
         <button type="button" onClick={go} disabled={b.busy} style={btnO}>{t(b.busy ? "Đang sao chép…" : "Tạo bản sao")}</button>
         <button type="button" onClick={onClose} style={btnL}>{t("Đóng")}</button>

@@ -114,11 +114,17 @@ const dossier = objectSchema({
 
 const detailFields = {
   ...raceFields,
+  coTaiKhoanNhanTien: booleanValue,
   maQRThanhToan: nullable(textValue),
   cuLy: arrayOf(distanceDetails),
 };
 
 export const raceResponses = {
+  paymentAccount: objectSchema({
+    maGiai: textValue,
+    tenNganHang: textValue,
+    soTaiKhoan: textValue,
+  }),
   paymentQr: objectSchema({
     maGiai: textValue,
     maQRThanhToan: nullable(textValue),
@@ -130,6 +136,9 @@ export const raceResponses = {
   publicDetail: objectSchema({ ...detailFields, status: publicStatus }),
   organizerDetail: objectSchema({
     ...detailFields,
+    taiKhoanNhanTien: nullable(
+      objectSchema({ tenNganHang: textValue, soTaiKhoan: textValue }),
+    ),
     maGiaiGoc: nullable(textValue),
     hoSo: nullable(dossier),
     canhBaoCauHinh: arrayOf(

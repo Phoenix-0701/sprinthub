@@ -8,6 +8,8 @@ export type Profile = {
   id: string;
   email: string;
   hoTen: string;
+  googleLinked: boolean;
+  hasPassword: boolean;
   gioiTinh: "MALE" | "FEMALE" | "OTHER" | null;
   ngaySinh: string | null;
   sdt: string | null;

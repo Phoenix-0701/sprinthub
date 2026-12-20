@@ -199,7 +199,9 @@ model User {
   submittedOrders          RegistrationOrder[] @relation("SubmittedOrders")
   id                       String              @id @default(uuid()) @map("id")
   email                    String              @unique @map("email")
-  /// Null only for legacy/provisioned accounts; password login must reject null.
+  /// Google OpenID Connect sub, never an email or ID token.
+  googleSubject            String?             @unique @map("google_subject") @db.VarChar(255)
+  /// Null for Google-only or legacy/provisioned accounts. Password login must reject null.
   passwordHash             String?             @map("password_hash")
   passwordChangedAt        DateTime?           @map("password_changed_at")
   emailVerifiedAt          DateTime?           @map("email_verified_at")
@@ -332,6 +334,8 @@ model Race {
   contactInfo          String?             @map("contact_info")
   /// Ảnh QR nhận tiền của BTC (data URL PNG/JPEG/WEBP); VĐV quét bằng app ngân hàng khi chuyển khoản.
   paymentQrImage       String?             @map("payment_qr_image")
+  paymentBankName      String?             @map("payment_bank_name") @db.VarChar(120)
+  paymentAccountNumber String?             @map("payment_account_number") @db.VarChar(34)
   notifications        RaceNotification[]
   organizer            Organizer           @relation(fields: [organizerId], references: [id], onDelete: Restrict)
   sourceRace           Race?               @relation("RaceCloneConfig", fields: [sourceRaceId], references: [id], onDelete: SetNull)

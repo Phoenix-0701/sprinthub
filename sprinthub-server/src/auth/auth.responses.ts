@@ -7,6 +7,8 @@ export class ProfileResponse {
   @ApiProperty() id: string;
   @ApiProperty() email: string;
   @ApiProperty() hoTen: string;
+  @ApiProperty() googleLinked: boolean;
+  @ApiProperty() hasPassword: boolean;
   @ApiProperty({
     type: String,
     nullable: true,

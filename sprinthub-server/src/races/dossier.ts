@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { zipSync, strToU8, unzipSync, strFromU8 } from 'fflate';
+import sharp from 'sharp';
 import { extname } from 'node:path';
 export const wordType =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -152,8 +153,8 @@ export function makeWord(blocks: Block[]) {
   );
 }
 export type Upload = { originalname: string; buffer: Buffer; mimetype: string };
-/** Ảnh QR thanh toán: chỉ PNG, JPEG, WEBP theo chữ ký tệp, tối đa 1 MB; trả về data URL. */
-export function qrImage(file?: Upload) {
+/** Ảnh QR thanh toán: chỉ PNG, JPEG, WEBP giải mã được, tối đa 1 MiB và 12 triệu điểm ảnh. */
+export async function qrImage(file?: Upload) {
   const b = file?.buffer;
   if (!b?.length) throw new BadRequestException('Thiếu anhQR.');
   if (b.length > 1024 * 1024)
@@ -169,6 +170,18 @@ export function qrImage(file?: Upload) {
           : null;
   if (!type)
     throw new BadRequestException('Ảnh QR phải là PNG, JPG hoặc WEBP.');
+  try {
+    const decoder = sharp(b, { limitInputPixels: 12_000_000, failOn: 'warning' });
+    const meta = await decoder.metadata();
+    if ('image/' + meta.format !== type || (meta.pages ?? 1) > 1)
+      throw new Error('Unsupported format');
+    // Đọc hết dữ liệu ảnh, không chỉ phần đầu tệp. Không xác minh chủ tài khoản.
+    await decoder.raw().toBuffer();
+  } catch {
+    throw new BadRequestException(
+      'Không đọc được ảnh QR. Chọn ảnh tĩnh hợp lệ, tối đa 12 triệu điểm ảnh.',
+    );
+  }
   return `data:${type};base64,${b.toString('base64')}`;
 }
 export function proofType(file?: Upload) {

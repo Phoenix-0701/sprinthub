@@ -5,10 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
+import { GoogleButton } from "@/components/GoogleButton";
 import { DisputeForm, MyDisputes } from "@/components/RunnerDisputes";
 import { ErrorState, Notice, RowSkeleton, Shell, fieldErr, inputStyle, labelStyle } from "@/components/ui";
 import { api, apiBlob, errorText, saveBlob } from "@/lib/api";
-import { changePassword, forgotPassword, logout, passwordRules } from "@/lib/auth";
+import { changePassword, forgotPassword, linkGoogle, logout, passwordRules } from "@/lib/auth";
 import { fmtDate, fmtDuration, fmtLongDate, fmtTime, pace } from "@/lib/format";
 import type { RaceDetail } from "@/lib/races";
 import { STATUS_LABEL } from "@/lib/results";
@@ -340,6 +341,21 @@ function ProfileForms({ p }: { p: Profile }) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  async function connectGoogle(credential: string) {
+    if (linking) return;
+    setLinking(true);
+    setLinkError("");
+    try {
+      await linkGoogle(credential);
+      await qc.invalidateQueries({ queryKey: ["profile"] });
+    } catch (error) {
+      setLinkError(errorText(error));
+    } finally {
+      setLinking(false);
+    }
+  }
   const [pwSent, setPwSent] = useState(false);
   const [pwBusy, setPwBusy] = useState(false);
   const runner = p.roles.includes("RUNNER");
@@ -452,6 +468,10 @@ function ProfileForms({ p }: { p: Profile }) {
             <span style={sx("font-weight:600;overflow-wrap:anywhere")}>{p.email}</span>
             {p.emailVerifiedAt && <span style={sx("font-size:12px;font-weight:700;padding:3px 8px;background:#D6F5F0;color:#00695E;border-radius:4px")}>{t("Đã xác minh")}</span>}
           </div>
+          {p.googleLinked
+            ? <p role="status" style={sx("color:#00695E;font-weight:700")}>{t("Đã liên kết Google")}</p>
+            : <GoogleButton link busy={linking} onCredential={connectGoogle} />}
+          {linkError && <Notice>{linkError}</Notice>}
         </div>
       </section>
 
@@ -461,9 +481,9 @@ function ProfileForms({ p }: { p: Profile }) {
           <p style={sx("margin:4px 0 0;color:#56617A;font-size:14px")}>{t("Đổi xong, các thiết bị khác cần đăng nhập lại. Máy này vẫn giữ đăng nhập.")}</p>
         </div>
         <div style={sideBody}>
-          <ChangePassword />
+          {p.hasPassword !== false && <ChangePassword />}
           <div style={sx("margin-top:14px;font-size:14px;color:#56617A")}>
-            {t("Quên mật khẩu hiện tại?")}{" "}
+            {p.hasPassword === false ? t("Bạn có thể đặt mật khẩu cho tài khoản này qua email.") : t("Quên mật khẩu hiện tại?")}{" "}
             {pwSent ? (
               <span role="status" style={sx("color:#00695E;font-weight:600")}>{t("Đã gửi đường dẫn đặt mật khẩu mới đến {email}.", { email: p.email })}</span>
             ) : (

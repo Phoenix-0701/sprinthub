@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { strFromU8, unzipSync } from 'fflate';
 import { writeFileSync } from 'node:fs';
 import { dossierDocument } from './dossier-template.js';
+import sharp from 'sharp';
 import { makeWord, proofType, qrImage, wordType } from './dossier.js';
 
 const d = (v: number) => new Prisma.Decimal(v);
@@ -92,22 +93,36 @@ describe('ảnh QR thanh toán', () => {
     mimetype: 'x',
     buffer,
   });
-  it('nhận PNG/JPEG/WEBP theo chữ ký tệp, từ chối loại khác và tệp quá 1 MB', () => {
-    expect(qrImage(up(Buffer.from('89504e470d0a1a0a00', 'hex')))).toMatch(
-      /^data:image\/png;base64,/,
-    );
-    expect(qrImage(up(Buffer.from('ffd8ffe000', 'hex')))).toMatch(
-      /^data:image\/jpeg;/,
-    );
-    expect(qrImage(up(Buffer.from('RIFF0000WEBPVP8 ')))).toMatch(
-      /^data:image\/webp;/,
-    );
-    expect(() => qrImage(up(Buffer.from('<svg/>')))).toThrow(
+  it.each(['png', 'jpeg', 'webp'] as const)(
+    'giải mã ảnh %s đầy đủ',
+    async (format) => {
+      const image = await sharp({
+        create: { width: 96, height: 96, channels: 3, background: 'white' },
+      })
+        .toFormat(format)
+        .toBuffer();
+      await expect(qrImage(up(image))).resolves.toBe(
+        'data:image/' + format + ';base64,' + image.toString('base64'),
+      );
+      await expect(
+        qrImage(up(image.subarray(0, Math.floor(image.length / 2)))),
+      ).rejects.toThrow();
+    },
+  );
+
+  it('từ chối ảnh hỏng, sai loại, tệp quá 1 MiB hoặc thiếu ảnh', async () => {
+    for (const b of [
+      Buffer.from('89504e470d0a1a0a0000', 'hex'),
+      Buffer.from('ffd8ffe000', 'hex'),
+      Buffer.from('RIFF0000WEBPVP8 '),
+    ])
+      await expect(qrImage(up(b))).rejects.toThrow('Không đọc được');
+    await expect(qrImage(up(Buffer.from('<svg/>')))).rejects.toThrow(
       'PNG, JPG hoặc WEBP',
     );
-    expect(() => qrImage(up(Buffer.alloc(1024 * 1024 + 1, 0xff)))).toThrow(
-      '1 MB',
-    );
-    expect(() => qrImage()).toThrow('Thiếu anhQR');
+    await expect(
+      qrImage(up(Buffer.alloc(1024 * 1024 + 1, 0xff))),
+    ).rejects.toThrow('1 MB');
+    await expect(qrImage()).rejects.toThrow('Thiếu anhQR');
   });
 });

@@ -26,6 +26,10 @@ import type {
 } from './registration.dto.js';
 import { checkClassification, years } from './classification.js';
 export { years } from './classification.js';
+import {
+  bankDetails,
+  requirePaymentAccount,
+} from '../races/payment-account.js';
 import { seatsOpenAt } from './seat-window.js';
 type Distance = Awaited<ReturnType<typeof lockDistance>>;
 export function holdStatus(o: RegistrationOrder) {
@@ -61,6 +65,7 @@ function open(d: Distance, version: string, now: Date) {
   if (!seatsOpenAt(d, now))
     conflict('REGISTRATION_CLOSED', 'Giải chưa mở hoặc đã hết hạn đăng ký.');
   requireReady(d);
+  if (d.entryFee.gt(0)) requirePaymentAccount(r);
   if (!r.rulesVersion || r.rulesVersion !== version)
     conflict(
       'RULES_VERSION_CHANGED',
@@ -388,6 +393,14 @@ export class RegistrationService {
       where: { id, registrationEntry: { runnerId: user } },
       include: {
         ...names,
+        race: {
+          select: {
+            ...names.race.select,
+            paymentBankName: true,
+            paymentAccountNumber: true,
+            paymentQrImage: true,
+          },
+        },
         wave: { select: { id: true, name: true, scheduledStartTime: true } },
         paymentTransactions: {
           orderBy: { transactionTime: 'desc' },
@@ -424,8 +437,16 @@ export class RegistrationService {
       },
     });
     if (!o) return absent();
+    const bank = bankDetails(o.race);
     return {
       ...view(o),
+      chuyenKhoan:
+        bank &&
+        o.amountDue?.gt(0) &&
+        o.approvalStatus === 'PENDING' &&
+        holdStatus(o) === 'HELD'
+          ? { ...bank, maQRThanhToan: o.race.paymentQrImage }
+          : null,
       ...named(o),
       maCuLy: o.registrationEntry?.distanceId,
       maQR: o.qrCode,

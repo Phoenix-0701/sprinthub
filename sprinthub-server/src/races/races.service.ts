@@ -24,6 +24,7 @@ import {
   type RaceInput,
   type TrackingInput,
   type CloneInput,
+  type PaymentAccountInput,
   type ManageQuery,
   type PublicQuery,
 } from './race.dto.js';
@@ -31,6 +32,13 @@ import { years } from '../registrations/classification.js';
 import { transact } from '../registrations/transactions.js';
 import { owner } from '../configuration/scope.js';
 import { cutoffMinutes } from '../configuration/checkpoint.js';
+import {
+  bankDetails,
+  lockPaymentSettings,
+  paymentAudit,
+  qrVersion,
+  requirePaymentAccount,
+} from './payment-account.js';
 import { makeWord, proofType, qrImage, type Upload } from './dossier.js';
 import { organizerTermsVersion } from './organizer-terms.js';
 import { dossierDocument } from './dossier-template.js';
@@ -158,6 +166,17 @@ function assigned(userId: string, detail = false): Prisma.RaceWhereInput {
       },
     },
   };
+}
+function recordTerms(tx: Tx, entityId: string, actorUserId: string) {
+  return tx.auditLog.create({
+    data: {
+      entityType: 'RACE',
+      entityId,
+      action: 'ACCEPT_ORGANIZER_TERMS',
+      actorUserId,
+      afterData: { phienBanDieuKhoan: organizerTermsVersion },
+    },
+  });
 }
 async function owned(tx: Tx, id: string, userId: string) {
   const r = await tx.race.findFirst({
@@ -335,7 +354,11 @@ export class RacesService {
       : [];
     return {
       ...view(r),
+      coTaiKhoanNhanTien: !!bankDetails(r),
       maQRThanhToan: r.paymentQrImage,
+      ...(userId && {
+        taiKhoanNhanTien: userId === r.organizerId ? bankDetails(r) : null,
+      }),
       cuLy: r.distances
         .filter(
           (d) =>
@@ -363,16 +386,7 @@ export class RacesService {
       const race = await tx.race.create({
         data: { organizerId: user, ...fields(d) },
       });
-      // Lưu bằng chứng BTC đã đồng ý điều khoản tại thời điểm tạo giải.
-      await tx.auditLog.create({
-        data: {
-          entityType: 'RACE',
-          entityId: race.id,
-          action: 'ACCEPT_ORGANIZER_TERMS',
-          actorUserId: user,
-          afterData: { phienBanDieuKhoan: organizerTermsVersion },
-        },
-      });
+      await recordTerms(tx, race.id, user);
       return view(race);
     });
   }
@@ -432,6 +446,7 @@ export class RacesService {
           },
         });
       }
+      await recordTerms(tx, copy.id, user);
       return { ...view(copy), maGiaiGoc: id };
     });
   }
@@ -589,18 +604,64 @@ export class RacesService {
       return content;
     });
   }
+  paymentAccount(user: string, id: string, d: PaymentAccountInput) {
+    return transact(this.db, async (tx) => {
+      const before = await lockPaymentSettings(tx, user, id);
+      const paymentBankName = d.tenNganHang.trim();
+      if (
+        before.paymentBankName !== paymentBankName ||
+        before.paymentAccountNumber !== d.soTaiKhoan
+      ) {
+        // QR cũ có thể dẫn tới tài khoản khác. Đổi tài khoản và gỡ QR cùng lúc.
+        const data = {
+          paymentBankName,
+          paymentAccountNumber: d.soTaiKhoan,
+          paymentQrImage: null,
+        };
+        await tx.race.update({ where: { id }, data, select: { id: true } });
+        await tx.auditLog.create({
+          data: {
+            entityType: 'RACE',
+            entityId: id,
+            actorUserId: user,
+            action: 'SET_PAYMENT_ACCOUNT',
+            beforeData: paymentAudit(before),
+            afterData: paymentAudit(data),
+          },
+        });
+      }
+      return {
+        maGiai: id,
+        tenNganHang: paymentBankName,
+        soTaiKhoan: d.soTaiKhoan,
+      };
+    });
+  }
+
   /** BTC tải ảnh QR nhận tiền của chính họ; null để gỡ. Sprinthub không thu hộ. */
   paymentQr(user: string, id: string, file?: Upload | null) {
-    return authTransaction(this.db, async (tx) => {
-      const r = await owned(tx, id, user);
-      if (['FINISHED', 'CANCELLED'].includes(r.status))
-        throw new ConflictException('Giải đã kết thúc hoặc đã hủy.');
-      const image = file === null ? null : qrImage(file);
-      await tx.race.update({
-        where: { id },
-        data: { paymentQrImage: image },
-        select: { id: true },
-      });
+    return transact(this.db, async (tx) => {
+      const current = await lockPaymentSettings(tx, user, id);
+      const image = file === null ? null : await qrImage(file);
+      if (image) requirePaymentAccount(current);
+      const previous = current.paymentQrImage;
+      if (image !== previous) {
+        await tx.race.update({
+          where: { id },
+          data: { paymentQrImage: image },
+          select: { id: true },
+        });
+        await tx.auditLog.create({
+          data: {
+            entityType: 'RACE',
+            entityId: id,
+            action: image ? 'SET_PAYMENT_QR' : 'REMOVE_PAYMENT_QR',
+            actorUserId: user,
+            beforeData: qrVersion(previous),
+            afterData: qrVersion(image),
+          },
+        });
+      }
       return { maGiai: id, maQRThanhToan: image };
     });
   }

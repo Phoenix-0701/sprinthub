@@ -196,9 +196,7 @@ export class MailWorker implements OnApplicationBootstrap, OnModuleDestroy {
           job.id,
           entry.runner.user.email,
           'Sprinthub – Xác nhận đăng ký và thanh toán',
-          'Đơn ' +
-            entry.registrationId +
-            ' cho ' +
+          'Đơn đăng ký ' +
             entry.distance.name +
             ' tại ' +
             entry.distance.race.name +

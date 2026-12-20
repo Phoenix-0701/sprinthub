@@ -29,6 +29,7 @@ import { queueNews } from './boards.service.js';
 import { extname } from 'node:path';
 import { applyChange, checkGunChange, checkStationChange } from './changes.js';
 import type { Upload } from '../registrations/files.js';
+import { shortId } from '../operations/notifications.js';
 const openStates: ComplaintStatus[] = [
   'OPEN',
   'IN_REVIEW',
@@ -62,6 +63,16 @@ const relation = {
   },
 } as const;
 const label = (s: ComplaintStatus) => (s === 'OPEN' ? 'DISPUTE_OPEN' : s);
+/** Nhãn tiếng Việt cho thông báo gửi VĐV. */
+export const STATUS_TEXT: Record<ComplaintStatus, string> = {
+  OPEN: 'đang mở',
+  IN_REVIEW: 'đang xem xét',
+  NEED_INFO: 'cần bổ sung minh chứng',
+  PENDING_CORRECTION: 'chờ hiệu chỉnh kết quả',
+  ACCEPTED: 'được chấp nhận',
+  REJECTED: 'bị từ chối',
+  EXPIRED_CLOSED: 'đã đóng do quá hạn',
+};
 function attachments(files: Upload[]) {
   if (
     files.length > 5 ||
@@ -324,7 +335,7 @@ export class DisputesService {
         tx,
         entry.leaderboardVersion.distanceId,
         'DISPUTE_SUPPLEMENT:' + reply.id,
-        'VĐV vừa bổ sung minh chứng cho khiếu nại ' + id + '.',
+        'VĐV vừa bổ sung minh chứng cho khiếu nại ' + shortId(id) + '.',
       );
       return { maKhieuNai: id, ttXuLy: 'DISPUTE_OPEN' };
     });
@@ -666,10 +677,10 @@ export class DisputesService {
               entry.registrationOrder.registrationEntry!.runnerId,
             ]
           : [entry.registrationOrder.registrationEntry!.runnerId],
-        'Khiếu nại ' +
-          id +
-          ' chuyển sang ' +
-          label(status) +
+        'Khiếu nại kết quả BIB ' +
+          (entry.registrationOrder.bibNumber ?? shortId(id)) +
+          ' ' +
+          STATUS_TEXT[status] +
           '. Lý do: ' +
           d.lyDoQuyetDinh,
         'DISPUTE_RESOLVED:' + decision.id,

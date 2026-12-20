@@ -8,6 +8,7 @@ import type {
 import type { Tx } from '../auth/auth.database.js';
 import { taken, paidMail } from './transactions.js';
 import { seatsOpenAt } from './seat-window.js';
+import { shortId } from '../operations/notifications.js';
 function unallocatedPayment(started: boolean, canceled: boolean) {
   return {
     paymentStatus: 'PAID_WAITLIST_OR_REFUND',
@@ -307,7 +308,7 @@ export async function closePendingSettlements(
     raceId,
     userId: o.registrationEntry!.runnerId,
     eventKey: 'REJECTED:' + o.id,
-    message: 'Đơn ' + o.id + ' bị từ chối. ' + reasonFree,
+    message: 'Đơn ' + shortId(o.id) + ' bị từ chối. ' + reasonFree,
   }));
   await tx.raceNotification.createMany({ data: notices });
   await tx.outboxJob.createMany({

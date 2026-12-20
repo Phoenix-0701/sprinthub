@@ -176,9 +176,7 @@ export class OrderManagement {
         id,
         o.raceId,
         'APPROVED',
-        'Đơn ' +
-          id +
-          ' của bạn tại ' +
+        'Đơn đăng ký của bạn tại ' +
           distance.race.name +
           ' đã được duyệt. Số BIB: ' +
           response.soBib +
@@ -246,9 +244,7 @@ export class OrderManagement {
         id,
         o.raceId,
         'REJECTED',
-        'Đơn ' +
-          id +
-          ' tại ' +
+        'Đơn đăng ký của bạn tại ' +
           distance.race.name +
           ' bị từ chối. Lý do: ' +
           d.lyDoTuChoi,

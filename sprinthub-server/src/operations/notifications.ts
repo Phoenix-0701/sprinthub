@@ -1,4 +1,6 @@
 import type { Tx } from '../auth/auth.database.js';
+/** Mã ngắn cho người đọc thông báo, thay cho UUID đầy đủ. */
+export const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 export async function notify(
   tx: Tx,
   id: string,

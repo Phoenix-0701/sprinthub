@@ -190,9 +190,13 @@ export class HandoverInput extends KitOrder {
   @MaxLength(1000)
   ghiChuBanGiao?: string;
 }
-const ranges = ['today', 'all'] as const;
+const ranges = ['today', 'all', 'pending'] as const;
 export class HandoverQuery extends PageQuery {
-  @ApiPropertyOptional({ enum: ranges, description: 'Mặc định today.' })
+  @ApiPropertyOptional({
+    enum: ranges,
+    description:
+      'Mặc định today. pending: đơn đã duyệt, đã thanh toán, chưa nhận kit.',
+  })
   @optional()
   @IsIn(ranges)
   phamVi?: (typeof ranges)[number];

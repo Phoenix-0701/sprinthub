@@ -224,7 +224,7 @@ export class OperationsController {
   @ApiOperation({
     summary: 'API-101 · Danh sách race-kit đã phát',
     description:
-      'Cùng phạm vi với API-52: Ban tổ chức của giải hoặc nhân viên quầy race-kit đang hoạt động. Tổng hợp chỉ tính đơn đã duyệt và đã thanh toán. phamVi=today tính theo ngày giờ Việt Nam (UTC+7). q tìm theo tên hoặc số BIB, không phân biệt hoa thường.',
+      'Cùng phạm vi với API-52: Ban tổ chức của giải hoặc nhân viên quầy race-kit đang hoạt động. Tổng hợp chỉ tính đơn đã duyệt và đã thanh toán. phamVi=today tính theo ngày giờ Việt Nam (UTC+7); phamVi=pending liệt kê VĐV đủ điều kiện mà chưa nhận kit, xếp theo BIB. q tìm theo tên hoặc số BIB, không phân biệt hoa thường.',
   })
   handovers(
     @Req() r: AuthRequest,

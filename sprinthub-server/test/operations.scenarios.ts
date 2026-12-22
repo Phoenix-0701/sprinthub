@@ -637,6 +637,26 @@ export function operationsScenarios(
         where: { eventKey: 'KIT_HANDED_OVER:' + id },
       }),
     ).toBe(1);
+    // API-101: đã phát (hôm nay) và chưa nhận kit (pending) tách đúng hai đơn.
+    const list = (phamVi: string) =>
+      s.http
+        .get(s.base + '/staff/races/' + s.race.id + '/race-kit/handovers')
+        .set('Authorization', s.other)
+        .query({ phamVi })
+        .expect(200)
+        .then((r) => r.body);
+    const done = await list('today');
+    expect(done.items.map((r: { soBib: string }) => r.soBib)).toEqual(['A12']);
+    expect(done.items[0].cuaToi).toBe(true);
+    expect(done.tongHop).toMatchObject({ tong: 2, daPhat: 1, conLai: 1 });
+    const waiting = await list('pending');
+    expect(waiting.total).toBe(1);
+    expect(waiting.items[0]).toMatchObject({ soBib: 'A11', banGiaoLuc: null });
+    await s.http
+      .get(s.base + '/staff/races/' + s.race.id + '/race-kit/handovers')
+      .set('Authorization', s.other)
+      .query({ phamVi: 'later' })
+      .expect(400);
     const replace = (maChipMoi: string) =>
       s.http
         .put(kit + 'replace-chip')

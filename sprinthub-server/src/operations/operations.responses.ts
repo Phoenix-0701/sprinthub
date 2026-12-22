@@ -275,7 +275,7 @@ export const operationResponses = {
       tenCuLy: nullable(textValue),
       coAo: nullable(textValue),
       maChip: nullable(textValue),
-      banGiaoLuc: timestamp,
+      banGiaoLuc: nullable(timestamp),
       cuaToi: booleanValue,
       nguoiBanGiao: nullable(textValue),
     }),

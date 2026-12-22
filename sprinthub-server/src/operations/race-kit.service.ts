@@ -280,10 +280,14 @@ export class RaceKitService {
         },
         collected = { ...base, kitCollectedAt: { not: null } };
       const search = { contains: q.q, mode: 'insensitive' as const };
+      const pending = q.phamVi === 'pending';
       const where: Prisma.RegistrationOrderWhereInput = {
-        raceId,
-        kitCollectedAt:
-          q.phamVi === 'all' ? { not: null } : { gte: today },
+        ...(pending ? base : { raceId }),
+        kitCollectedAt: pending
+          ? null
+          : q.phamVi === 'all'
+            ? { not: null }
+            : { gte: today },
         registrationEntry: { distanceId: q.maCuLy },
         ...(q.q
           ? {
@@ -337,7 +341,9 @@ export class RaceKitService {
           where,
           skip: (page - 1) * limit,
           take: limit,
-          orderBy: [{ kitCollectedAt: 'desc' }, { id: 'asc' }],
+          orderBy: pending
+            ? [{ bibNumber: 'asc' }, { id: 'asc' }]
+            : [{ kitCollectedAt: 'desc' }, { id: 'asc' }],
           select: {
             id: true,
             bibNumber: true,

@@ -3,14 +3,14 @@
 import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { GoogleButton } from "@/components/GoogleButton";
 import { AuthLayout, PwInput, UpcomingAside } from "@/components/AuthLayout";
 import { Notice, btnNavy, btnPrimary, inputStyle, labelStyle, linkBtn } from "@/components/ui";
 import { ApiError, errorText } from "@/lib/api";
 import { forgotPassword, login, loginGoogle, resendVerification } from "@/lib/auth";
-import { homeFor } from "@/lib/session";
+import { homeFor, session, useSession, type Profile } from "@/lib/session";
 import { sx } from "@/lib/sx";
 
 export default function Page() {
@@ -36,6 +36,22 @@ function LoginPage() {
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
 
+  /** Trang mở sau khi đăng nhập: `next` nếu là đường dẫn trong trang này, không thì trang chính của vai trò. */
+  const target = (user: Profile) => {
+    const next = params.get("next") ?? "";
+    const local = next.startsWith("/") && !next.startsWith("//") &&
+      !next.includes("\\") && URL.canParse(next, window.location.origin) &&
+      new URL(next, window.location.origin).origin === window.location.origin;
+    return local ? next : homeFor(user);
+  };
+  // Mở trang này khi vẫn còn phiên thì vào thẳng, không bắt đăng nhập lại.
+  const s = useSession();
+  const [had] = useState(() => !!session.get());
+  useEffect(() => {
+    if (had && s) router.replace(target(s.user));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ xét phiên có sẵn lúc mở trang
+  }, [had, s]);
+
   const signIn = async (credential?: string) => {
     if (busy) return;
     setInfo("");
@@ -46,11 +62,7 @@ function LoginPage() {
     try {
       const r = credential ? await loginGoogle(credential) : await login(email.trim(), pw);
       qc.clear();
-      const next = params.get("next") ?? "";
-      const local = next.startsWith("/") && !next.startsWith("//") &&
-        !next.includes("\\") && URL.canParse(next, window.location.origin) &&
-        new URL(next, window.location.origin).origin === window.location.origin;
-      router.push(local ? next : homeFor(r.user));
+      router.push(target(r.user));
     } catch (e) {
       setUnverified(e instanceof ApiError && e.code === "EMAIL_NOT_VERIFIED");
       setErr(e instanceof ApiError && e.code === "GOOGLE_LINK_REQUIRED"

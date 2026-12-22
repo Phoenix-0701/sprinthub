@@ -9,7 +9,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ErrorState, Notice, Shell, fieldErr, inputStyle, labelStyle } from "@/components/ui";
 import { ApiError, errorText } from "@/lib/api";
-import { fmtDate, fmtMoney, fmtTime, transferCode } from "@/lib/format";
+import { fmtDate, fmtMoney, fmtNumber, fmtTime, transferCode } from "@/lib/format";
 import { activeDistances, regPhase, sortDistances, usePublicRace, type Distance, type RaceDetail } from "@/lib/races";
 import {
   SHIRT_SIZES, ageOn, canPay, createRegistration, groupFor, newKey, orderState, payManual,
@@ -409,7 +409,7 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
                   {transfer.maQRThanhToan && brokenQr !== transfer.maQRThanhToan && (
                     <figure style={sx("margin:0 0 16px;display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center")}>
                       <Image unoptimized loading="eager" src={transfer.maQRThanhToan} onError={() => setBrokenQr(transfer.maQRThanhToan)} alt={t("Mã QR nhận tiền của ban tổ chức")} width={200} height={200} style={sx("object-fit:contain;background:#fff;border:1px solid #CBD5E1;border-radius:8px")} />
-                      <figcaption style={sx("flex:1 1 220px;color:#3A4663;font-size:15px")}>{t("Quét mã bằng app ngân hàng. Nhập đúng số tiền và nội dung bên dưới để ban tổ chức đối soát. Tiền chuyển thẳng cho ban tổ chức, Sprinthub không thu hộ.")}</figcaption>
+                      <figcaption style={sx("flex:1 1 220px;color:#3A4663;font-size:15px")}>{t("Quét mã bằng app ngân hàng. Nhập đúng số tiền và nội dung bên dưới để ban tổ chức đối soát. Tiền chuyển thẳng cho ban tổ chức, SprintHub không thu hộ.")}</figcaption>
                     </figure>
                   )}
                   <dl style={sx("margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px")}>
@@ -468,7 +468,7 @@ function Wizard({ race, profile, initialDist, resumed }: { race: RaceDetail; pro
           )}
         </div>
 
-        <aside aria-label={t("Tóm tắt đơn")} style={sx("flex:1 1 300px;position:sticky;top:16px;background:#fff;border-radius:6px;box-shadow:inset 0 4px 0 #FF5A1F,inset 0 0 0 1px #E2E8F0;padding:24px")}>
+        <aside aria-label={t("Tóm tắt đơn")} style={sx("flex:1 1 300px;position:sticky;top:76px;background:#fff;border-radius:6px;box-shadow:inset 0 4px 0 #FF5A1F,inset 0 0 0 1px #E2E8F0;padding:24px")}>
           <h2 style={sx("margin:0;font-weight:800;font-size:17px;line-height:1.3")}>{t("Đơn của bạn")}</h2>
           <div style={sx("margin-top:2px;color:#3A4663")}>{race.tenGiai}</div>
           <dl style={sx("margin:14px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:15px")}>
@@ -510,7 +510,7 @@ function firstStart(d: Distance) {
 
 function distNote(d: Distance) {
   const start = firstStart(d);
-  return [start && tr("Xuất phát {time}", { time: start }), d.sucChua ? tr("sức chứa {n} suất", { n: d.sucChua.toLocaleString("vi-VN") }) : "", d.tuoiToiThieu ? tr("từ {n} tuổi", { n: d.tuoiToiThieu }) : ""].filter(Boolean).join(", ");
+  return [start && tr("Xuất phát {time}", { time: start }), d.sucChua ? tr("sức chứa {n} suất", { n: fmtNumber(d.sucChua) }) : "", d.tuoiToiThieu ? tr("từ {n} tuổi", { n: d.tuoiToiThieu }) : ""].filter(Boolean).join(", ");
 }
 
 const transferNote = (o: Registration, d: Distance | undefined, name: string) => transferCode(o.maDangKy, d?.tenCuLy, name);

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ApiError, errorText } from "@/lib/api";
+import { coverUrl } from "@/lib/cover";
 import { dateParts, fmtNumber } from "@/lib/format";
 import { lookOf, type RaceListItem, activeDistances, sortDistances, feeText } from "@/lib/races";
 import { sx } from "@/lib/sx";
@@ -16,7 +17,7 @@ export function Shell({ active, hideSearch, children }: { active?: NavKey; hideS
   return (
     <div style={sx("min-height:100vh;display:flex;flex-direction:column;background:#F8FAFC;color:#0F1A36")}>
       <SiteHeader active={active} hideSearch={hideSearch} />
-      <div key={path} className="page-in" style={sx("flex:1 1 auto")}>{children}</div>
+      <div key={path} id="noi-dung" tabIndex={-1} className="page-in" style={sx("flex:1 1 auto")}>{children}</div>
       <SiteFooter />
     </div>
   );
@@ -37,6 +38,16 @@ export function DatePost({ iso, off, size = "md" }: { iso: string | null; off?: 
   );
 }
 
+/** Cột mốc ngày đặt trên ảnh bìa tự vẽ của giải; chỗ hẹp chỉ còn cột mốc ngày. */
+export function RaceThumb({ r, off }: { r: RaceListItem; off?: boolean }) {
+  return (
+    <span className="row-cover">
+      <span aria-hidden="true" className="art" style={{ backgroundImage: `url("${coverUrl(r.tenGiai, r.diaDiem)}")` }} />
+      <DatePost iso={r.thoiGianToChuc} off={off} />
+    </span>
+  );
+}
+
 /** Một giải dạng hàng: bản RaceCard trong thiết kế. */
 export function RaceRow({ r }: { r: RaceListItem }) {
   const v = lookOf(r);
@@ -45,7 +56,7 @@ export function RaceRow({ r }: { r: RaceListItem }) {
   return (
     <div className="rc-wrap fade-up">
       <article className="rc" style={sx("padding:18px 0;border-bottom:1px solid #E2E8F0")}>
-        <DatePost iso={r.thoiGianToChuc} off={v.off} />
+        <RaceThumb r={r} off={v.off} />
         <span style={sx("min-width:0")}>
           <Link className="rc-name" href={`/giai/${r.maGiai}`} style={sx("display:block;font-weight:800;font-size:17px;line-height:1.3;color:#0F1A36;text-decoration:none")}>{r.tenGiai}</Link>
           <span style={sx("display:block;color:#3A4663;font-size:14px")}>{[r.diaDiem, v.note].filter(Boolean).join(", ")}</span>

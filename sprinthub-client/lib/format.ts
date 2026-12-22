@@ -1,13 +1,16 @@
-import { tr } from "./i18n";
+import { currentLang, tr } from "./i18n";
 
 const TZ = "Asia/Ho_Chi_Minh";
+const locale = () => (currentLang() === "en" ? "en-US" : "vi-VN");
 
+/** 1.200 (vi) / 1,200 (en) */
 export const fmtNumber = (n: number | string | null | undefined) =>
-  Number(n ?? 0).toLocaleString("vi-VN");
+  Number(n ?? 0).toLocaleString(locale());
 
+/** 100.000 đ (vi) / 100,000 VND (en) */
 export function fmtMoney(v: string | number | null | undefined) {
   const n = Number(v ?? 0);
-  return n === 0 ? tr("Miễn phí") : `${fmtNumber(n)} đ`;
+  return n === 0 ? tr("Miễn phí") : `${fmtNumber(n)} ${currentLang() === "en" ? "VND" : "đ"}`;
 }
 
 function parts(iso: string) {
@@ -101,7 +104,7 @@ export function daysUntil(iso: string, now = Date.now()) {
 
 export function fmtKm(km: number | string) {
   const n = Number(km);
-  return `${Number.isInteger(n) ? n : n.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} km`;
+  return `${Number.isInteger(n) ? n : n.toLocaleString(locale(), { maximumFractionDigits: 2 })} km`;
 }
 
 /** Pace phút/km từ số giây và km. */

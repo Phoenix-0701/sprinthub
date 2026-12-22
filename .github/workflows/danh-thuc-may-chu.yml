@@ -1,0 +1,20 @@
+# Render gói miễn phí cho máy chủ ngủ sau 15 phút vắng khách, lượt mở kế tiếp phải chờ khoảng một phút.
+# Lịch này gọi trang mỗi 10 phút để máy chủ luôn thức, và báo đỏ khi trang thật có sự cố.
+# GitHub có thể chạy trễ vài phút tới vài chục phút khi đông, nên trước lúc trình bày hãy bấm "Run workflow" hoặc tự mở trang.
+name: Đánh thức máy chủ
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  goi:
+    if: github.repository == 'Phoenix-0701/sprinthub'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Gọi trang và chờ máy chủ, cơ sở dữ liệu trả lời
+        run: curl --fail --silent --show-error --max-time 110 --retry 2 --retry-delay 10 --retry-all-errors https://sprinthub-vn.vercel.app/api/v1/health

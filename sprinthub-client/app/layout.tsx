@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
 import { cookies } from "next/headers";
 import type { Lang } from "@/lib/i18n";
+import { SITE_URL } from "@/lib/site";
 import Providers from "./providers";
 import "./globals.css";
 
@@ -25,11 +26,15 @@ const langOf = async (): Promise<Lang> => ((await cookies()).get("lang")?.value 
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await langOf()) === "en";
+  const description = en
+    ? "SprintHub: find races, register, track runners and see results."
+    : "SprintHub: tìm giải chạy, đăng ký, theo dõi VĐV và xem kết quả.";
   return {
-    title: { default: "Sprinthub", template: "%s · Sprinthub" },
-    description: en
-      ? "Sprinthub: find races, register, track runners and see results."
-      : "Sprinthub: tìm giải chạy, đăng ký, theo dõi VĐV và xem kết quả.",
+    metadataBase: new URL(SITE_URL),
+    title: { default: "SprintHub", template: "%s · SprintHub" },
+    description,
+    openGraph: { title: "SprintHub", description, type: "website", siteName: "SprintHub", locale: en ? "en_US" : "vi_VN" },
+    twitter: { card: "summary_large_image" },
   };
 }
 

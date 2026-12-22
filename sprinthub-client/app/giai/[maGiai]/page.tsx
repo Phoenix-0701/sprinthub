@@ -2,9 +2,15 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import RouteMap from "@/components/RouteMap";
+import RoutePath from "@/components/RoutePath";
+import ShareBar from "@/components/ShareBar";
 import { ErrorState, Shell } from "@/components/ui";
+import { coverUrl } from "@/lib/cover";
 import { daysUntil, fmtDate, fmtDayMonth, fmtKm, fmtLongDate, fmtMinutes, fmtMoney, fmtNumber, fmtTime } from "@/lib/format";
+import { gpxFromDataUrl } from "@/lib/gpx";
+import { readRoute } from "@/lib/route-info";
 import { activeDistances, feeText, regPhase, sortDistances, usePublicRace, type Distance, type RaceDetail } from "@/lib/races";
 import { sx } from "@/lib/sx";
 import { spread } from "@/lib/timeline";
@@ -13,6 +19,11 @@ import { PageBand, RoadSvg, VW, makeRoad, onRoad } from "@/components/Scenery";
 
 /** Đường của trang tuyến: thoải, uốn nhẹ, đi lên về phía Finish. */
 const ROUTE_ROAD = makeRoad({ vh: 170, base: 150, rise: 50, wave: 10, near: 24, far: 14 });
+const SIGN_SIDE = {
+  first: { shift: "-30px", items: "flex-start", text: "left", pole: "0 0 0 29px" },
+  middle: { shift: "-50%", items: "center", text: "center", pole: "0" },
+  last: { shift: "calc(-100% + 30px)", items: "flex-end", text: "right", pole: "0 29px 0 0" },
+} as const;
 
 const h2 = sx("margin:0 0 4px;font-size:17px;font-weight:800");
 const sectionStyle = sx("border-top:1px solid #E2E8F0;padding:24px 0 8px;scroll-margin-top:16px");
@@ -85,7 +96,8 @@ function RaceHead({ r }: { r: RaceDetail }) {
   const dists = sortDistances(activeDistances(r.cuLy));
   const { t } = useT();
   return (
-    <div className="fade-up">
+    <div className="fade-up race-head">
+      <div style={sx("min-width:0")}>
       <h1 id="ten-giai" style={sx("margin:4px 0 0")}>{r.tenGiai}</h1>
       <dl style={sx("margin:16px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px 32px;padding-top:14px;border-top:2px solid #0F1A36")}>
         <div><dt style={dt}>{t("Ngày chạy")}</dt><dd style={dd}>{r.thoiGianToChuc ? fmtLongDate(r.thoiGianToChuc) : t("Chưa công bố")}</dd></div>
@@ -93,6 +105,8 @@ function RaceHead({ r }: { r: RaceDetail }) {
         <div><dt style={dt}>{t("Cự ly")}</dt><dd style={dd}>{dists.map((d) => d.tenCuLy).join(", ") || t("Chưa có")}</dd></div>
         <div><dt style={dt}>{t("Tổ chức")}</dt><dd style={dd}>{r.donViToChuc ?? t("Ban tổ chức")}</dd></div>
       </dl>
+      </div>
+      <span aria-hidden="true" className="race-cover" style={{ backgroundImage: `url("${coverUrl(r.tenGiai, r.diaDiem)}")` }} />
     </div>
   );
 }
@@ -104,6 +118,10 @@ function Detail({ r }: { r: RaceDetail }) {
   const { t } = useT();
   const canReg = regPhase(r) === "open";
   const routeDist = dists.find((d) => d.maCuLy === route) ?? dists[0];
+  // Nơi xuất phát, các đường đi qua và đích của từng cự ly, đọc từ tệp GPX.
+  const routes = useMemo(() => new Map(r.cuLy.map((d) => [d.maCuLy, readRoute(gpxFromDataUrl(d.tepGPX))])), [r]);
+  const info = routeDist ? routes.get(routeDist.maCuLy) : null;
+  const freeRun = info?.mode === "free";
 
   // Lịch trình theo tỉ lệ thời gian
   const milestones = [
@@ -123,10 +141,14 @@ function Detail({ r }: { r: RaceDetail }) {
   const wx = (iso: string) => (wB === wA ? 50 : 8 + ((new Date(iso).getTime() - wA) / (wB - wA)) * 84).toFixed(2) + "%";
 
   const cps = routeDist ? [...routeDist.tram].sort((a, b) => a.sequenceOrder - b.sequenceOrder) : [];
+  const stops = cps.map((c) => ({ id: c.id, name: c.name ?? c.checkpointType, km: Number(c.cumulativeDistanceKm), type: c.checkpointType }));
+  const free = dists.length > 0 && dists.every((d) => Number(d.lePhi) === 0);
   const L = Number(routeDist?.chieuDaiKm) || Number(cps[cps.length - 1]?.cumulativeDistanceKm) || 1;
 
   const journey = [
-    { title: t("Đăng ký, thanh toán"), body: t("Chọn cự ly, điền thông tin, chuyển khoản lệ phí cho ban tổ chức.") },
+    free
+      ? { title: t("Đăng ký"), body: t("Chọn cự ly và điền thông tin. Giải này miễn phí.") }
+      : { title: t("Đăng ký, thanh toán"), body: t("Chọn cự ly, điền thông tin, chuyển khoản lệ phí cho ban tổ chức.") },
     { title: t("Nhận số BIB"), body: t("Ban tổ chức duyệt đơn. BIB và QR hiện trong trang cá nhân.") },
     { title: t("Nhận race-kit"), body: t("Đưa QR ở quầy, nhân viên gán chip cho bạn.") },
     { title: t("Chạy"), body: t("Chip tự ghi thời gian khi bạn qua các thảm.") },
@@ -158,6 +180,12 @@ function Detail({ r }: { r: RaceDetail }) {
             {!dists.length && <p style={sx("margin:0;color:#3A4663")}>{t("Ban tổ chức chưa công bố cự ly.")}</p>}
             {dists.map((d) => {
               const start = firstStart(d);
+              const way = routes.get(d.maCuLy);
+              const ends = way?.mode === "free"
+                ? t("Chạy tự do, đủ {km}, đường chạy bất kỳ", { km: fmtKm(d.chieuDaiKm) })
+                : way?.start && way.finish
+                  ? way.start === way.finish ? t("Xuất phát và về đích tại {a}", { a: way.start }) : t("Từ {a} đến {b}", { a: way.start, b: way.finish })
+                  : "";
               return (
                 <div key={d.maCuLy} style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:14px 0;border-top:1px solid #E2E8F0")}>
                   <span style={sx("flex:0 0 64px;font-weight:900;font-size:22px")}>{d.tenCuLy}</span>
@@ -171,6 +199,7 @@ function Detail({ r }: { r: RaceDetail }) {
                   ) : (
                     <span style={sx("flex:0 0 auto;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;background:#EEF2F7;color:#3A4663;font-weight:700;border-radius:6px")}>{regPhase(r) === "before" ? t("Chưa mở") : t("Đã đóng")}</span>
                   )}
+                  {ends && <a href="#tuyen" onClick={() => setRoute(d.maCuLy)} style={sx("flex:1 1 100%;font-size:14px;color:#3A4663;text-underline-offset:3px")}>{ends}</a>}
                 </div>
               );
             })}
@@ -248,7 +277,9 @@ function Detail({ r }: { r: RaceDetail }) {
                 })}
               </div>
             </div>
-            <p style={sx("margin:0;font-size:14px;color:#3A4663")}>{t("Các trạm đặt đúng tỉ lệ khoảng cách. COT tính từ giờ xuất phát của wave.")}{routeDist?.tepGPX ? "" : " " + t("Bản đồ chi tiết hiện khi ban tổ chức tải tệp GPX.")}</p>
+            {routeDist && info && <RoutePath info={info} km={L} />}
+            {!freeRun && (<>
+            <p style={sx("margin:14px 0 0;font-size:14px;color:#3A4663")}>{t("Các trạm đặt đúng tỉ lệ khoảng cách. COT tính từ giờ xuất phát của wave.")}{routeDist?.tepGPX ? "" : " " + t("Bản đồ chi tiết hiện khi ban tổ chức tải tệp GPX.")}</p>
             {cps.length === 0 ? (
               <p style={sx("margin:12px 0 0;color:#56617A")}>{t("Chưa có trạm nào cho cự ly này.")}</p>
             ) : (
@@ -261,20 +292,24 @@ function Detail({ r }: { r: RaceDetail }) {
                   {cps.map((c, i) => {
                     const x = 80 + (VW - 160) * (Number(c.cumulativeDistanceKm) / L);
                     const end = i === 0 || i === cps.length - 1;
+                    // Trạm đầu và cuối canh vào trong để tên không bị cắt ở mép hình.
+                    const side = cps.length > 1 && i === 0 ? SIGN_SIDE.first : cps.length > 1 && i === cps.length - 1 ? SIGN_SIDE.last : SIGN_SIDE.middle;
                     return (
-                      <li key={c.id} className="flag" style={{ ...onRoad(ROUTE_ROAD, x), transform: "translate(-50%,-100%)", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", width: 120, animationDelay: `${i * 0.06}s` }}>
+                      <li key={c.id} className="flag" style={{ ...onRoad(ROUTE_ROAD, x), transform: `translate(${side.shift},-100%)`, display: "flex", flexDirection: "column", alignItems: side.items, textAlign: side.text, width: 120, animationDelay: `${i * 0.06}s` }}>
                         <span style={sx("font-size:12px;line-height:1.3;margin-bottom:4px")}>
                           <strong style={sx("display:block")}>{c.name ?? c.checkpointType}</strong>
                           <span style={sx("color:#3A4663")}>{c.gioiHanCotPhut ? `COT ${fmtMinutes(c.gioiHanCotPhut)}` : c.checkpointType === "START" ? t("Xuất phát") : t("Không có COT")}</span>
                         </span>
                         <span style={sx(`padding:1px 8px;background:${end ? "#0F1A36" : "#fff"};color:${end ? "#fff" : "#0F1A36"};border:2px solid #0F1A36;box-shadow:0 3px 0 ${end ? "#FF5A1F" : "#0F1A36"};font-family:var(--font-display),sans-serif;font-weight:800;font-size:17px;line-height:1.2`)}>{fmtKm(c.cumulativeDistanceKm)}</span>
-                        <span aria-hidden="true" style={{ width: 2, height: 12, background: "#0F1A36" }} />
+                        <span aria-hidden="true" style={{ width: 2, margin: side.pole, height: 12, background: "#0F1A36" }} />
                       </li>
                     );
                   })}
                 </ol>
               </div>
             )}
+            </>)}
+            {routeDist && <RouteMap key={routeDist.maCuLy} gpx={routeDist.tepGPX} km={L} stops={stops} free={freeRun} />}
           </section>
 
           <section id="buoc" style={sectionStyle}>
@@ -314,13 +349,14 @@ function Detail({ r }: { r: RaceDetail }) {
           </div>
         </div>
 
-        <aside aria-label={t("Đăng ký")} className="fade-up" style={sx("flex:1 1 300px;position:sticky;top:16px;background:#fff;border-radius:6px;box-shadow:inset 0 4px 0 #FF5A1F,inset 0 0 0 1px #E2E8F0;padding:24px")}>
+        <aside aria-label={t("Đăng ký")} className="fade-up" style={sx("flex:1 1 300px;position:sticky;top:76px;background:#fff;border-radius:6px;box-shadow:inset 0 4px 0 #FF5A1F,inset 0 0 0 1px #E2E8F0;padding:24px")}>
           <span style={sx(`display:inline-block;padding:2px 8px;background:${st.chipBg};color:${st.chipFg};font-size:12px;font-weight:600;border-radius:3px`)}>{st.chip}</span>
           <div style={sx("margin-top:10px;font-size:22px;font-weight:800;line-height:1.3")}>{st.title}</div>
           <p style={sx("margin:4px 0 16px;color:#3A4663;text-wrap:pretty")}>{st.body}</p>
           {st.href && (
             <Link href={st.href} style={sx("display:flex;align-items:center;justify-content:center;min-height:48px;background:#FF5A1F;color:#0F1A36;font-weight:800;font-size:15px;text-decoration:none;border-radius:6px")}>{st.cta}</Link>
           )}
+          <ShareBar r={r} />
         </aside>
       </div>
       {st.href && (

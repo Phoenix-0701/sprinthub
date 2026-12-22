@@ -2,18 +2,34 @@
 
 import { useT } from "@/lib/i18n";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { AuthLayout, JourneyAside, PwInput, RuleList } from "@/components/AuthLayout";
 import { Notice, btnPrimary, fieldErr, inputStyle, labelStyle, linkBtn } from "@/components/ui";
 import { errorText } from "@/lib/api";
 import { passwordRules, register, resendVerification } from "@/lib/auth";
+import { homeFor, useSession } from "@/lib/session";
 import { sx } from "@/lib/sx";
 
-export default function RegisterPage() {
+export default function Page() {
+  return (
+    <Suspense>
+      <RegisterPage />
+    </Suspense>
+  );
+}
+
+function RegisterPage() {
   const [view, setView] = useState<"form" | "verify">("form");
+  const s = useSession();
+  const router = useRouter();
+  // Đã đăng nhập thì không cần tạo tài khoản nữa.
+  useEffect(() => {
+    if (s) router.replace(homeFor(s.user));
+  }, [s, router]);
   const { t } = useT();
   const [f, setF] = useState({ name: "", email: "", phone: "", pw: "", pw2: "" });
-  const [role, setRole] = useState<"RUNNER" | "ORGANIZER">("RUNNER");
+  const [role, setRole] = useState<"RUNNER" | "ORGANIZER">(useSearchParams().get("vaiTro") === "ORGANIZER" ? "ORGANIZER" : "RUNNER");
   const [tried, setTried] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,7 +80,7 @@ export default function RegisterPage() {
           <p style={sx("margin:4px 0 28px;color:#3A4663")}>{t("Đã có tài khoản?")} <Link href="/dang-nhap" style={sx("font-weight:600")}>{t("Đăng nhập")}</Link></p>
           {err && <Notice>{err}</Notice>}
           <fieldset style={sx("border:none;margin:0 0 20px;padding:0")}>
-            <legend style={{ ...labelStyle, padding: 0 }}>{t("Bạn dùng Sprinthub để làm gì?")}</legend>
+            <legend style={{ ...labelStyle, padding: 0 }}>{t("Bạn dùng SprintHub để làm gì?")}</legend>
             <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px")}>
               {([
                 ["RUNNER", "Chạy bộ", "Tìm giải, đăng ký và xem kết quả của bạn."],

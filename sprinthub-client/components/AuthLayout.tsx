@@ -17,7 +17,7 @@ export function AuthLayout({ children, aside, width = 420 }: { children: React.R
     <div style={sx("min-height:100vh;display:flex;flex-direction:column;background:#F8FAFC;color:#0F1A36")}>
       <SiteHeader hideSearch />
       <div className="split">
-        <main style={sx("display:flex;justify-content:center;padding:clamp(32px,5vw,72px) clamp(16px,4vw,64px)")}>
+        <main id="noi-dung" tabIndex={-1} style={sx("display:flex;justify-content:center;padding:clamp(32px,5vw,72px) clamp(16px,4vw,64px)")}>
           <div className="fade-up" style={sx(`width:100%;max-width:${width}px`)}>{children}</div>
         </main>
         <aside style={sx(`position:relative;overflow:hidden;background:${SKY};color:#0F1A36;padding:clamp(32px,5vw,64px) clamp(16px,4vw,64px) 220px`)}>

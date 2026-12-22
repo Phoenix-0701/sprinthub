@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import AdminShell, { H1, H2, area, btnD, btnL, btnN, btnO, inp, lbl, tag } from "@/components/AdminShell";
 import { ErrorState, Notice, RowSkeleton } from "@/components/ui";
 import { api, errorText } from "@/lib/api";
 import { fmtNumber } from "@/lib/format";
-import { clock, isoToLocal, localToIso, useAccess, useDashboard, useOpsRace, type DashDistance, type Station } from "@/lib/ops";
+import { clock, isoToLocal, localToIso, useAccess, useDashboard, useOpsRace, useServerClock, type DashDistance, type Station } from "@/lib/ops";
 import { useT } from "@/lib/i18n";
 import { sx } from "@/lib/sx";
 
@@ -24,24 +24,6 @@ export default function Page() {
       {acc?.role && <Ops maGiai={maGiai} org={acc.role === "org"} />}
     </AdminShell>
   );
-}
-
-/** Đồng hồ máy chủ chạy từng giây (lệch so với máy này được bù). */
-function useServerClock(serverTime?: string) {
-  const [now, setNow] = useState(() => Date.now());
-  const off = useRef(0);
-  const seen = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (serverTime && serverTime !== seen.current) {
-      seen.current = serverTime;
-      off.current = new Date(serverTime).getTime() - Date.now();
-    }
-  }, [serverTime]);
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now() + off.current), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
 }
 
 function Ops({ maGiai, org }: { maGiai: string; org: boolean }) {
@@ -61,6 +43,7 @@ function Ops({ maGiai, org }: { maGiai: string; org: boolean }) {
         <div>
           <h1 style={H1}>{t("Điều hành ngày chạy")}</h1>
           <p style={sx("margin:4px 0 0;color:#56617A")}>{race.data?.tenGiai} · {t("tự cập nhật mỗi 5 giây")}</p>
+          <Link href={`/quan-ly/giai/${maGiai}/man-hinh`} target="_blank" style={{ ...btnL, marginTop: 10 }}>{t("Mở bảng trực tiếp cho màn hình lớn")}</Link>
         </div>
         <div style={sx("text-align:right")}>
           <div style={sx("font-size:13px;color:#56617A")}>{t("Giờ máy chủ")}</div>

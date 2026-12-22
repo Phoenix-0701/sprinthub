@@ -31,3 +31,17 @@ export function warp(v: number, raw: number[], adj: number[]): number {
   }
   return adj[adj.length - 1] + (v - raw[raw.length - 1]);
 }
+
+/**
+ * Tầng của từng lá cờ (0 thấp nhất, tối đa 2) để nhãn của hai giải gần ngày không đè nhau.
+ * `x` và bề rộng nhãn `w` tính theo VW, đã xếp theo ngày.
+ */
+export function flagLanes(flags: { x: number; w: number }[]) {
+  const right: number[] = [];
+  return flags.map(({ x, w }) => {
+    let lane = [0, 1, 2].find((l) => (right[l] ?? -Infinity) <= x - w / 2);
+    lane ??= [0, 1, 2].reduce((a, b) => (right[b] < right[a] ? b : a));
+    right[lane] = x + w / 2;
+    return lane;
+  });
+}

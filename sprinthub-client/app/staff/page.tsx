@@ -283,7 +283,7 @@ function KitCounter({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
           <button type="button" onClick={reset} style={{ ...big, marginTop: 14 }}>{t("Thử lại")}</button>
         </>
       )}
-      <KitStats maGiai={task.maGiai} />
+      <KitStats maGiai={task.maGiai} onPick={(soBIB) => { window.scrollTo({ top: 0, behavior: "smooth" }); find({ soBIB }); }} />
     </>
   );
 }
@@ -291,16 +291,16 @@ function KitCounter({ task, race }: { task: AssignedRace; race?: RaceDetail }) {
 type Handovers = {
   tongHop: { tong: number; daPhat: number; conLai: number; homNay: number; cuaToi: number; theoCuLy: { maCuLy: string; tenCuLy: string; tong: number; daPhat: number }[] };
   page: number; limit: number; total: number;
-  items: { maDangKy: string; soBib: string | null; hoTen: string | null; tenCuLy: string | null; coAo: string | null; maChip: string | null; banGiaoLuc: string; cuaToi: boolean; nguoiBanGiao: string | null }[];
+  items: { maDangKy: string; soBib: string | null; hoTen: string | null; tenCuLy: string | null; coAo: string | null; maChip: string | null; banGiaoLuc: string | null; cuaToi: boolean; nguoiBanGiao: string | null }[];
 };
 const LIMIT = 20;
 const h2 = sx("margin:0 0 10px;font-family:var(--font-display),sans-serif;font-weight:800;font-size:22px;text-transform:uppercase");
 const seg = (on: boolean) => sx(`min-height:44px;background:${on ? "#0F1A36" : "#fff"};color:${on ? "#fff" : "#0F1A36"};border:1.5px solid #0F1A36;border-radius:0;font:inherit;font-weight:700;cursor:pointer`);
 
-/** API-101: tổng hợp và danh sách race-kit đã phát của giải, cho nhân viên quầy. */
-function KitStats({ maGiai }: { maGiai: string }) {
+/** API-101: tổng hợp, danh sách đã phát và chưa nhận race-kit của giải, cho nhân viên quầy. */
+function KitStats({ maGiai, onPick }: { maGiai: string; onPick: (soBIB: string) => void }) {
   const { t } = useT();
-  const [phamVi, setPhamVi] = useState<"today" | "all">("today");
+  const [phamVi, setPhamVi] = useState<"today" | "all" | "pending">("today");
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [maCuLy, setMaCuLy] = useState("");
@@ -369,10 +369,10 @@ function KitStats({ maGiai }: { maGiai: string }) {
         )}
       </section>
 
-      <section aria-label={t("Danh sách đã phát")} style={sx("margin-top:16px;background:#fff;border:1px solid #DCE3EC;padding:16px")}>
-        <h2 style={h2}>{t("Đã phát")}{d ? ` (${d.total})` : ""}</h2>
-        <div role="group" aria-label={t("Phạm vi")} style={sx("display:grid;grid-template-columns:1fr 1fr;gap:6px")}>
-          {([["today", "Hôm nay"], ["all", "Toàn giải"]] as const).map(([k, l]) => (
+      <section aria-label={t(phamVi === "pending" ? "Danh sách chưa nhận kit" : "Danh sách đã phát")} style={sx("margin-top:16px;background:#fff;border:1px solid #DCE3EC;padding:16px")}>
+        <h2 style={h2}>{t(phamVi === "pending" ? "Chưa nhận kit" : "Đã phát")}{d ? ` (${d.total})` : ""}</h2>
+        <div role="group" aria-label={t("Phạm vi")} style={sx("display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px")}>
+          {([["today", "Hôm nay"], ["all", "Toàn giải"], ["pending", "Chưa nhận"]] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={phamVi === k} onClick={() => { setPhamVi(k); setPage(1); }} style={seg(phamVi === k)}>{t(l)}</button>
           ))}
         </div>
@@ -387,7 +387,7 @@ function KitStats({ maGiai }: { maGiai: string }) {
         {!d ? (
           r.isError ? null : <p role="status" style={sx("margin:12px 0 0;color:#56617A")}>{t("Đang tải…")}</p>
         ) : d.items.length === 0 ? (
-          <p style={sx("margin:12px 0 0;color:#56617A")}>{q || maCuLy ? t("Không có kết quả phù hợp.") : phamVi === "today" ? t("Hôm nay chưa phát race-kit nào.") : t("Chưa phát race-kit nào.")}</p>
+          <p style={sx("margin:12px 0 0;color:#56617A")}>{q || maCuLy ? t("Không có kết quả phù hợp.") : phamVi === "pending" ? t("Mọi VĐV đủ điều kiện đã nhận kit.") : phamVi === "today" ? t("Hôm nay chưa phát race-kit nào.") : t("Chưa phát race-kit nào.")}</p>
         ) : (
           <ul aria-busy={r.isFetching} style={sx(`list-style:none;margin:10px 0 0;padding:0;opacity:${r.isPlaceholderData ? 0.6 : 1}`)}>
             {d.items.map((o) => (
@@ -399,10 +399,14 @@ function KitStats({ maGiai }: { maGiai: string }) {
                     {[o.tenCuLy, o.coAo ? t("Áo cỡ {size}", { size: o.coAo }) : null, o.maChip ? `Chip ${o.maChip}` : null].filter(Boolean).join(" · ")}
                   </span>
                 </span>
+                {!o.banGiaoLuc ? (
+                  <button type="button" disabled={!o.soBib} onClick={() => o.soBib && onPick(o.soBib)} aria-label={t("Phát kit cho BIB {bib}", { bib: o.soBib ?? "" })} style={{ ...line, minHeight: 44, padding: "0 12px" }}>{t("Phát kit")}</button>
+                ) : (
                 <span style={sx("text-align:right;font-size:13px")}>
                   <span style={sx("display:block;font-weight:700;font-variant-numeric:tabular-nums")}>{stamp(o.banGiaoLuc)}</span>
                   {o.cuaToi ? <span style={sx("display:inline-block;margin-top:2px;padding:1px 6px;background:#D6F5F0;color:#00695E;font-weight:800;font-size:11px;text-transform:uppercase")}>{t("Tôi")}</span> : o.nguoiBanGiao && <span style={sx("display:block;color:#56617A;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap")}>{o.nguoiBanGiao}</span>}
                 </span>
+                )}
               </li>
             ))}
           </ul>

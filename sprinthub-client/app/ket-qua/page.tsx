@@ -32,6 +32,7 @@ function RankingPage() {
   const [giaiPick, setGiai] = useState(params.get("giai") ?? "");
   const giai = giaiPick || races[0]?.maGiai || "";
   const race = usePublicRace(giai || undefined);
+  const none = !giai && done.isSuccess && live.isSuccess;
   const dists = useMemo(() => sortDistances(activeDistances(race.data?.cuLy ?? [])), [race.data]);
   const [culyPick, setCuly] = useState(params.get("culy") ?? "");
   const culy = dists.some((d) => d.maCuLy === culyPick) ? culyPick : dists[0]?.maCuLy ?? "";
@@ -110,6 +111,16 @@ function RankingPage() {
           </div>
         )}
 
+        {done.isError && !races.length && <div style={sx("margin-top:16px")}><ErrorState error={done.error} onRetry={() => { done.refetch(); live.refetch(); }} /></div>}
+        {none && (
+          <div className="fade-up" style={sx("margin-top:16px;padding:48px 16px;text-align:center")}>
+            <p style={sx("margin:0;font-weight:700;font-size:17px")}>{t("Chưa có giải nào có kết quả")}</p>
+            <p style={sx("margin:4px 0 16px;color:#3A4663")}>{t("Bảng xếp hạng hiện ở đây khi giải đầu tiên bắt đầu chạy.")}</p>
+            <Link href="/giai" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 20px;background:#0F1A36;color:#fff;font-weight:700;text-decoration:none")}>{t("Xem các giải")}</Link>
+          </div>
+        )}
+
+        {(giai || !none) && !(done.isError && !races.length) && (<>
         <div style={sx("display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;margin:10px 0")}>
           <fieldset style={sx("border:none;margin:0;padding:0")}>
             <legend style={sx("font-weight:600;font-size:14px;margin-bottom:6px;padding:0")}>{t("Cự ly")}</legend>
@@ -205,6 +216,7 @@ function RankingPage() {
             : t("Đang xem hạng chung cuộc: xếp theo Gun Time, tính từ lúc bắn súng lệnh. Chọn một nhóm tuổi để xem hạng theo Chip Time.")}{" "}
           {t("VĐV bằng thời gian được xếp cùng hạng, hạng kế tiếp bỏ qua số tương ứng. Thời gian được làm tròn lên giây, Pace được cắt phần lẻ.")}
         </p>
+        </>)}
       </main>
     </Shell>
   );

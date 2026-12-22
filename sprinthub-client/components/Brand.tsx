@@ -4,13 +4,13 @@ import Link from "next/link";
 import { setLang, useT } from "@/lib/i18n";
 import { sx } from "@/lib/sx";
 
-/** Logo duy nhất của Sprinthub: sọc chéo cam và chữ nghiêng đậm. Dùng ở mọi header. */
+/** Logo duy nhất của SprintHub: sọc chéo cam và chữ nghiêng đậm. Dùng ở mọi header. */
 export function Logo({ size = 24 }: { size?: number }) {
   const w = Math.round(size * 0.6);
   return (
-    <Link href="/" aria-label="Sprinthub" style={sx("display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#fff;text-decoration:none;flex:none")}>
+    <Link href="/" aria-label="SprintHub" style={sx("display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#fff;text-decoration:none;flex:none")}>
       <span aria-hidden="true" style={sx(`width:${w}px;height:${Math.round(size * 0.95)}px;background:repeating-linear-gradient(-45deg,#FF5A1F 0 3px,transparent 3px 6px)`)} />
-      <span style={sx(`font-family:var(--font-display),sans-serif;font-style:italic;font-weight:800;font-size:${size}px;letter-spacing:.01em;text-transform:uppercase;white-space:nowrap;line-height:1`)}>Sprinthub</span>
+      <span style={sx(`font-family:var(--font-display),sans-serif;font-style:italic;font-weight:800;font-size:${size}px;letter-spacing:.01em;text-transform:uppercase;white-space:nowrap;line-height:1`)}>SprintHub</span>
     </Link>
   );
 }

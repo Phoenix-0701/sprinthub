@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
 
-/** Cho phép thêm Sprinthub ra màn hình chính điện thoại (nhân viên quầy, trạm). */
+/** Cho phép thêm SprintHub ra màn hình chính điện thoại (nhân viên quầy, trạm). */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Sprinthub",
-    short_name: "Sprinthub",
+    name: "SprintHub",
+    short_name: "SprintHub",
     description: "Tìm giải chạy, đăng ký, theo dõi VĐV và xem kết quả.",
     start_url: "/",
     display: "standalone",

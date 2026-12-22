@@ -3,23 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Cta, DatePost, ErrorState, RowSkeleton, Shell } from "@/components/ui";
+import { Cta, ErrorState, RaceThumb, RowSkeleton, Shell } from "@/components/ui";
 import { daysUntil, fmtDayMonth, fmtDuration, fmtDate, dateParts } from "@/lib/format";
 import {
   activeDistances, feeText, lookOf, regPhase, provinceOf, sortDistances, usePublicRace, usePublicRaces,
   type RaceListItem, type Tab,
 } from "@/lib/races";
 import { useSession } from "@/lib/session";
+import { FIRST_TIMER } from "@/lib/site-docs";
 import { sx } from "@/lib/sx";
+import { flagLanes } from "@/lib/timeline";
 import { useT } from "@/lib/i18n";
 import { HERO_ROAD, HeroScene, SKY, VW, onRoad } from "@/components/Scenery";
-
-const TERMS = [
-  { q: "BIB là gì?", a: "Số áo của bạn trong giải. Dán trước ngực, không đổi cho người khác." },
-  { q: "Gun Time và Chip Time khác nhau thế nào?", a: "Gun Time tính từ lúc súng lệnh nổ, dùng để xếp hạng chung cuộc và trao giải top đầu. Chip Time tính từ lúc chính bạn bước qua thảm Start, dùng cho hạng nhóm tuổi và là thành tích cá nhân của bạn." },
-  { q: "COT là gì?", a: "Giờ đóng cửa của mỗi trạm, tính từ lúc wave của bạn xuất phát. Qua giờ này bạn có thể phải dừng cuộc đua." },
-  { q: "Race-kit nhận ở đâu?", a: "Tại quầy của ban tổ chức trước ngày chạy, gồm BIB và chip. Mang mã QR trong tài khoản đến để nhận." },
-];
 
 export default function HomePage() {
   const router = useRouter();
@@ -136,7 +131,7 @@ export default function HomePage() {
 
           <section aria-labelledby="moi">
             <h2 id="moi" style={sx("margin:0 0 4px;font-size:17px;font-weight:800")}>{t("Lần đầu chạy giải?")}</h2>
-            {TERMS.map((x) => (
+            {FIRST_TIMER.map((x) => (
               <details key={x.q} style={sx("border-top:1px solid #E2E8F0;padding:2px 0")}>
                 <summary style={sx("font-weight:700")}>{t(x.q)}</summary>
                 <p className="fade-up" style={sx("margin:6px 0 0;color:#3A4663;font-size:14px;text-wrap:pretty")}>{t(x.a)}</p>
@@ -155,7 +150,7 @@ function HomeRow({ r }: { r: RaceListItem }) {
   const dists = sortDistances(activeDistances(r.cuLy)).map((d) => d.tenCuLy);
   return (
     <li className="race-row row-grid fade-up" style={sx("padding:18px 12px;margin:0 -12px;border-bottom:1px solid #E2E8F0;border-radius:4px")}>
-      <DatePost iso={r.thoiGianToChuc} off={v.off} />
+      <RaceThumb r={r} off={v.off} />
       <span style={sx("min-width:0")}>
         <Link className="race-name" href={`/giai/${r.maGiai}`} style={sx("display:block;font-weight:800;font-size:17px;line-height:1.3;text-decoration:none")}>{r.tenGiai}</Link>
         <span style={sx("display:block;color:#3A4663;font-size:14px")}>{[r.diaDiem, v.note].filter(Boolean).join(", ")}</span>
@@ -177,6 +172,17 @@ function HomeRow({ r }: { r: RaceListItem }) {
   );
 }
 
+/** Tên ngắn trên lá cờ: bỏ năm, tối đa 18 ký tự và chỉ cắt giữa hai chữ. */
+const shortName = (name: string) => {
+  const words = name.replace(/\s*\d{4}$/, "").split(/\s+/);
+  let out = words[0];
+  for (const w of words.slice(1)) {
+    if (`${out} ${w}`.length > 18) return `${out}…`;
+    out += ` ${w}`;
+  }
+  return out;
+};
+
 /** Đường chạy của mùa giải: con đường uốn lên dốc qua đồi, mỗi lá cờ là một giải đặt theo ngày. */
 function Course({ races, loading }: { races: RaceListItem[]; loading: boolean }) {
   const [now] = useState(() => Date.now());
@@ -184,6 +190,8 @@ function Course({ races, loading }: { races: RaceListItem[]; loading: boolean })
   const dated = races.filter((r) => r.thoiGianToChuc && daysUntil(r.thoiGianToChuc, now) >= 0);
   const last = dated.length ? new Date(dated[dated.length - 1].thoiGianToChuc!).getTime() : now + 90 * 864e5;
   const SPAN = Math.max(last + 14 * 864e5 - now, 60 * 864e5);
+  const flagX = (r: RaceListItem) => (0.05 + ((new Date(r.thoiGianToChuc!).getTime() - now) / SPAN) * 0.9) * VW;
+  const lanes = flagLanes(dated.map((r) => ({ x: flagX(r), w: shortName(r.tenGiai).length * 8 + 36 })));
   const startY = dateParts(new Date(now).toISOString()).year;
   const endY = dateParts(new Date(now + SPAN).toISOString()).year;
   const years = startY === endY ? `${endY}` : `${startY}–${endY}`;
@@ -199,29 +207,21 @@ function Course({ races, loading }: { races: RaceListItem[]; loading: boolean })
         <a href="#cac-giai" style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 20px;background:#0F1A36;color:#fff;font-weight:700;font-size:15px;text-decoration:none")}>{t("Xem các giải")}</a>
       </div>
       <div className="course-scroll">
-        <div className="course" aria-label={t("Các giải sắp tới theo ngày")} style={sx("position:relative;height:250px;margin-top:-16px")}>
-          <span aria-hidden="true" style={sx("position:absolute;right:17%;top:4px;width:84px;height:84px;border-radius:50%;background:#FFE1C9")} />
+        <div className="course" aria-label={t("Các giải sắp tới theo ngày")} style={sx(`position:relative;height:250px;margin-top:${lanes.includes(2) ? 12 : -16}px`)}>
+          <span aria-hidden="true" style={sx("position:absolute;right:17%;top:20px;width:84px;height:84px;border-radius:50%;background:#FFE1C9")} />
           <HeroScene />
           {dated.map((r, i) => {
             const open = regPhase(r) === "open";
-            let bump = 0;
-            for (let j = i - 1; j >= 0; j--) {
-              const gap = (new Date(r.thoiGianToChuc!).getTime() - new Date(dated[j].thoiGianToChuc!).getTime()) / SPAN;
-              if (gap < 0.05) bump++;
-              else break;
-            }
-            const pos = (new Date(r.thoiGianToChuc!).getTime() - now) / SPAN;
-            const x = (0.05 + pos * 0.9) * VW + bump * 80;
-            const pole = 14 + (bump % 2) * 48;
+            const pole = 14 + lanes[i] * 52;
             const d = dateParts(r.thoiGianToChuc!);
-            const short = r.tenGiai.replace(/\s*\d{4}$/, "").split(/\s+/).slice(0, 3).join(" ");
+            const short = shortName(r.tenGiai);
             return (
               <Link
                 key={r.maGiai}
                 className="flag"
                 href={`/giai/${r.maGiai}`}
                 aria-label={`${r.tenGiai}, ${fmtDate(r.thoiGianToChuc)}${open ? "" : ", " + lookOf(r).status}`}
-                style={{ ...onRoad(HERO_ROAD, x), transform: "translate(-50%,-100%)", display: "flex", flexDirection: "column", alignItems: "center", textDecoration: "none", animationDelay: `${(0.15 + i * 0.07).toFixed(2)}s` }}
+                style={{ ...onRoad(HERO_ROAD, flagX(r)), transform: "translate(-50%,-100%)", zIndex: 3 - lanes[i], display: "flex", flexDirection: "column", alignItems: "center", textDecoration: "none", animationDelay: `${(0.15 + i * 0.07).toFixed(2)}s` }}
               >
                 <span className="flag-name" style={sx("padding:1px 6px;margin-bottom:4px;background:#0F1A36;color:#fff;font-size:11px;font-weight:700;white-space:nowrap")}>{short}</span>
                 <span style={sx(`padding:1px 8px;background:${open ? "#fff" : "#FFD23F"};color:#0F1A36;border:2px solid #0F1A36;box-shadow:0 3px 0 #0F1A36;font-family:var(--font-display),sans-serif;font-weight:800;font-size:18px;line-height:1.2`)}>{String(d.day).padStart(2, "0")}.{String(d.month).padStart(2, "0")}</span>

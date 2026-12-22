@@ -21,7 +21,7 @@ const LABEL: Record<Key, string> = {
 };
 /** Tiền tố back-end in kèm giá trị (giữ tiếng Việt để khớp PDF máy chủ in ra), và dữ liệu mẫu (giống bản xem trước PDF). */
 const PREFIX: Record<Key, string> = { fullName: "", raceName: "", bib: "BIB ", eventDate: "Ngày ", distance: "Cự ly ", gunTime: "Gun Time ", chipTime: "Chip Time ", pace: "Pace ", genderRank: "Hạng giới tính ", ageGroupRank: "Hạng nhóm tuổi ", version: "Phiên bản " };
-const SAMPLE: Record<Key, string> = { fullName: "Nguyễn Minh An", bib: "105", raceName: "Sprinthub Run", eventDate: "01/12/2026", distance: "10 km", gunTime: "00:51:05", chipTime: "00:50:12", pace: "5:01 /km", genderRank: "2", ageGroupRank: "1", version: "v1" };
+const SAMPLE: Record<Key, string> = { fullName: "Nguyễn Minh An", bib: "105", raceName: "SprintHub Run", eventDate: "01/12/2026", distance: "10 km", gunTime: "00:51:05", chipTime: "00:50:12", pace: "5:01 /km", genderRank: "2", ageGroupRank: "1", version: "v1" };
 const OPTIONAL: Key[] = ["genderRank", "ageGroupRank"];
 const DEFAULT: Field[] = [
   { key: "raceName", x: 70, y: 70, fontSize: 22, on: true },
@@ -209,7 +209,7 @@ function Editor({ maGiai, name, dists }: { maGiai: string; name: string; dists: 
         <h2 style={H2}>{t("Nền")}</h2>
         <label htmlFor="anh" style={sx("display:flex;flex-direction:column;gap:2px;padding:14px;border:1.5px dashed #8391A8;cursor:pointer")}>
           <span style={sx("font-weight:700")}>{t("Chọn ảnh nền")}</span>
-          <span style={sx("font-size:13px;color:#56617A")}>{t("PNG hoặc JPG, tối đa 5 MB, tỷ lệ A4 ngang. Đang dùng {ten}.", { ten: bg instanceof File ? bg.name : t("nền mặc định Sprinthub") })}</span>
+          <span style={sx("font-size:13px;color:#56617A")}>{t("PNG hoặc JPG, tối đa 5 MB, tỷ lệ A4 ngang. Đang dùng {ten}.", { ten: bg instanceof File ? bg.name : t("nền mặc định SprintHub") })}</span>
           <input id="anh" type="file" accept="image/png,image/jpeg" style={sx("position:absolute;left:-9999px")} onChange={(e) => {
             const f = e.target.files?.[0];
             if (!f) return;

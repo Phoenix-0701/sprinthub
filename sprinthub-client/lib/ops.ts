@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "./api";
 import { tr } from "./i18n";
 import type { OrgRaceDetail } from "./organizer";
@@ -69,6 +69,24 @@ export function useDashboard(maGiai: string, enabled = true) {
     refetchInterval: 5000,
     queryFn: ({ signal }) => api<Dashboard>(`/operator/races/${maGiai}/dashboard`, { signal }),
   });
+}
+
+/** Đồng hồ máy chủ chạy từng giây (lệch so với máy này được bù). */
+export function useServerClock(serverTime?: string) {
+  const [now, setNow] = useState(() => Date.now());
+  const off = useRef(0);
+  const seen = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (serverTime && serverTime !== seen.current) {
+      seen.current = serverTime;
+      off.current = new Date(serverTime).getTime() - Date.now();
+    }
+  }, [serverTime]);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now() + off.current), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
 }
 
 /* ---------- Kết quả ---------- */

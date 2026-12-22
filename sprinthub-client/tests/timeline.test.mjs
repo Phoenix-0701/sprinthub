@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spread, warp } from "../lib/timeline.ts";
+import { flagLanes, spread, warp } from "../lib/timeline.ts";
 
 const day = 864e5;
 const gaps = (xs) => xs.slice(1).map((x, i) => +(x - xs[i]).toFixed(6));
@@ -34,4 +34,10 @@ test("warp: nội suy giữa các mốc đã giãn", () => {
   assert.equal(warp(8, raw, adj), 8);
   assert.equal(warp(86, raw, adj), 81);
   assert.equal(warp(44, raw, adj), 39);
+});
+
+test("cờ trang chủ: hai giải gần ngày lên tầng khác nhau, xa nhau thì về tầng thấp", () => {
+  const w = 160;
+  assert.deepEqual(flagLanes([{ x: 100, w }, { x: 500, w }, { x: 560, w }, { x: 900, w }]), [0, 0, 1, 0]);
+  assert.deepEqual(flagLanes([{ x: 100, w }, { x: 120, w }, { x: 140, w }, { x: 160, w }]), [0, 1, 2, 0]);
 });

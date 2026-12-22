@@ -46,7 +46,23 @@ button:disabled { cursor: not-allowed !important; opacity: 0.6; }
   .show-sm { display: flex !important; }
   input, select, textarea { font-size: 16px !important; }
 }
-@media (max-width: 1100px) { .hide-md { display: none !important; } }
+@media (max-width: 1279px) { .hide-lg { display: none !important; } }
+.show-md { display: none !important; }
+@media (max-width: 1100px) { .hide-md { display: none !important; } .show-md { display: flex !important; } }
+
+/* Header và footer chung */
+.nav-link { border-bottom: 3px solid transparent; border-top: 3px solid transparent; transition: border-color .2s; }
+.nav-link:hover { border-bottom-color: #8391a8; }
+.nav-link[aria-current="page"] { border-bottom-color: #ff5a1f; }
+.menu-item:hover { background: #eef2f7 !important; }
+.skip-link { position: fixed; left: 12px; top: -80px; z-index: 60; padding: 12px 18px; background: #fff; color: #0f1a36; font-weight: 700; }
+.skip-link:focus { top: 8px; }
+#noi-dung:focus { outline: none; }
+.ft-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 28px 32px; }
+.ft-link { display: inline-flex; align-items: center; min-height: 36px; color: #fff; text-decoration: none; }
+.ft-link:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 1100px) { .ft-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ft-brand { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .ft-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; } .ft-link { min-height: 44px; } }
 
 /* Đường chạy và cột mốc (trang chủ) */
 @keyframes road { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -110,7 +126,7 @@ label[data-req]::after { content: " *"; content: " *" / ""; color: #A8340A; font
 @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
 
 /* ---- Làm mịn tương tác ---- */
-html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 button:not(:disabled) { transition: filter .15s, transform .1s, background-color .15s, border-color .15s; }
 button:not(:disabled):hover { filter: brightness(.96); }
 button:not(:disabled):active, a[role="button"]:active { transform: translateY(1px); }
@@ -184,4 +200,70 @@ h1.hero-title { font-size: clamp(30px, 3.6vw, 44px) !important; font-weight: 900
 .course-scroll > .course { min-width: 640px; }
 .admin input:disabled, .admin select:disabled, .admin textarea:disabled { background: #EEF2F7; color: #3A4663; }
 .admin-row:hover { background: #F8FAFC; }
+/* Mục lục trang Thông tin giải: chỉ đi theo khi nằm cạnh form, xếp chồng thì đứng yên để không đè lên form */
+@media (min-width: 1080px) { .race-toc { position: sticky; top: 16px; } }
 @media (prefers-reduced-motion: reduce) { .road-done { animation: none; } }
+
+/* Trang trợ giúp, điều khoản, bảo mật: mục lục đi theo khi cuộn, trên điện thoại thì nằm trên nội dung */
+.doc-toc { position: sticky; top: 80px; }
+@media (max-width: 760px) { .doc-toc { position: static; flex: 1 1 100% !important; } }
+
+/* Bản đồ tuyến (components/RouteMap.tsx) và mặt cắt độ cao */
+.route-map { position: relative; z-index: 0; height: 400px; margin-top: 16px; background: #EEF2F7; border: 2px solid #0F1A36; font: inherit; }
+@media (max-width: 760px) { .route-map { height: 320px; } }
+.route-map .leaflet-tile-pane { filter: saturate(.55) contrast(.96); }
+.route-map .leaflet-bar, .route-map .leaflet-bar a { border-radius: 0; border-color: #0F1A36; color: #0F1A36; }
+.route-map .leaflet-bar { border: 2px solid #0F1A36; }
+.route-map .leaflet-bar a { width: 36px; height: 36px; line-height: 36px; }
+.route-map .leaflet-tooltip { border-radius: 0; border: 0; background: #0F1A36; color: #fff; font: 600 13px/1.4 var(--font-body), sans-serif; }
+.route-map .leaflet-tooltip::before { border-top-color: #0F1A36; }
+.route-map .leaflet-control-attribution { font-size: 11px; }
+.map-stop, .map-runner { position: absolute; transform: translate(-50%, calc(-100% - 10px)); padding: 1px 7px; border: 2px solid #0F1A36; background: #fff; color: #0F1A36; font: 800 16px/1.2 var(--font-display), sans-serif; white-space: nowrap; }
+.map-stop::after, .map-runner::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 12px; margin-left: -1px; background: #0F1A36; }
+.map-stop.end { background: #0F1A36; color: #fff; box-shadow: 0 -3px 0 #FF5A1F; }
+.map-runner { background: #FF5A1F; font-size: 18px; transform: translate(-50%, calc(-100% - 34px)); }
+.map-runner::after { height: 34px; }
+.elev { position: relative; touch-action: pan-y; cursor: crosshair; }
+.elev svg { display: block; width: 100%; height: 150px; }
+
+/* Bảng trực tiếp cho màn hình lớn */
+.big h1 { font-size: clamp(28px, 3.4vw, 64px) !important; }
+.big-time { font: 800 clamp(28px, 3vw, 56px)/1 var(--font-display), sans-serif; font-variant-numeric: tabular-nums; }
+.big-body { flex: 1 1 auto; display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 17vw, 320px); }
+.big-side { padding: 28px clamp(16px, 2vw, 32px); background: #17264D; }
+.big-lane { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; padding: 18px clamp(16px, 3vw, 48px); border-bottom: 1px solid #2A3A63; }
+h2.big-dist { margin: 0; font-size: clamp(36px, 4.4vw, 84px); line-height: 1; color: #FF8A66; }
+.big-clock { font: 800 clamp(44px, 6vw, 116px)/1 var(--font-display), sans-serif; font-variant-numeric: tabular-nums; }
+.big-fin { font: 800 clamp(30px, 3vw, 56px)/1 var(--font-display), sans-serif; color: #fff; }
+.big-road { position: relative; list-style: none; margin: 18px 0 0; padding: 0; height: 142px; }
+.big-line { position: absolute; left: 0; right: 0; top: 56px; height: 16px; background: #22305A; border-block: 2px solid #6E7C9A; }
+.big-line::after { content: ""; position: absolute; inset: 5px 0; background: repeating-linear-gradient(90deg, #fff 0 18px, transparent 18px 36px); height: 2px; }
+.big-count { display: inline-block; min-width: 56px; padding: 0 10px; color: #0F1A36; font: 800 32px/40px var(--font-display), sans-serif; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .big-body { display: block; } .big-side { max-width: 320px; margin: 0 auto; } .big-road { min-width: 620px; } .big-lane { overflow-x: auto; } }
+
+/* Ảnh bìa tự vẽ (lib/cover.ts) */
+.race-head { display: grid; grid-template-columns: minmax(0, 1fr) clamp(280px, 30vw, 420px); gap: 32px; align-items: end; }
+.race-cover { display: block; aspect-ratio: 40 / 21; background: #FF8A55 center bottom / cover; border: 3px solid #0F1A36; box-shadow: 0 6px 0 #0F1A36; margin-bottom: 10px; }
+@media (max-width: 900px) { .race-head { grid-template-columns: minmax(0, 1fr); gap: 16px; } .race-cover { aspect-ratio: 5 / 2; } }
+.row-cover { position: relative; display: block; }
+.row-cover > .art { display: none; }
+@media (min-width: 1101px) {
+  .row-grid { grid-template-columns: 148px minmax(0, 1fr) 130px 136px; }
+  .row-cover { height: 86px; }
+  .row-cover > .art { display: block; position: absolute; inset: 0; background: #FF8A55 center bottom / cover; }
+  .row-cover > :not(.art) { position: absolute; left: 8px; bottom: 8px; }
+}
+@container (min-width: 760px) {
+  .rc { grid-template-columns: 148px minmax(0, 1fr) 130px 136px; }
+  .rc .row-cover { height: 86px; }
+  .rc .row-cover > .art { display: block; position: absolute; inset: 0; background: #FF8A55 center bottom / cover; }
+  .rc .row-cover > :not(.art) { position: absolute; left: 8px; bottom: 8px; }
+}
+
+/* Lộ trình bằng chữ (components/RoutePath.tsx) */
+.route-path { margin-top: 14px; padding: 18px 20px; background: #fff; border: 2px solid #0F1A36; }
+.route-stem { flex: none; width: 10px; margin: 0 31px; background: repeating-linear-gradient(180deg, #fff 0 10px, transparent 10px 20px) center / 2px 100% no-repeat #22305A; }
+.route-via { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 0; }
+.route-via li { display: flex; align-items: baseline; gap: 6px; font-weight: 600; }
+.route-via li:not(:last-child)::after { content: "→" / ""; margin: 0 10px 0 4px; color: #C2410C; font-weight: 700; }
+.route-via small { font-size: 12px; font-weight: 500; color: #56617A; white-space: nowrap; }

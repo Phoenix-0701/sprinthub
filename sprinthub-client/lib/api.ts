@@ -40,7 +40,42 @@ function buildUrl(path: string, query?: Options["query"]) {
   return `${API_BASE}${path}${s ? `?${s}` : ""}`;
 }
 
+/* Back-end chạy gói miễn phí nên ngủ khi vắng khách, lượt gọi đầu phải chờ khoảng một phút. Đếm lượt chờ quá lâu để giao diện báo cho người dùng. */
+const SLOW_MS = 4000;
+let slow = 0;
+let calls = 0;
+const slowListeners = new Set<() => void>();
+export const slowCalls = {
+  count: () => slow,
+  /** Trang đã gọi API lần nào chưa. */
+  any: () => calls > 0,
+  subscribe: (fn: () => void) => {
+    slowListeners.add(fn);
+    return () => void slowListeners.delete(fn);
+  },
+};
+const addSlow = (n: number) => {
+  slow += n;
+  slowListeners.forEach((fn) => fn());
+};
+
 async function send(path: string, opts: Options, token?: string) {
+  calls++;
+  let late = false;
+  // Tải tệp lên vốn lâu, không tính.
+  const timer = opts.body instanceof FormData ? undefined : setTimeout(() => {
+    late = true;
+    addSlow(1);
+  }, SLOW_MS);
+  try {
+    return await request(path, opts, token);
+  } finally {
+    clearTimeout(timer);
+    if (late) addSlow(-1);
+  }
+}
+
+async function request(path: string, opts: Options, token?: string) {
   const isForm = typeof FormData !== "undefined" && opts.body instanceof FormData;
   const headers: Record<string, string> = { Accept: "application/json", ...opts.headers };
   if (opts.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
@@ -73,7 +108,7 @@ function safeJson(text: string) {
 }
 
 function friendly(status: number) {
-  if (status === 0 || status >= 502) return tr("Không kết nối được máy chủ. Hãy kiểm tra back-end đang chạy.");
+  if (status === 0 || status >= 502) return tr("Máy chủ chưa phản hồi. Hãy thử lại sau ít giây.");
   if (status === 429) return tr("Bạn thao tác quá nhanh, hãy thử lại sau ít phút.");
   return tr("Có lỗi xảy ra, hãy thử lại.");
 }

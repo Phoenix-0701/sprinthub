@@ -4,7 +4,7 @@ import { cloneElement, isValidElement } from "react";
 
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { H2, area, btnD, btnL, btnN, btnO, inp, lbl, tag } from "@/components/AdminShell";
 import { Notice } from "@/components/ui";
 import { OrganizerTerms } from "@/components/OrganizerTerms";
@@ -18,6 +18,9 @@ import {
 import type { Distance } from "@/lib/races";
 import { activeDistances, sortDistances } from "@/lib/races";
 import { tr, useT } from "@/lib/i18n";
+import { gpxFromDataUrl, gpxText, gpxTrack, stationAt } from "@/lib/gpx";
+import { NO_ROUTE, freeGpx, parseVia, readRoute, viaText, writeRoute, type RouteInfo } from "@/lib/route-info";
+import { findPlace, streetsAlong } from "@/lib/streets";
 import { sx } from "@/lib/sx";
 
 /* ---------- Mảnh dùng chung ---------- */
@@ -291,7 +294,7 @@ function PaymentAccount({ race }: { race: OrgRaceDetail }) {
   );
 }
 
-/** QR nhận tiền của chính BTC. Sprinthub không thu hộ: VĐV chuyển thẳng cho BTC rồi tải biên lai để BTC đối soát. */
+/** QR nhận tiền của chính BTC. SprintHub không thu hộ: VĐV chuyển thẳng cho BTC rồi tải biên lai để BTC đối soát. */
 function PaymentQr({ race }: { race: OrgRaceDetail }) {
   const { t } = useT();
   const b = useBusy();
@@ -582,46 +585,6 @@ const stopsFrom = (d: Distance): Stop[] =>
     key: c.id, id: c.id, ten: c.name ?? "", loai: (c.checkpointType === "CHECKPOINT" ? "CP" : c.checkpointType) as Stop["loai"],
     km: String(Number(c.cumulativeDistanceKm)), cot: c.gioiHanCotPhut ? String(c.gioiHanCotPhut) : "", lat: c.latitude, lng: c.longitude,
   }));
-/** Đọc các điểm của tệp GPX (trkpt hoặc rtept) và độ dài cộng dồn (km). */
-function gpxTrack(text: string) {
-  const pts = [...text.matchAll(/<(?:trkpt|rtept)\b[^>]*>/g)].map((m) => {
-    const lat = Number(/lat="([-\d.]+)"/.exec(m[0])?.[1]);
-    const lon = Number(/lon="([-\d.]+)"/.exec(m[0])?.[1]);
-    return { lat, lon };
-  }).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
-  const rad = (x: number) => (x * Math.PI) / 180;
-  const acc = [0];
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i];
-    const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lon - a.lon) / 2) ** 2;
-    acc.push(acc[i - 1] + 2 * 6371 * Math.asin(Math.sqrt(h)));
-  }
-  return { pts, acc };
-}
-
-/** Tọa độ trên tuyến tại km thứ `km` (tỉ lệ theo tổng chiều dài cự ly). */
-function pointAt(track: ReturnType<typeof gpxTrack>, km: number, total: number) {
-  const { pts, acc } = track;
-  if (!pts.length) return { viDo: 0, kinhDo: 0 };
-  const len = acc[acc.length - 1] || 1;
-  const want = Math.min(Math.max(km / (total || 1), 0), 1) * len;
-  let i = acc.findIndex((v) => v >= want);
-  if (i <= 0) i = i === 0 ? 0 : pts.length - 1;
-  if (i === 0) return { viDo: pts[0].lat, kinhDo: pts[0].lon };
-  const t = (want - acc[i - 1]) / (acc[i] - acc[i - 1] || 1);
-  const r = (x: number) => Math.round(x * 1e6) / 1e6;
-  return { viDo: r(pts[i - 1].lat + (pts[i].lat - pts[i - 1].lat) * t), kinhDo: r(pts[i - 1].lon + (pts[i].lon - pts[i - 1].lon) * t) };
-}
-
-async function gpxText(file: File | null, dataUrl: string | null) {
-  if (file) return file.text();
-  if (dataUrl?.startsWith("data:")) {
-    const [, b64] = dataUrl.split(",", 2);
-    return new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
-  }
-  return "";
-}
-
 const freshStops = (km: number): Stop[] => [
   { key: "s", ten: tr("Xuất phát"), loai: "START", km: "0", cot: "" },
   { key: "f", ten: tr("Về đích"), loai: "FINISH", km: String(km), cot: "" },
@@ -663,12 +626,25 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
   const b = useBusy();
   const refresh = useRefreshRace();
   const editable = canEditCore(race.status);
+  const saved = useMemo(() => routeForm(readRoute(gpxFromDataUrl(d.tepGPX))), [d.tepGPX]);
+  const [way, setWay] = useState(saved);
+  // Chạy tự do không có tệp tuyến: chỉ cần tọa độ nơi xuất phát.
+  const [spot, setSpot] = useState<{ lat: number; lon: number; label: string } | null>(null);
+  const free = way.mode === "free";
   const [src, setSrc] = useState(d);
   if (src !== d) {
     setSrc(d);
     if (d.tram.length) setStops(stopsFrom(d));
+    setWay(saved);
   }
   const upd = (key: string, patch: Partial<Stop>) => setStops(stops.map((s) => (s.key === key ? { ...s, ...patch } : s)));
+
+  /** Tệp xuất từ SprintHub đã có mô tả tuyến thì điền sẵn. */
+  async function pickFile(f: File | null) {
+    setFile(f);
+    const info = f && readRoute(await f.text());
+    if (info) setWay(routeForm(info));
+  }
 
   function check() {
     if (stops.length < 2) return "Cần ít nhất trạm xuất phát và về đích.";
@@ -687,13 +663,23 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
       ...(s.id ? { maTram: s.id } : {}), tenTram: s.ten.trim(), thuTuTram: i + 1, loaiTram: s.loai, khoangCachCongDonKm: Number(s.km), gioiHanCotPhut: Number(s.cot),
     });
     const needFile = !d.tram.length || stops.some((s) => !s.id);
-    if (needFile && !file) return b.setErr(d.tram.length ? "Thêm trạm mới cần tải lại tệp GPX của tuyến." : "Chọn tệp GPX của tuyến trước khi lưu.");
+    const point = free && !file ? spot : null;
+    if (free && !file && !spot && !d.tepGPX) return b.setErr("Tìm vị trí nơi xuất phát trước khi lưu.");
+    if (!free && (!way.start.trim() || !way.finish.trim())) return b.setErr("Điền nơi xuất phát và đích đến của tuyến.");
+    if (!free && saved.mode === "free" && !file) return b.setErr("Chọn tệp GPX của tuyến trước khi lưu.");
+    // Mô tả tuyến nằm trong tệp GPX nên đổi mô tả cũng phải gửi lại tệp.
+    const changed = JSON.stringify(way) !== JSON.stringify(saved);
+    if (!free && needFile && !file) return b.setErr(d.tram.length ? "Thêm trạm mới cần tải lại tệp GPX của tuyến." : "Chọn tệp GPX của tuyến trước khi lưu.");
     const ok = await b.run(async () => {
-      const track = gpxTrack(await gpxText(file, d.tepGPX));
+      const text = point ? freeGpx(point) : await gpxText(file, d.tepGPX);
+      const track = gpxTrack(text);
       if (file && track.pts.length < 2) throw new Error(t("Tệp GPX cần ít nhất 2 điểm (trkpt hoặc rtept)."));
       // Tọa độ từng trạm lấy theo vị trí km trên tuyến GPX; giữ tọa độ cũ nếu không đọc được tệp.
-      const where = (s: Stop) => (track.pts.length >= 2 ? pointAt(track, Number(s.km), km) : { viDo: s.lat ?? 0, kinhDo: s.lng ?? 0 });
-      if (file) await saveRoute(d.maCuLy, file, stops.map((s, i) => ({ ...form(s, i), ...where(s) })));
+      const where = (s: Stop) => (track.pts.length >= 2 ? stationAt(track, Number(s.km), km) : { viDo: s.lat ?? 0, kinhDo: s.lng ?? 0 });
+      if ((file || point || changed || needFile) && track.pts.length >= 2) {
+        const out = writeRoute(text, { ...way, via: free ? [] : parseVia(way.via) });
+        await saveRoute(d.maCuLy, new File([out], file?.name ?? "tuyen.gpx", { type: "application/gpx+xml" }), stops.map((s, i) => ({ ...form(s, i), ...where(s) })));
+      }
       else {
         const keep = new Set(stops.map((s) => s.id));
         for (const old of d.tram) if (!keep.has(old.id)) await deleteStation(old.id);
@@ -702,6 +688,7 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
     }, t("Đã lưu tuyến đường."));
     if (ok) {
       setFile(null);
+      setSpot(null);
       refresh(race.maGiai);
     }
   }
@@ -713,14 +700,16 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
           <h3 style={sx("margin:0;font-size:19px;font-weight:800")}>{t("Tuyến {ten}", { ten: d.tenCuLy })}</h3>
           <p style={{ ...small, margin: "2px 0 0" }}>{t(d.tepGPX ? "Đã có tệp GPX." : "Chưa có tệp GPX.")} {t("Dài {km} km.", { km })}</p>
         </div>
-        {editable && (
+        {editable && !free && (
           <label style={{ ...btnL, position: "relative" }}>
             {file ? file.name : t(d.tepGPX ? "Thay tệp GPX" : "Chọn tệp GPX")}
-            <input type="file" accept=".gpx,application/gpx+xml" onChange={(e) => setFile(e.target.files?.[0] ?? null)} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
+            <input type="file" accept=".gpx,application/gpx+xml" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} style={sx("position:absolute;inset:0;opacity:0;cursor:pointer")} />
           </label>
         )}
       </div>
-      <ol style={sx("list-style:none;margin:16px 0 0;padding:0")}>
+      <WayFields way={way} set={setWay} editable={editable} km={km} spot={spot} setSpot={setSpot} gpx={() => gpxText(file, d.tepGPX)} hasGpx={!!file || !!d.tepGPX} />
+      <h4 style={sx("margin:20px 0 0;font-size:16px;font-weight:700")}>{t("Trạm bấm giờ")}</h4>
+      <ol style={sx("list-style:none;margin:8px 0 0;padding:0")}>
         {stops.map((s, i) => {
           const fixed = s.loai !== "CP";
           return (
@@ -756,6 +745,98 @@ function RouteEditor({ race, d }: { race: OrgRaceDetail; d: Distance }) {
       <p style={{ ...small, marginTop: 8 }}>{t("COT là số phút tối đa từ lúc xuất phát tới trạm. Trạm mới cần tải lại tệp GPX để hệ thống tính tọa độ.")}</p>
       <Feedback err={b.err} ok={b.ok} />
     </div>
+  );
+}
+
+/** Mô tả tuyến khi đang sửa: danh sách đường là văn bản, mỗi dòng một đường. */
+type WayForm = Omit<RouteInfo, "via"> & { via: string };
+const routeForm = (r: RouteInfo | null): WayForm => ({ ...NO_ROUTE, ...r, via: viaText(r?.via ?? []) });
+
+/** Loại tuyến, nơi xuất phát, các đường đi qua và đích đến; VĐV đọc phần này ở trang giải. */
+function WayFields({ way, set, editable, km, spot, setSpot, gpx, hasGpx }: {
+  way: WayForm; set: (w: WayForm) => void; editable: boolean; km: number;
+  spot: { lat: number; lon: number; label: string } | null; setSpot: (s: { lat: number; lon: number; label: string } | null) => void;
+  gpx: () => Promise<string>; hasGpx: boolean;
+}) {
+  const { t } = useT();
+  const id = useId();
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const free = way.mode === "free";
+  const up = (patch: Partial<WayForm>) => set({ ...way, ...patch });
+
+  async function suggest() {
+    setErr("");
+    setBusy(t("Đang đọc tệp GPX…"));
+    try {
+      const track = gpxTrack(await gpx());
+      if (track.pts.length < 2) throw new Error();
+      const r = await streetsAlong(track, km, (a, b) => setBusy(t("Đang tra tên đường {a}/{b}…", { a: a + 1, b })));
+      up({ start: way.start || r.start, finish: way.finish || r.finish, via: viaText(r.via) });
+    } catch {
+      setErr(t("Chưa tra được tên đường. Thử lại sau ít phút hoặc tự nhập."));
+    } finally {
+      setBusy("");
+    }
+  }
+  async function locate() {
+    setErr("");
+    setBusy(t("Đang tìm vị trí…"));
+    try {
+      const p = await findPlace(way.start);
+      setSpot(p);
+      if (!p) setErr(t("Không tìm thấy địa điểm này. Ghi rõ hơn, ví dụ thêm quận và tỉnh, thành."));
+    } catch {
+      setErr(t("Chưa tìm được vị trí. Hãy thử lại sau ít phút."));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <fieldset disabled={!editable} style={sx("border:none;margin:16px 0 0;padding:14px 0 0;border-top:1px solid #EEF2F7;min-width:0")}>
+      <legend className="sr-only">{t("Mô tả tuyến")}</legend>
+      <div role="radiogroup" aria-label={t("Loại tuyến")} style={sx("display:flex;flex-wrap:wrap;gap:8px 24px;margin-bottom:12px")}>
+        {([["course", "Theo tuyến cố định"], ["free", "Chạy tự do, đủ số km"]] as const).map(([k, l]) => (
+          <label key={k} style={sx("display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600;cursor:pointer")}>
+            <input type="radio" name={id} checked={way.mode === k} onChange={() => up({ mode: k })} style={sx("width:20px;height:20px;accent-color:#0F1A36")} />
+            {t(l)}
+          </label>
+        ))}
+      </div>
+      <div style={sx("display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px 16px")}>
+        <div>
+          <label data-req htmlFor={`${id}a`} style={lbl}>{t("Nơi xuất phát")}</label>
+          <input id={`${id}a`} value={way.start} onChange={(e) => { up({ start: e.target.value }); setSpot(null); }} placeholder={t("Ví dụ: Công viên Tao Đàn, Quận 1, TP. Hồ Chí Minh")} style={inp()} />
+        </div>
+        <div>
+          <label data-req={!free || undefined} htmlFor={`${id}b`} style={lbl}>{t("Đích đến")}</label>
+          <input id={`${id}b`} value={way.finish} onChange={(e) => up({ finish: e.target.value })} placeholder={t("Tên địa điểm và quận, tỉnh, thành")} style={inp()} />
+        </div>
+        {free ? (
+          <div style={sx("grid-column:1/-1")}>
+            <label htmlFor={`${id}c`} style={lbl}>{t("Quy định chạy tự do")}</label>
+            <textarea id={`${id}c`} rows={3} value={way.note} onChange={(e) => up({ note: e.target.value })} placeholder={t("Ví dụ: hoàn thành trong 24 giờ, qua thảm Start và Finish tại sân vận động.")} style={area()} />
+          </div>
+        ) : (
+          <div style={sx("grid-column:1/-1")}>
+            <label htmlFor={`${id}c`} style={lbl}>{t("Các đường, địa điểm đi qua")}</label>
+            <textarea id={`${id}c`} rows={5} value={way.via} onChange={(e) => up({ via: e.target.value })} placeholder={"Điện Biên Phủ\n2.5 km: Cách Mạng Tháng Tám"} style={area()} />
+            <p style={{ ...small, margin: "4px 0 0" }}>{t("Mỗi dòng một đường, theo thứ tự chạy. Có thể ghi km ở đầu dòng.")}</p>
+          </div>
+        )}
+      </div>
+      {editable && (
+        <div style={sx("display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:10px")}>
+          {free
+            ? <button type="button" onClick={locate} disabled={!!busy || !way.start.trim()} style={btnL}>{t("Tìm vị trí nơi xuất phát")}</button>
+            : <button type="button" onClick={suggest} disabled={!!busy || !hasGpx} style={btnL}>{t("Gợi ý tên đường từ GPX")}</button>}
+          <span role="status" style={small}>{busy || (free && spot ? spot.label : t("Tên đường và địa điểm theo © OpenStreetMap contributors."))}</span>
+        </div>
+      )}
+      {free && <p style={{ ...small, marginTop: 8 }}>{t("Hệ thống bấm giờ bằng chip ở thảm Start và Finish, không tự đo quãng đường VĐV đã chạy. Ban tổ chức tự kiểm tra số km.")}</p>}
+      {err && <p role="alert" style={sx("margin:8px 0 0;color:#A8340A;font-weight:600")}>{err}</p>}
+    </fieldset>
   );
 }
 
@@ -906,7 +987,7 @@ export function DossierSection({ race }: { race: OrgRaceDetail }) {
           </label>
           <label style={sx("display:flex;gap:10px;align-items:flex-start;margin-top:14px;cursor:pointer")}>
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={sx("width:20px;height:20px;margin-top:2px;accent-color:#0F1A36")} />
-            <span>{t("Tôi cam kết bản có dấu mộc là văn bản thật do cơ quan có thẩm quyền xác nhận, đúng 100% với thực tế tổ chức. Ban tổ chức tự chịu trách nhiệm pháp lý về hồ sơ này; Sprinthub không chịu trách nhiệm theo Điều khoản dành cho Ban tổ chức.")}</span>
+            <span>{t("Tôi cam kết bản có dấu mộc là văn bản thật do cơ quan có thẩm quyền xác nhận, đúng 100% với thực tế tổ chức. Ban tổ chức tự chịu trách nhiệm pháp lý về hồ sơ này; SprintHub không chịu trách nhiệm theo Điều khoản dành cho Ban tổ chức.")}</span>
           </label>
           <button type="button" onClick={submit} disabled={send.busy} style={{ ...btnO, marginTop: 14 }}>{t(send.busy ? "Đang nộp…" : "Nộp hồ sơ")}</button>
           <Feedback err={send.err} ok={send.ok} />

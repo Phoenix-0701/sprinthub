@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
+import WakeNotice from "@/components/WakeNotice";
 import { ApiError } from "@/lib/api";
 import { LangProvider, type Lang } from "@/lib/i18n";
 
@@ -20,7 +21,10 @@ export default function Providers({ lang, children }: { lang: Lang; children: Re
   );
   return (
     <LangProvider lang={lang}>
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        {children}
+        <WakeNotice />
+      </QueryClientProvider>
     </LangProvider>
   );
 }

@@ -28,8 +28,11 @@ function pick(lang: Lang, vi: string, vars?: Vars) {
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
 }
 
+/** Ngôn ngữ hiện tại cho hàm lib (định dạng số, tiền). */
+export const currentLang = () => current;
+
 /** Dùng ngoài component (lib, hằng số tính lúc gọi). */
-export const tr = (vi: string, vars?: Vars) => pick(current, vi, vars);
+export const tr =(vi: string, vars?: Vars) => pick(current, vi, vars);
 
 export function useT() {
   const lang = useContext(Ctx);

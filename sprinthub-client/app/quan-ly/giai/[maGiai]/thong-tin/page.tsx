@@ -69,7 +69,7 @@ function Body({ r }: { r: OrgRaceDetail }) {
       {copy && <CloneForm race={r} onClose={() => setCopy(false)} />}
 
       <div style={sx("display:flex;flex-wrap:wrap;gap:32px 40px;margin-top:28px;align-items:flex-start")}>
-        <nav aria-label={t("Các phần của giải")} style={sx("flex:1 1 200px;display:flex;flex-wrap:wrap;gap:2px;position:sticky;top:16px")}>
+        <nav className="race-toc" aria-label={t("Các phần của giải")} style={sx("flex:1 1 200px;display:flex;flex-wrap:wrap;gap:2px")}>
           {SECS.map(([k, label]) => {
             const on = k === sec;
             const warn = k === "culy" && r.canhBaoCauHinh.length > 0;

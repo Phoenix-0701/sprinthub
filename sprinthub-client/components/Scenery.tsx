@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { sx } from "@/lib/sx";
 
 /**
- * Phong cảnh nhận diện của Sprinthub: bầu trời cam, núi, đồi teal và một con
+ * Phong cảnh nhận diện của SprintHub: bầu trời cam, núi, đồi teal và một con
  * đường uốn lượn có phối cảnh (gần rộng, xa hẹp). Toạ độ tính trong viewBox
  * VW x vh; SVG giãn theo khung (preserveAspectRatio none) nên một điểm trên
  * đường luôn nằm ở (x / VW) phần trăm ngang, (y / vh) phần trăm dọc.

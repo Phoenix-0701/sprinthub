@@ -10,7 +10,7 @@ import { DisputeForm, MyDisputes } from "@/components/RunnerDisputes";
 import { ErrorState, Notice, RowSkeleton, Shell, fieldErr, inputStyle, labelStyle } from "@/components/ui";
 import { api, apiBlob, errorText, saveBlob } from "@/lib/api";
 import { changePassword, forgotPassword, linkGoogle, logout, passwordRules } from "@/lib/auth";
-import { fmtDate, fmtDuration, fmtLongDate, fmtTime, pace } from "@/lib/format";
+import { fmtDate, fmtDuration, fmtKm, fmtLongDate, fmtTime, pace } from "@/lib/format";
 import type { RaceDetail } from "@/lib/races";
 import { STATUS_LABEL } from "@/lib/results";
 import {
@@ -255,6 +255,7 @@ function Results({ items }: { items: Item[] }) {
     return loading ? <RowSkeleton n={2} /> : <p style={sx("margin:20px 0 0;color:#3A4663")}>{t("Chưa có kết quả nào được công bố cho các giải bạn đăng ký.")}</p>;
   return (
     <div className="fade-up" style={sx("margin-top:4px")}>
+      <Career rows={rows.map(({ it, r }) => ({ it, r: r! }))} />
       {rows.map(({ it, r }) => <ResultCard key={it.o.maDangKy} it={it} r={r!} />)}
       <MyDisputes resultName={(id) => {
         const hit = items.find((it) => it.d?.ketQua.some((k) => k.athleteResult.id === id));
@@ -264,6 +265,34 @@ function Results({ items }: { items: Item[] }) {
         {t("Gun Time tính từ súng lệnh, dùng cho hạng chung cuộc. Chip Time tính từ lúc bạn qua thảm Start, dùng cho hạng nhóm tuổi và là thành tích cá nhân của bạn.")}
       </p>
     </div>
+  );
+}
+
+/** Tổng kết từ các kết quả đã công bố: số giải về đích, tổng km và thành tích tốt nhất từng cự ly. */
+function Career({ rows }: { rows: { it: Item; r: RegistrationDetail["ketQua"][number] }[] }) {
+  const { t } = useT();
+  const done = rows.flatMap(({ it, r }) => {
+    const d = it.race?.cuLy.find((c) => c.maCuLy === it.d?.maCuLy);
+    const sec = r.athleteResult.chipTimeSeconds;
+    return r.athleteResult.competitionStatus === "FINISHED" && d ? [{ km: Number(d.chieuDaiKm), name: d.tenCuLy, sec, race: it.race!.tenGiai }] : [];
+  });
+  if (!done.length) return null;
+  // Cự ly giống nhau nếu cùng số km, dù mỗi giải đặt tên một kiểu.
+  const best = new Map<number, (typeof done)[number]>();
+  for (const x of done) if (x.sec && x.sec < (best.get(x.km)?.sec ?? Infinity)) best.set(x.km, x);
+  const tile = (label: string, value: string, note: string) => (
+    <div key={label} style={sx("padding:12px 16px;background:#fff;border:1px solid #E2E8F0;border-top:4px solid #FF5A1F")}>
+      <dt style={sx("font-size:13px;color:#56617A")}>{label}</dt>
+      <dd style={sx("margin:0;font-weight:800;font-size:26px;line-height:1.2")}>{value}</dd>
+      <dd style={sx("margin:0;font-size:13px;color:#3A4663")}>{note}</dd>
+    </div>
+  );
+  return (
+    <dl aria-label={t("Tổng kết thành tích")} style={sx("display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:12px;margin:16px 0 4px")}>
+      {tile(t("Giải đã hoàn thành"), String(done.length), t("Có kết quả chính thức"))}
+      {tile(t("Tổng quãng đường"), fmtKm(Number(done.reduce((s, x) => s + x.km, 0).toFixed(1))), t("Cộng các giải đã về đích"))}
+      {[...best.values()].sort((a, b) => a.km - b.km).map((x) => tile(t("Tốt nhất {d}", { d: x.name }), fmtDuration(x.sec), x.race))}
+    </dl>
   );
 }
 
@@ -307,6 +336,7 @@ function ResultCard({ it, r }: { it: Item; r: RegistrationDetail["ketQua"][numbe
       <div style={sx("display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:14px;align-items:center")}>
         {cert && <button type="button" onClick={download} disabled={busy} style={btnNavy}>{busy ? t("Đang tải...") : t("Tải chứng nhận")}</button>}
         <Link href={`/ket-qua?giai=${it.o.maGiai}`} style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid #0F1A36;border-radius:6px;font-weight:700;text-decoration:none")}>{t("Xem bảng xếp hạng")}</Link>
+        {finishedOk && it.o.soBib && <Link href={`/tra-cuu?giai=${it.o.maGiai}&bib=${it.o.soBib}`} style={sx("display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:1.5px solid #0F1A36;font-weight:700;text-decoration:none")}>{t("Tạo thẻ thành tích")}</Link>}
         {!disputing && <button type="button" onClick={() => setDisputing(true)} style={sx("min-height:44px;padding:0 6px;background:none;border:none;font:inherit;font-weight:600;color:#0F1A36;text-decoration:underline;cursor:pointer")}>{t("Kết quả chưa đúng? Gửi khiếu nại")}</button>}
         <span style={sx("color:#56617A;font-size:14px")}>{cert ? "" : t("Chứng nhận sẽ có sau khi ban tổ chức tạo.")}</span>
       </div>

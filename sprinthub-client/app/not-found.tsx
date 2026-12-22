@@ -12,7 +12,7 @@ export default function NotFound() {
   return (
     <div style={sx("min-height:100vh;display:flex;flex-direction:column")}>
       <SiteHeader hideSearch />
-      <main style={sx(`position:relative;overflow:hidden;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:48px 16px 240px;text-align:center;background:${SKY};color:#0F1A36`)}>
+      <main id="noi-dung" tabIndex={-1} style={sx(`position:relative;overflow:hidden;flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:48px 16px 240px;text-align:center;background:${SKY};color:#0F1A36`)}>
         <div aria-hidden="true" style={sx("position:absolute;left:0;right:0;bottom:0;height:220px")}><HeroScene /></div>
         <span aria-hidden="true" style={sx("display:inline-block;min-width:96px;background:#fff;border-radius:6px 6px 2px 2px;box-shadow:inset 0 0 0 2px #0F1A36,0 4px 0 #0F1A36;overflow:hidden;position:relative")}>
           <span style={sx("display:block;height:12px;background:#FF5A1F")} />

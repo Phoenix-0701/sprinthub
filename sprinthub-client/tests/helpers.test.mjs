@@ -48,3 +48,21 @@ test("transferCode: mã đối soát chuyển khoản", async () => {
   assert.equal(transferCode("f765ae28-d193", "21K", "Đặng Thị Ánh Tuyết"), "F765AE28-21K-GTHIANHTUYET");
   assert.equal(transferCode("abcdef12-3456", undefined, ""), "ABCDEF12");
 });
+
+test("fmtMoney/fmtNumber: định dạng theo ngôn ngữ", async () => {
+  const { fmtMoney, fmtNumber, fmtKm } = await import("../lib/format.ts");
+  try {
+    globalThis.__lang = "vi";
+    assert.equal(fmtMoney(100000), "100.000 đ");
+    assert.equal(fmtNumber(1200), "1.200");
+    assert.equal(fmtKm(2.5), "2,5 km");
+    globalThis.__lang = "en";
+    assert.equal(fmtMoney(100000), "100,000 VND");
+    assert.equal(fmtMoney("1800000"), "1,800,000 VND");
+    assert.equal(fmtNumber(1200), "1,200");
+    assert.equal(fmtKm(2.5), "2.5 km");
+    assert.equal(fmtMoney(0), "Miễn phí"); // stub tr() không dịch; bản EN dịch qua từ điển
+  } finally {
+    delete globalThis.__lang;
+  }
+});
